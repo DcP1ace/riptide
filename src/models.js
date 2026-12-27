@@ -1,6 +1,35 @@
 let models=[],soldierBase,eliteBase,skillGroup,skillGadgets=[],hvtBase,relayBase,bombBase,bulletGeo=new T.SphereGeometry(1,6,4),sparkMat=basic(0xffc462),flashMat=basic(0xffe697),smokeTex,bagsBase;
 function gunModel(idx,fit=save.fits[idx],display=false){
-let g=new T.Group(),metal=0x2d363c,black=0x141b20,grey=0x596365,stock=[0x474f50,0x28363d,0x7a7056,0x2f3a3f][idx],len=[.33,.185,.43,.02][idx],end=-.24-len,pistol=idx===3;
+let pistol=idx===3;
+let customWpn=typeof glbBank!=='undefined'?glbBank.customGuns?.[idx]:null;
+let glbWpn=customWpn?customWpn.clone(true):(typeof cloneGLBAsset==='function'?cloneGLBAsset('weapons','Weapon_'+idx):null);
+if(glbWpn){
+let g=new T.Group();g.add(glbWpn);
+let sightY=.105,flashPos=new V(0,.03,-.32);
+if(!pistol){
+const meta=mountGLBSockets(g,glbWpn,idx,fit);
+sightY=meta.sightY;flashPos=meta.flashPos
+}else{
+g.updateMatrixWorld(true);
+const inv=g.matrixWorld.clone().invert();
+let trit=null;glbWpn.traverse(o=>{if(o.isMesh&&/tritium/i.test(o.material?.name||''))trit=o});
+const wb=new T.Box3().setFromObject(trit||glbWpn);
+if(!wb.isEmpty()){wb.applyMatrix4(inv);sightY=trit?(wb.min.y+wb.max.y)*.5:Math.max(.055,wb.max.y-.01);flashPos.set(0,.035,-.19)}
+const fSock=typeof findGLBChild==='function'?findGLBChild(glbWpn,'Socket_Flash'):null;
+if(fSock){fSock.getWorldPosition(flashPos);flashPos.applyMatrix4(inv)}
+}
+if(!display){
+const arms=typeof cloneGLBAsset==='function'?cloneGLBAsset('weapons',pistol?'FPS_Arms_Pistol':'FPS_Arms_Rifle',false):null;
+if(arms)g.add(arms);
+g.traverse(o=>{if(o.isMesh){o.castShadow=false;o.frustumCulled=false}})
+}else{
+g.traverse(o=>{if(o.isMesh)o.castShadow=false})
+}
+let flare=piece(g,'cone',flashMat,flashPos.x,flashPos.y,flashPos.z,.118,.27,.118,-Math.PI/2);flare.visible=false;
+g.userData.flare=flare;g.userData.fitted=fit?.join();g.userData.sightY=sightY;g.userData.isGLB=true;
+return g
+}
+let g=new T.Group(),metal=0x2d363c,black=0x141b20,grey=0x596365,stock=[0x474f50,0x28363d,0x7a7056,0x2f3a3f][idx],len=[.33,.185,.43,.02][idx],end=-.24-len;
 let box=(...a)=>cube(g,...a),tube=(c,x,y,z,r,l)=>rod(g,c,x,y,z,r,l,r,Math.PI/2);
 box(metal,0,0,-.095,.102,.118,.31);box(grey,0,.047,-.1,.104,.022,.27);
 box(stock,0,-.046,-.11,.109,.032,.29);
@@ -54,6 +83,26 @@ cube(leg,vest,0,-.5,-.081,.158,.18,.127);
 cube(leg,vest,0,-.833,-.048,.207,.213,.315);batch(leg)}
 shade(root,0,0,1.9,1.48);return root}
 function buildSkillGadget(op){
+const glbName=['Skill_0_Scanner','Skill_1_Injector','Skill_2_Throttle','Skill_3_Plate'][op];
+const glbSkill=typeof cloneGLBAsset==='function'?cloneGLBAsset('weapons',glbName,false):null;
+if(glbSkill){
+let g=new T.Group();
+if(Math.hypot(glbSkill.position.x,glbSkill.position.y,glbSkill.position.z)>.6)glbSkill.position.set(0,0,0);
+g.add(glbSkill);
+let part=null;
+glbSkill.traverse(o=>{if(!part&&/holo|ring|radar|plunger|lever|cap|plate/i.test(o.name)&&o!==glbSkill)part=o});
+if(part)part.userData.baseY=part.position.y;
+if(!part&&op===0){
+part=new T.Group();
+const sb=new T.Box3().setFromObject(glbSkill),c=sb.getCenter(new V());
+part.position.set(c.x,sb.max.y+.035,c.z);
+let r1=new T.Mesh(new T.TorusGeometry(.062,.005,8,32),basic(0x66f2ff));r1.rotation.x=Math.PI/2;part.add(r1);
+let r2=new T.Mesh(new T.TorusGeometry(.036,.0038,8,24),basic(0xd0ffff));r2.rotation.x=Math.PI/2;part.add(r2);
+g.add(part)
+}
+g.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=false;o.frustumCulled=false}});
+g.userData.part=part;g.userData.isGLB=true;g.visible=false;return g
+}
 let g=new T.Group(),sleeveCol=[0x36474f,0x354d48,0x4a3d34,0x42443c][op],accent=[0x64dcff,0x58ffcb,0xff9442,0xffd262][op];
 let arm=(ax,ay,az,hx,hy,hz)=>{
 let a=new V(ax,ay,az),b=new V(hx,hy,hz),dir=b.clone().sub(a),len=dir.length();
@@ -142,6 +191,16 @@ cube(leg,gold,0,-.56,-.095,.185,.2,.145);cube(leg,vest,0,-.93,-.055,.24,.24,.35)
 }
 shade(boss,0,0,2.35,1.85);hvtBase=boss;
 
+let glbRelay=typeof cloneGLBAsset==='function'?cloneGLBAsset('characters','Prop_Relay'):null;
+if(glbRelay){
+let g=new T.Group(),hasB=false;g.add(glbRelay);
+g.traverse(o=>{
+if(o.userData?.beacon)hasB=true;
+else if(o.isMesh&&/screen|led|lamp|beacon/i.test(o.name+' '+o.material?.name)){o.userData.beacon=true;hasB=true}
+});
+if(!hasB){let lamp=ball(g,basic(0xff6b2e),0,1.95,0,.13,.13,.13);lamp.userData.beacon=true}
+shade(g,0,0,1.8,1.8);relayBase=g
+}else{
 let rel=new T.Group();
 cube(rel,0x232f36,0,.11,0,.92,.22,.92);cube(rel,0x3c4d56,0,.58,0,.64,.74,.54);
 cube(rel,0x1a242a,0,.66,.28,.5,.46,.04);
@@ -150,8 +209,19 @@ rod(rel,0x7e9098,0,1.38,-.06,.09,.96,.09);
 let dish=rod(rel,0xb9c7cc,0,1.62,.12,.54,.08,.54,1.05,.35);dish.castShadow=true;
 rod(rel,0x51626b,0,1.95,-.06,.032,.65,.032);batch(rel);
 let scr=cube(rel,basic(0xff8c42),0,.68,.305,.42,.28,.02),lamp=ball(rel,basic(0xff6b2e),0,2.29,-.06,.16,.16,.16);
-scr.userData.beacon=lamp.userData.beacon=true;shade(rel,0,0,1.8,1.8);relayBase=rel;
+scr.userData.beacon=lamp.userData.beacon=true;shade(rel,0,0,1.8,1.8);relayBase=rel
+}
 
+let glbBomb=typeof cloneGLBAsset==='function'?cloneGLBAsset('characters','Prop_Bomb'):null;
+if(glbBomb){
+let g=new T.Group(),hasB=false;g.add(glbBomb);
+g.traverse(o=>{
+if(o.userData?.beacon)hasB=true;
+else if(o.isMesh&&/c4|led|det|beacon|charge/i.test(o.name+' '+o.material?.name)){o.userData.beacon=true;hasB=true}
+});
+if(!hasB){let charge=ball(g,basic(0xff3b28),0,1.02,.22,.12,.12,.12);charge.userData.beacon=true}
+shade(g,0,0,2.3,1.8);bombBase=g
+}else{
 let bmb=new T.Group();
 cube(bmb,0x3b473b,0,.34,0,1.46,.68,1.04);cube(bmb,0x20282a,0,.71,0,1.5,.08,1.08);
 for(let s of [-1,1]){
@@ -163,6 +233,7 @@ cube(bmb,0x242d33,0,.92,.22,.36,.24,.28);batch(bmb);
 let charge=ball(bmb,basic(0xff3b28),0,1.08,.26,.15,.15,.15);charge.userData.beacon=true;
 shade(bmb,0,0,2.3,1.8);bombBase=bmb
 }
+}
 function spawnSonarWave(x,y,z,maxR=35){
 let mesh=new T.Mesh(new T.TorusGeometry(1,.045,8,48),new T.MeshBasicMaterial({color:0x66f3ff,transparent:true,depthWrite:false}));
 mesh.rotation.x=Math.PI/2;mesh.position.set(x,y,z);fxGroup.add(mesh);
@@ -173,8 +244,13 @@ models=guns.map((_,i)=>gunModel(i));models.forEach(m=>weaponGroup.add(m));
 skillGroup=group(cam);skillGroup.scale.setScalar(.34);skillGroup.visible=false;
 skillGadgets=[0,1,2,3].map(buildSkillGadget);skillGadgets.forEach(m=>skillGroup.add(m));
 soldierBase=soldier();eliteBase=soldier(true);buildMissionProps();
-bagsBase=[0x4b6050,0xb0702c,0x443b34].map((color,i)=>{
-let g=new T.Group();cube(g,color,0,.283,0,1.24,.53,.73);
+bagsBase=['Prop_SupplyCase','Prop_CoreSafe','Prop_LootDrop'].map((propName,i)=>{
+const glbProp=typeof cloneGLBAsset==='function'?cloneGLBAsset('characters',propName):null;
+if(glbProp){
+let g=new T.Group();g.add(glbProp);
+shade(g,0,0,i===2?1.55:2.1,i===2?1.15:1.42);return g
+}
+let color=[0x4b6050,0xb0702c,0x443b34][i],g=new T.Group();cube(g,color,0,.283,0,1.24,.53,.73);
 for(let j of [-1,1]){cube(g,0x212c2c,j*.46,.294,0,.105,.57,.78);cube(g,0xc6c7a8,j*.3,.38,.376,.099,.149,.032)}
 cube(g,0x212c2c,0,.38,0,1.27,.05,.75);cube(g,i===1?0xffad3e:0xb7d7c5,0,.556,0,.49,.025,.28);
 cube(g,0x202a2c,0,.58,0,.29,.035,.06);batch(g);cube(g,basic(i===1?0xff9b30:0x72ffda),0,.419,.389,.35,.069,.028);

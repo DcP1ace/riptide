@@ -29,12 +29,13 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Build single-file Riptide.html bundle
+      - name: Build single-file Riptide.html and stage PBR GLB assets
         run: |
           node build.cjs
-          mkdir -p _site
+          mkdir -p _site/assets/models
           cp Riptide.html _site/index.html
           cp Riptide.html _site/Riptide.html
+          cp assets/models/*.glb _site/assets/models/
           touch _site/.nojekyll
 
       - name: Upload Pages artifact

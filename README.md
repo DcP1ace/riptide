@@ -22,6 +22,15 @@
 
 未锁定鼠标时可按住右键拖动或使用方向键转向。按 P 暂停后点继续可重新请求鼠标锁定。
 
+## 2.0 写实 PBR GLB 模型管线、骨骼动画与自定义模型接入
+
+武器、五槽配件、第一人称战术手臂、敌军士兵与战区交互道具全面升级为标准 glTF 2.0 二进制 `.glb` 写实 PBR 管线（`assets/models/riptide_weapons.glb` 与 `assets/models/riptide_characters.glb`）。主场景与改枪台检视台均启用 `ACESFilmicToneMapping` 电影级色调映射与 `PMREMGenerator` 程序化 HDR 环境光反射（IBL），呈现拉丝阳极氧化机匣、战术聚合物防滑纹、黄铜弹药、镀膜瞄具镜片与夜视仪发光材质。在线 HTTP/HTTPS 模式下动态异步拉取 `assets/models/*.glb`，单文件离线 `Riptide.html` 模式下自动回退至内嵌二进制缓冲，零跨域阻塞。
+
+模块化武器与角色骨骼遵循标准命名规范：
+- **武器与五槽挂点（`riptide_weapons.glb`）**：包含 `Weapon_0..3`（AR-17、VX-9、LR-62、P-12），三把主武器内置 `Socket_0..4`（瞄准镜、枪口、握把、弹匣、枪托挂点）与 `Socket_Flash`（枪口焰锚点），配合 `Part_<0..4>_<choice>` 共 19 款独立 3D 配件节点，以及 `FPS_Arms_Rifle / FPS_Arms_Pistol` 战术手套手臂与 `Skill_0_Scanner / Skill_1_Injector / Skill_2_Throttle / Skill_3_Plate` 四套干员技能装备。
+- **骨骼敌军与世界道具（`riptide_characters.glb`）**：共享人形骨骼 `Char_Rig` 蒙皮绑定 `Mesh_Guard`（港区守卫）、`Mesh_Elite`（四目夜视精锐）、`Mesh_Boss`（重装首领）三套战术体型，内置 `Idle / Walk / Run / Aim / Flinch / Death` 六组骨骼动画片段，在局内通过独立 `SkeletonUtils.clone` 与 `AnimationMixer` 实现巡逻、冲刺、举枪射击、受击硬直与倒地动作平滑过渡；同时包含 `Prop_SupplyCase / Prop_CoreSafe / Prop_LootDrop / Prop_Relay / Prop_Bomb` 五类高精度 PBR 战区道具。
+- **Blender 重生成与自定义 `.glb` 热导入**：本机可通过 `E:\ai\blender.exe --background --python scripts/build_weapons_glb.py` 与 `scripts/build_characters_glb.py` 一键重建并烘焙模型包；玩家也可在「改枪台」点击 **「导入 .GLB」** 按钮，或直接将任意第三方 `.glb` 武器/配件文件拖入 3D 检视窗（支持滚轮缩放、拖动旋转、双击复位）实时替换预览并带入实战。构建后运行 `node work/v20_glb.cjs` 自动验证 HTTP/离线双模式 GLB 解析、PBR IBL 材质与骨骼动画状态机。
+
 ## 1.6 多战区地图、行动委托与干员技能动作
 
 大厅左侧部署卡可打开战区选择界面，在「01 雾港码头（08:00 晨雾深水港）」、「02 潮汐炼厂（18:40 黄昏裂解高塔与球罐区）」、「03 断桥货运站（22:15 深夜探照灯编组场与坍塌高架）」、「04 孤岛雷达站（05:50 破晓悬崖地堡与雷达穹顶）」四处 3D 战区间自由部署，并随时查看对应战区的 2D 战术平面图；每张地图均具独立昼夜天色、立体掩体、物资点、敌军布防与双撤离口。

@@ -1,4 +1,33 @@
 let renderer,scene,cam,light,hemi,sky,ground,world,fxGroup,mobGroup,weaponGroup,cloudMat,loadedMap=-1;
+const envMaps=[];
+function buildEnvIBL(ren,topHex=0xdcf0ff,midHex=0x8fb6cc,botHex=0x232d33,rimHex=0xffbe82){
+if(!ren||!T.PMREMGenerator)return null;
+const pmrem=new T.PMREMGenerator(ren),probe=new T.Scene();
+probe.background=new T.Color(midHex);
+const addPanel=(hex,mult,x,y,z,sx,sy,sz)=>{
+const c=new T.Color(hex).multiplyScalar(mult),m=new T.Mesh(geom.box,new T.MeshBasicMaterial({color:c}));
+m.position.set(x,y,z);m.scale.set(sx,sy,sz);probe.add(m);return m.material
+};
+const tempMats=[
+addPanel(topHex,2.4,0,14,0,28,1,28),
+addPanel(0xffffff,3.3,-11,9,10,9,6,1),
+addPanel(rimHex,2.7,12,6,-10,9,6,1),
+addPanel(midHex,1.7,-13,3,-8,1,8,14),
+addPanel(topHex,1.8,11,4,11,1,7,12),
+addPanel(botHex,.75,0,-12,0,30,1,30)
+];
+const envTex=pmrem.fromScene(probe,.04).texture;
+tempMats.forEach(m=>m.dispose());pmrem.dispose();
+return envTex
+}
+if(typeof window!=='undefined'){
+window.__RIPTIDE_3D__={
+get renderer(){return renderer},
+get scene(){return scene},
+get studio(){return typeof studio!=='undefined'?studio:null},
+get glb(){return typeof glbBank!=='undefined'?glbBank:null},
+get mixers(){return typeof activeMixers!=='undefined'?activeMixers:[]}
+}}
 const view=$('view'),hud=$('hud'),ctx=hud.getContext('2d'),solids=[],spawns=[],exits=[{x:-44,z:-47,name:'西岸栈桥'},{x:46,z:10,name:'东侧闸口'}],core={x:0,z:-9},start={x:0,z:49};
 const mapDefs=[
 {
@@ -302,10 +331,10 @@ rod(world,steel,x+8.2,3.1,z-7.4,.14,6.2,.14);
 piece(world,'cone',0xe8652d,x+7.3,5.8,z-7.4,.68,1.9,.68,0,0,1.35)}
 
 const skyConfigs=[
-{hor:[.76,.82,.84],zen:[.22,.43,.56],cld:[.86,.87,.85],sun:[.4,.3,.18],dir:[-.6,.84,.32],light:0xffe4be,lInt:1.76,lPos:[-46,69,25],hemi:[0xe4f4ff,0xaca18c,1.08],gTint:0xffffff},
-{hor:[.91,.49,.29],zen:[.19,.17,.31],cld:[.95,.65,.41],sun:[.72,.37,.13],dir:[-.8,.28,-.46],light:0xffb26b,lInt:1.84,lPos:[-68,36,-38],hemi:[0xffd3ad,0x7d5b4b,1.05],gTint:0xffd7bc},
-{hor:[.16,.25,.36],zen:[.05,.09,.17],cld:[.22,.31,.43],sun:[.26,.36,.5],dir:[.48,.72,-.5],light:0xc6e0ff,lInt:1.42,lPos:[42,68,-44],hemi:[0xa2c8f2,0x4c596b,1.14],gTint:0x9eb8d8},
-{hor:[.72,.85,.86],zen:[.16,.39,.55],cld:[.94,.85,.79],sun:[.54,.41,.29],dir:[.75,.36,-.55],light:0xffead4,lInt:1.78,lPos:[64,44,-48],hemi:[0xdcf4ff,0x8f9e9a,1.12],gTint:0xe5f3ec}
+{hor:[.76,.82,.84],zen:[.22,.43,.56],cld:[.86,.87,.85],sun:[.4,.3,.18],dir:[-.6,.84,.32],light:0xffe6c4,lInt:2.12,lPos:[-46,69,25],hemi:[0xe4f4ff,0x9e9584,1.16],gTint:0xffffff,env:[0xdff2ff,0x96b6c4,0x2a363c,0xffcf96]},
+{hor:[.91,.49,.29],zen:[.19,.17,.31],cld:[.95,.65,.41],sun:[.72,.37,.13],dir:[-.8,.28,-.46],light:0xffb673,lInt:2.24,lPos:[-68,36,-38],hemi:[0xffd6b2,0x765647,1.14],gTint:0xffd7bc,env:[0xffcca0,0xb56d4c,0x2e1f1a,0xff9448]},
+{hor:[.16,.25,.36],zen:[.05,.09,.17],cld:[.22,.31,.43],sun:[.26,.36,.5],dir:[.48,.72,-.5],light:0xcce4ff,lInt:1.82,lPos:[42,68,-44],hemi:[0xa8cefa,0x465466,1.22],gTint:0x9eb8d8,env:[0x8ec4ff,0x314a66,0x121b26,0x7ad0ff]},
+{hor:[.72,.85,.86],zen:[.16,.39,.55],cld:[.94,.85,.79],sun:[.54,.41,.29],dir:[.75,.36,-.55],light:0xffeed9,lInt:2.16,lPos:[64,44,-48],hemi:[0xdff6ff,0x899995,1.18],gTint:0xe5f3ec,env:[0xdaf7f5,0x8ab5bd,0x22363b,0xffe0b2]}
 ];
 
 function buildFoghaven(){
@@ -421,6 +450,7 @@ const sc=skyConfigs[idx]||skyConfigs[0];
 if(scene){
 scene.fog.color.set(m.theme.fog);scene.fog.density=m.theme.fogDensity;
 scene.background.set(m.theme.bg);
+if(renderer){if(!envMaps[idx])envMaps[idx]=buildEnvIBL(renderer,...sc.env);scene.environment=envMaps[idx]}
 light.color.setHex(sc.light);light.intensity=sc.lInt;light.position.set(...sc.lPos);
 hemi.color.setHex(sc.hemi[0]);hemi.groundColor.setHex(sc.hemi[1]);hemi.intensity=sc.hemi[2];
 ground.material.color.setHex(sc.gTint);
@@ -433,7 +463,7 @@ exitRings();dressing(idx);batch(world,true)}
 return m}
 
 function initWorld(){
-renderer=new T.WebGLRenderer({canvas:view,antialias:true,powerPreference:'high-performance'});renderer.outputEncoding=T.sRGBEncoding;renderer.shadowMap.type=T.PCFSoftShadowMap;
+renderer=new T.WebGLRenderer({canvas:view,antialias:true,powerPreference:'high-performance'});renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;renderer.shadowMap.type=T.PCFSoftShadowMap;
 scene=new T.Scene();scene.fog=new T.FogExp2(0xa3b7c2,.0093);scene.background=new T.Color(0xb7c8ce);
 cam=new T.PerspectiveCamera(76,1,.035,420);scene.add(cam);cam.rotation.order='YXZ';resize();
 hemi=new T.HemisphereLight(0xe4f4ff,0xaca18c,1.08);scene.add(hemi);

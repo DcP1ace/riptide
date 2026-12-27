@@ -1,5 +1,12 @@
 // All five components use the same meshes in the viewer, store and field.
 function partMesh(s,v,idx=0){
+ if(s===2&&!v)return new T.Group();
+ if(typeof glbBank!=='undefined'){
+  const custom=glbBank.customParts?.[s+'_'+v];
+  if(custom)return custom.clone(true);
+  const glbPart=typeof cloneGLBAsset==='function'?cloneGLBAsset('weapons','Part_'+s+'_'+v):null;
+  if(glbPart)return glbPart
+ }
  const g=new T.Group(),ink=0x1c252c,metal=0x45515a,steel=0x849297,bronze=0xa58555,hot=0xff883d;
  const paint=[metal,0x60747b,0x87816b,0x414c52][v];
  const box=(...a)=>cube(g,...a);
@@ -90,6 +97,41 @@ function fitMeshes(g,idx,fit,len){
  cube(g,0x171b1e,0,-.19,.026,.083,.025,.108,-.27);
  for(let j=0;j<5;j++)cube(g,0x353c3e,0,-.102-j*.016,.005+j*.004,.079,.006,.098,-.27);
  for(let z of [-.132,.029])rod(g,0x939fa1,0,-.024,z,.011,.119,.011,0,0,Math.PI/2)
+}
+function mountGLBSockets(root,wpn,idx,fit){
+ const fallback=[[0,.09,-.08],[0,.025,-.4],[0,-.032,-.24],[0,-.048,-.1],[0,.02,.13]];
+ let opticNode=null,muzzleNode=null;
+ for(let s=0;s<5;s++){
+  if(s===2&&!fit[s])continue;
+  const part=partMesh(s,fit[s],idx);
+  const sock=typeof findGLBChild==='function'?findGLBChild(wpn,'Socket_'+s):null;
+  if(sock){sock.add(part)}
+  else{part.position.set(...fallback[s]);wpn.add(part)}
+  if(s===0)opticNode=part;
+  if(s===1)muzzleNode=part
+ }
+ root.updateMatrixWorld(true);
+ const inv=root.matrixWorld.clone().invert();
+ let sightY=.134;
+ if(opticNode){
+  let aimPrim=null;
+  opticNode.traverse(o=>{
+   if(o.isMesh&&/reticle|tritium|optic_glass/i.test(o.material?.name||'')&&(!aimPrim||/reticle|tritium/i.test(o.material?.name||'')))aimPrim=o
+  });
+  const targetObj=aimPrim||opticNode,ob=new T.Box3().setFromObject(targetObj);
+  if(!ob.isEmpty()){
+   ob.applyMatrix4(inv);
+   sightY=aimPrim?(ob.min.y+ob.max.y)*.5:ob.min.y+(ob.max.y-ob.min.y)*(fit[0]===1?.54:.6)
+  }
+ }
+ let flashPos=new V(0,.02,-.56);
+ const fSock=typeof findGLBChild==='function'?findGLBChild(wpn,'Socket_Flash'):null;
+ if(fSock){fSock.getWorldPosition(flashPos);flashPos.applyMatrix4(inv)}
+ if(muzzleNode){
+  const mb=new T.Box3().setFromObject(muzzleNode);
+  if(!mb.isEmpty()){mb.applyMatrix4(inv);flashPos.z=Math.min(flashPos.z,mb.min.z-.06)}
+ }
+ return {sightY,flashPos}
 }
 function disposeGun(g){
  g.removeFromParent();g.traverse(o=>{if(o.userData.merged){o.geometry.dispose();o.material.dispose()}})

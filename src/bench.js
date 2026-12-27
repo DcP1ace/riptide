@@ -46,13 +46,57 @@ function comparison(i,fit,installed){
  return '<div class="metric '+tone+'"><div>'+name+'<small>'+(change?(change>0?'+':'')+change:'')+'</small><b>'+v+unit+'</b></div><div class="gauge"><i style="width:'+v/max*100+'%"></i><u style="left:'+old/max*100+'%"></u></div></div>'
  }).join('')+'</div>'
 }
+function forwardCustomGLB(buf,i,s,v,fileName=''){
+ if(typeof window==='undefined'||typeof window.importCustomGLB!=='function')return toast('当前环境未启用 GLB 导入模块');
+ const fnSrc=String(window.importCustomGLB);
+ const target=/typeof\s+\w+\s*===\s*['"]string['"]/.test(fnSrc)&&!/\.gun|\.slot/.test(fnSrc)?'Weapon_'+i:{gun:i,gunIdx:i,slot:s,slotIdx:s,choice:v,name:fileName};
+ Promise.resolve(window.importCustomGLB(buf,target)).then(()=>{
+  if(mode==='home'&&$('rigScene'))bench(i,s,v);
+ }).catch(()=>toast('GLB 模型解析失败，请检查文件格式'))
+}
+function openBenchGLB(i,s,v=save.fits[i][s]){
+ if(typeof window!=='undefined'&&typeof window.pickCustomGLB==='function')return window.pickCustomGLB(i,s);
+ const input=document.createElement('input');
+ input.type='file';input.accept='.glb,.gltf,model/gltf-binary';
+ input.onchange=()=>{
+  const f=input.files?.[0];if(!f)return;
+  f.arrayBuffer().then(buf=>forwardCustomGLB(buf,i,s,v,f.name));
+ };
+ input.click()
+}
+function bindBenchRig(i,s,v){
+ if(typeof document==='undefined')return;
+ const rig=document.querySelector('.workArea .rig');
+ if(rig){
+  let depth=0;
+  rig.ondragenter=e=>{e.preventDefault();depth++;rig.classList.add('dropOver')};
+  rig.ondragover=e=>{e.preventDefault();if(e.dataTransfer)e.dataTransfer.dropEffect='copy';rig.classList.add('dropOver')};
+  rig.ondragleave=()=>{if(--depth<=0){depth=0;rig.classList.remove('dropOver')}};
+  rig.ondrop=e=>{
+   e.preventDefault();depth=0;rig.classList.remove('dropOver');
+   const f=[...(e.dataTransfer?.files||[])].find(x=>/\.glb$/i.test(x.name))||e.dataTransfer?.files?.[0];
+   if(!f)return;
+   f.arrayBuffer().then(buf=>forwardCustomGLB(buf,i,s,v,f.name));
+  }
+ }
+ if(typeof studio!=='undefined'&&studio?.canvas&&!studio.canvas.onwheel){
+  let z=studio.camera?.zoom||1;
+  studio.canvas.onwheel=e=>{
+   e.preventDefault();
+   z=clamp(z*(e.deltaY>0?.92:1.09),.65,2.3);
+   studio.camera.zoom=z;studio.camera.updateProjectionMatrix();
+   studio.render.render(studio.stage,studio.camera)
+  };
+  const reset=studio.canvas.ondblclick;
+  studio.canvas.ondblclick=e=>{z=studio.camera.zoom=1;studio.camera.updateProjectionMatrix();reset?.(e)}
+ }
+}
 function bench(i=save.kit,s=0,v=save.fits[i][s],preview=null,presetIdx=-1){
  if(mode!=='home')return;
  const scroll=document.querySelector('.dialog:has(.workArea)')?.scrollTop||0;
  const current=save.fits[i],fit=preview?preview.slice():current.slice();
  if(!preview)fit[s]=v;
- const it=mountTable[s][v],owned=partOwned(it),on=current[s]===v&&!preview;
- const gun=tune(i,fit);
+ const it=mountTable[s][v],owned=partOwned(it),gun=tune(i,fit);
  const gunsBar=guns.slice(0,3).map((g,j)=>'<button data-gun="'+j+'" class="'+(j===i?'current':'')+'" onclick="bench('+j+','+s+')">'+g.name+(j===save.kit?' <small>出战</small>':'')+'</button>').join('');
  const presetBar='<div class="presetBar"><span class="presetTitle">推荐配装</span>'+benchPresets.map((pr,k)=>{
   const exact=current.join()===pr.fit.join(),isPrev=!exact&&fit.join()===pr.fit.join();
@@ -75,15 +119,17 @@ function bench(i=save.kit,s=0,v=save.fits[i][s],preview=null,presetIdx=-1){
   if(missing.length>1)presetAction='<button type="button" class="secondary presetBuyBtn" '+(need>save.money?'disabled':'')+' onclick="buyBenchPreset('+i+','+presetIdx+','+s+')">'+(need>save.money?'整套差 ⓒ '+fmt(need-save.money):'配齐整套　ⓒ '+fmt(need))+'</button>'
  }
  let canEquip=fee(i)<=save.money;
+ const modCount=fit.filter(Boolean).length;
  const caption=guns[i].type+'　/　'+(fit.join()===current.join()?'已装配':presetIdx>=0?'方案预览 · '+benchPresets[presetIdx].name:'试装预览');
  const content='<div class="benchBar">'+gunsBar+'<span>余额　<b>ⓒ '+fmt(save.money)+'</b></span></div>'+presetBar+
- '<div class="workArea"><div class="gLeft"><div class="rig"><div id="rigScene"></div><div class="rigCaption">'+caption+'</div><div class="rigTools"><small>拖动旋转　·　双击复位</small>'+btn('免费试射','trial('+i+','+s+','+v+')','tryGun')+btn('试听枪声','audioOn();gunshot(1,0,'+i+','+!!gun.quiet+')')+'</div></div>'+
+ '<div class="workArea"><div class="gLeft"><div class="rig"><div class="rigCorners" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div id="rigScene"></div><div class="rigCaption"><span>'+caption+'</span><em class="pbrTag">PBR GLTF 2.0</em></div><div class="rigTelemetry">ACES HDR · MOD '+modCount+'/5</div><div class="rigDropHint">松开以载入自定义 .GLB 武器 / 配件模型</div><div class="rigTools"><small>滚轮缩放 / 拖动旋转 · 双击复位</small><button type="button" class="glbBtn" title="从本机加载自定义 .glb 模型（支持直接拖入检视窗）" onclick="openBenchGLB('+i+','+s+','+v+')">导入 .GLB</button>'+btn('免费试射','trial('+i+','+s+','+v+')','tryGun')+btn('试听枪声','audioOn();gunshot(1,0,'+i+','+!!gun.quiet+')')+'</div></div>'+
  '<div class="mounts">'+sockets+'</div></div>'+comparison(i,fit,current)+'</div>'+
  '<div class="components">'+choices+'</div><div class="gDecision"><div class="decisionCopy"><div class="decisionHead"><b>'+it.name+'</b>'+partFxBadges(it)+'</div><p>'+it.desc+'</p></div><div class="decisionBtns">'+presetAction+'<button id="install" class="primary" '+(disabled?'disabled':'')+' onclick="mountOn('+i+','+s+','+v+')">'+apply+'</button></div></div>';
  dialog('改枪台','GUNSMITH　 /　 '+guns[i].name,content,
- '<span class="remember">配件永久通用，改装按枪保存</span>'+btn('配件市场','partStore('+i+','+s+','+Math.max(2,v)+')')+
+ '<span class="remember">配件永久通用，改装按枪保存　·　支持拖入 .GLB 预览</span>'+btn('配件市场','partStore('+i+','+s+','+Math.max(2,v)+')')+
  btn('恢复原厂','resetGun('+i+')')+(i===save.kit?'':'<button class="secondary" onclick="deployGun('+i+')" '+(!canEquip?'disabled':'')+'>'+(canEquip?'设为出战':'套装余额不足')+(fee(i)?' · '+fmt(fee(i))+'/局':'')+'</button>')+btn('完成','dismiss()','primary'));
- previewGun(i,fit);document.querySelector(".dialog").scrollTop=scroll
+ previewGun(i,fit);bindBenchRig(i,s,v);
+ const dlg=document.querySelector(".dialog");if(dlg)dlg.scrollTop=scroll
 }
 function applyBenchPreset(i,k,s=0){
  if(mode!=='home'||!benchPresets[k])return;

@@ -3,14 +3,15 @@ const thumbs=new Map();
 function getStudio(){
  if(studio)return studio;
  const render=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true});
- render.outputEncoding=T.sRGBEncoding;
+ render.outputEncoding=T.sRGBEncoding;render.toneMapping=T.ACESFilmicToneMapping;render.toneMappingExposure=1.12;
  const stage=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.01,10);
+ if(typeof buildEnvIBL==='function')stage.environment=buildEnvIBL(render,0xdcf0ff,0x6fa9cc,0x152028,0xffad66);
  camera.position.set(0,0,4);const pivot=group(stage);
- stage.add(new T.HemisphereLight(0xd6eeff,0x9da6af,1.13));
- for(const [x,y,z,col,k] of [[-1,2,2,0xe0efff,1.5],[1,1,-1,0xffc899,2.4],[-1,-1,0,0x7ac3ff,.64]]){
+ stage.add(new T.HemisphereLight(0xdaf0ff,0x8e99a4,2.1));
+ for(const [x,y,z,col,k] of [[-1.2,2.2,2.1,0xe6f3ff,3.9],[1.3,1.1,-1.1,0xffcb9c,4.4],[-1.1,-1,.6,0x7ac4ff,1.65]]){
  let l=new T.DirectionalLight(col,k);l.position.set(x,y,z);stage.add(l)
  }
- studio={render,stage,camera,pivot,canvas:render.domElement};return studio
+ studio={render,stage,camera,pivot,canvas:render.domElement,paint:null};return studio
 }
 function poseRig(yaw,pitch,w,h,span){
  const {render,stage,camera,pivot,canvas}=getStudio();
@@ -50,12 +51,12 @@ function previewGun(i,fit){
  const w=host.clientWidth,h=host.clientHeight;if(!h||!w)return;
  poseRig(turn,tilt,w*2,h*2,Math.max(size.y*1.12,(size.z+.14)*h/w))
  };
- paint();let dragId=null,px=0,py=0;
+ studio.paint=paint;paint();let dragId=null,px=0,py=0;
  canvas.onpointerdown=e=>{px=e.clientX;py=e.clientY;dragId=e.pointerId;canvas.setPointerCapture(dragId)};
  canvas.onpointermove=e=>{if(e.pointerId!==dragId)return;
  turn+=(e.clientX-px)*.012;tilt=clamp(tilt+(e.clientY-py)*.012,-1.2,1.2);px=e.clientX;py=e.clientY;paint()};
  canvas.onlostpointercapture=()=>dragId=null;
- canvas.ondblclick=()=>{turn=-1.23;tilt=.13;paint()};
+ canvas.ondblclick=()=>{turn=-1.23;tilt=.13;studio.camera.zoom=1;studio.camera.updateProjectionMatrix();paint()};
  studio.observer?.disconnect();studio.observer=new ResizeObserver(paint);studio.observer.observe(host)
  }catch{host.innerHTML=rifle(i)}
 }

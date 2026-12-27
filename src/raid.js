@@ -1,4 +1,4 @@
-let p,elapsed=0,foes=[],bags=[],raidRelays=[],raidBomb=null,nearNode=null,effects=[],grenades=[],held=new Set(),shoot=false,aim=false,ads=0,near=null,extract=0,alerts=[],hitTime=0,hitType='',damageTime=0,damageDir=0,smoke=0,last=0,foot=0,weapon=0,firing=0,task=null,scanAt=-100,streak=0,drag=null;
+let p,elapsed=0,foes=[],activeMixers=[],bags=[],raidRelays=[],raidBomb=null,nearNode=null,effects=[],grenades=[],held=new Set(),shoot=false,aim=false,ads=0,near=null,extract=0,alerts=[],hitTime=0,hitType='',damageTime=0,damageDir=0,smoke=0,last=0,foot=0,weapon=0,firing=0,task=null,scanAt=-100,streak=0,drag=null;
 const activeGun=()=>weapon?guns[3]:p.primary,hasCore=()=>p.bag.some(i=>i.core),timer=t=>String(Math.floor(Math.max(0,t)/60)).padStart(2,'0')+':'+String(Math.floor(Math.max(0,t)%60)).padStart(2,'0');
 const getMapMeta=(i=p?.mapId??save.map??0)=>typeof currentMap==='function'?currentMap(i):{id:'foghaven',num:'01',name:'雾港码头',en:'FOGHAVEN / 08:00',code:'FOGHAVEN / 08:00',start,core,exits,relays:[{x:-32,z:16,name:'A库中继站'},{x:32,z:-23,name:'B库中继站'}],sabotage:{x:0,z:-13,name:'中控军火架'},bossPos:{x:2.5,z:-9},guards:[[0,22],[19,30],[-31,12],[-28,34],[36,7],[-9,-5,1],[5,-13,1],[0,-21],[30,-21],[-29,-29],[12,-41],[40,-35],[-44,-10],[20,-14]],hardGuards:[[26,29],[-20,24],[7,8,1],[-14,-35,1],[37,16,1],[27,-30,1]],labels:[[-32,16,'A 仓库'],[32,-23,'B 仓库'],[0,-3,'中控站','#ff9149'],[-44,-40,'西岸栈桥','#65ffcc'],[42,17,'东侧闸口','#65ffcc'],[0,55,'南入口'],[0,-54,'北堆场']],footprints:[[0,-7,22,18],[-32,16,20,19],[32,-23,20,19]],theme:{mapFloor:'#24383f',mapWall:'#586f77',accent:'#ff9149'}};
 const getTaskMeta=(i=p?.taskId??save.task??0)=>typeof currentTask==='function'?currentTask(i):[{id:0,num:'01',name:'黑匣回收',base:9000,short:'从中控区带出加密黑匣'},{id:1,num:'02',name:'信标架设',base:11500,short:'激活 2 处战区中继信标'},{id:2,num:'03',name:'斩首行动',base:13500,short:'击倒战区重装指挥官'},{id:3,num:'04',name:'样本搜集',base:10500,short:'单局带出高估价物资'},{id:4,num:'05',name:'爆破清剿',base:14500,short:'引爆军火点并击倒 4 名守卫'},{id:5,num:'06',name:'极速突围',base:12500,short:'3分30秒内携战利品撤离'}][i]||({id:0,num:'01',name:'黑匣回收',base:9000,short:'从中控区带出加密黑匣'});
@@ -24,14 +24,62 @@ if(!hit(x,z))return [x,z];
 for(let d=1;d<=9;d++)for(let a=0;a<8;a++){let px=clamp(x+Math.cos(a*.785)*d,-51,51),pz=clamp(z+Math.sin(a*.785)*d,-55,55);if(!hit(px,pz))return [px,pz]}
 return [x,z]
 }
+function buildRiggedEnemy(strong,boss){
+const pack=typeof glbBank!=='undefined'?glbBank.characters:null;
+if(!pack)return null;
+const rigSrc=pack.byName.get('Char_Rig')||pack.byName.get(boss?'Char_Boss':strong?'Char_Elite':'Char_Guard');
+if(!rigSrc)return null;
+const mesh=cloneSkinned(rigSrc);
+if(Math.hypot(mesh.position.x,mesh.position.y,mesh.position.z)>.6)mesh.position.set(0,0,0);
+const want=boss?'Mesh_Boss':strong?'Mesh_Elite':'Mesh_Guard';
+const variants=['Mesh_Guard','Mesh_Elite','Mesh_Boss'];
+let foundVariant=false;
+mesh.traverse(o=>{if(variants.includes(o.name))foundVariant=true});
+if(foundVariant){
+mesh.traverse(o=>{if(variants.includes(o.name)){const show=o.name===want;o.traverse(c=>{c.visible=show})}})
+}
+const rootWrap=new T.Group();rootWrap.add(mesh);
+shade(rootWrap,0,0,boss?2.3:1.9,boss?1.8:1.48);
+const mixer=new T.AnimationMixer(mesh),actions={};
+for(const clip of (pack.animations||[])){
+const act=mixer.clipAction(clip);
+if(clip.name==='Death'){act.setLoop(T.LoopOnce,1);act.clampWhenFinished=true}
+else if(clip.name==='Flinch'){act.setLoop(T.LoopOnce,1);act.clampWhenFinished=false}
+else act.setLoop(T.LoopRepeat,Infinity);
+actions[clip.name]=act
+}
+activeMixers.push(mixer);
+const idle=actions.Idle||Object.values(actions)[0]||null;
+if(idle){idle.play();mixer.update(((foes.length*.19)%1.1)+.01)}
+return {mesh:rootWrap,mixer,actions,animState:idle?'Idle':''}
+}
+function setEnemyAnim(e,name,fade=.16,rate=1){
+if(!e.mixer||!e.actions)return;
+const next=e.actions[name];if(!next)return;
+next.timeScale=rate;
+if(e.animState===name){if(name==='Flinch')next.reset().play();return}
+const prev=e.actions[e.animState];
+next.reset();
+if(name!=='Death'&&name!=='Flinch')next.enabled=true;
+next.play();
+if(prev&&prev!==next)prev.crossFadeTo(next,fade,false);
+e.animState=name
+}
 function spawn(x,z,strong=false,boss=false){
 [x,z]=safeSpot(x,z);
-let base=boss&&hvtBase?hvtBase:strong?eliteBase:soldierBase,mesh=base.clone();mesh.position.set(x,0,z);mobGroup.add(mesh);
+let rigged=buildRiggedEnemy(strong,boss),mesh,mixer=null,actions=null,animState='';
+if(rigged){mesh=rigged.mesh;mixer=rigged.mixer;actions=rigged.actions;animState=rigged.animState}
+else{let base=boss&&hvtBase?hvtBase:strong?eliteBase:soldierBase;mesh=base.clone()}
+mesh.position.set(x,0,z);mobGroup.add(mesh);
 let hp=boss?310+save.difficulty*60:(strong?155:90)+save.difficulty*18;
-foes.push({x,z,mesh,hp,max:hp,strong:strong||boss,boss,home:{x,z},yaw:Math.random()*6.28,goal:{x,z},aware:0,wait:Math.random(),fire:.87,burst:0,walk:0,flinch:0,last:{x,z},dead:0,stride:1,seen:false})
+foes.push({x,z,mesh,mixer,actions,animState,hp,max:hp,strong:strong||boss,boss,home:{x,z},yaw:Math.random()*6.28,goal:{x,z},aware:0,wait:Math.random(),fire:.87,burst:0,walk:0,flinch:0,last:{x,z},dead:0,stride:1,seen:false})
 }
 function setRelayActive(mesh){
-mesh.traverse(o=>{if(o.userData?.beacon)o.material=basic(0x5dffcb)})
+mesh.traverse(o=>{
+if(!o.userData?.beacon)return;
+if(o.material?.isMeshStandardMaterial){o.material=o.material.clone();o.material.color.setHex(0x5dffcb);o.material.emissive.setHex(0x45f5be);o.material.emissiveIntensity=1.6}
+else o.material=basic(0x5dffcb)
+})
 }
 function lock(){try{view.requestPointerLock()?.catch(()=>{})}catch{}}
 function resetKeys(){held.clear();aim=shoot=false;drag=null}
@@ -43,7 +91,7 @@ let mapIdx=test?0:(save.map||0),taskId=test?0:(save.task||0);
 if(!renderer||!soldierBase){try{initWorld()}catch(err){console.error(err);return toast('无法启动 3D，请开启浏览器图形加速后刷新')}}
 if(typeof buildMap==='function')buildMap(mapIdx);else if(typeof syncMapMeta==='function')syncMapMeta(mapIdx);
 let m=getMapMeta(mapIdx);
-practice=test;syncFieldGun(kit,g.fit);mobGroup.clear();effects.forEach(clearFx);effects=[];fxGroup.clear();bags=[];foes=[];grenades=[];alerts=[];raidRelays=[];raidBomb=null;nearNode=null;
+practice=test;syncFieldGun(kit,g.fit);mobGroup.clear();activeMixers.length=0;effects.forEach(clearFx);effects=[];fxGroup.clear();bags=[];foes=[];grenades=[];alerts=[];raidRelays=[];raidBomb=null;nearNode=null;
 if(skillGroup)skillGroup.visible=false;
 p={...start,safe:true,y:0,eye:1.62,vy:0,hp:100,armor:g.armor,stamina:100,operator:save.operator,skillAt:-100,skillCooldown:0,burst:0,sideKick:0,lastShot:-2,heals:g.heal+save.meds,nades:2,bag:[],kit,yaw:0,pitch:0,primary:g,ammo:[g.cap,15],reserve:[guns[kit].cap*4,60],kills:0,run:false,step:0,bob:0,crouch:false,swap:.34,recoil:0,vmPos:0,vmVel:0,vmPitch:0,vmPitchVel:0,vmRoll:0,vmRollVel:0,strafeTilt:0,swayX:0,swayY:0,wasAim:false,mapId:mapIdx,taskId,uplinks:0,bossDown:false,sabotaged:false,skillAnim:null,shieldFlash:0};
 if(practice){p.gear={};p.secure=[];setupTargets()}else initGear();weapon=elapsed=extract=firing=ads=damageTime=hitTime=foot=0;near=task=null;scanAt=-100;
@@ -178,7 +226,15 @@ n*=(boosted(3)?.75:1)*(1-(p.gear.head?.guard||0));let absorb=Math.min(p.armor,n*
 if(p.hp<=0)finish(false,'生命体征消失')}
 function ai(d){
 for(let e of foes){let g=e.mesh;
-if(e.hp<=0){e.dead+=d;g.rotation.x=-Math.min(1.53,e.dead*4.5);g.position.y=Math.min(.19,e.dead*.46);if(e.dead>4)g.visible=false;continue}
+if(e.hp<=0){
+e.dead+=d;
+if(e.mixer&&e.actions?.Death){
+if(e.animState!=='Death')setEnemyAnim(e,'Death',.1);
+if(e.dead<2.4)e.mixer.update(d);
+if(e.dead>4.5)g.visible=false;
+continue
+}
+g.rotation.x=-Math.min(1.53,e.dead*4.5);g.position.y=Math.min(.19,e.dead*.46);if(e.dead>4)g.visible=false;continue}
 let dis=dist(e,p),sight=dis<(save.difficulty?39:32)*(p.crouch&&!e.aware?.62:1)&&visible(e,p);
 e.aware-=d;e.wait-=d;e.flinch=Math.max(0,e.flinch-d);e.seen=sight;
 if(sight){e.aware=4;e.last={x:p.x,z:p.z};e.fire-=d;
@@ -208,8 +264,19 @@ let heading=sight&&dis<=17?ang+1.57*e.stride:ang;
 if(e.flinch>0)speed*=.14;
 let moved=move(e,Math.sin(heading)*speed*d,-Math.cos(heading)*speed*d);
 if(moved<d*.12){e.wait=0;if(alert)move(e,Math.cos(heading)*1.4*d,Math.sin(heading)*1.4*d)}
-e.walk+=moved*5;g.position.set(e.x,.018+Math.abs(Math.sin(e.walk))*.025,e.z);g.rotation.y=-e.yaw;g.children[0].rotation.x=e.flinch*1.36;
-g.children[1].rotation.x=Math.sin(e.walk)*.49;g.children[2].rotation.x=-Math.sin(e.walk)*.49;
+e.walk+=moved*5;
+if(e.mixer){
+g.position.set(e.x,0,e.z);g.rotation.y=-e.yaw;
+let targetAnim=e.flinch>.09&&e.actions?.Flinch?'Flinch':sight&&(moved<d*.55||e.fire<.32)&&e.actions?.Aim?'Aim':moved>d*1.7&&e.actions?.Run?'Run':moved>d*.14&&e.actions?.Walk?'Walk':'Idle';
+let animRate=targetAnim==='Walk'?clamp(speed/1.05,.78,1.45):targetAnim==='Run'?clamp(speed/2.2,.85,1.35):1;
+setEnemyAnim(e,targetAnim,targetAnim==='Flinch'?.05:.18,animRate);
+e.mixer.update(d)
+}else{
+g.position.set(e.x,.018+Math.abs(Math.sin(e.walk))*.025,e.z);g.rotation.y=-e.yaw;
+if(g.children[0])g.children[0].rotation.x=e.flinch*1.36;
+if(g.children[1])g.children[1].rotation.x=Math.sin(e.walk)*.49;
+if(g.children[2])g.children[2].rotation.x=-Math.sin(e.walk)*.49
+}
 }}
 function cameraTick(d){
 let w=activeGun(),wantAim=aim&&!task&&!p.run&&p.swap<=0;
@@ -244,8 +311,8 @@ skillGroup.visible=!(ads>.8&&w.power>=2);
 skillGadgets.forEach((m,i)=>m.visible=i===sk.op);
 if(sk.op===0){
 skCant=.46*skPose;skDrop=.075*skPose;
-g.position.set(mix(-.88,-.32,env),mix(-.92,-.23,env),mix(-.78,-.74,env));
-g.rotation.set(mix(.55,.12,env),mix(-.4,.24,env),mix(-.35,-.06,env));
+g.position.set(mix(-.82,-.24,env),mix(-.88,-.18,env),mix(-.78,-.72,env));
+g.rotation.set(mix(.55,.22,env),mix(-.3,.38,env),mix(-.32,-.12,env));
 if(part){part.rotation.y=elapsed*8.5;let pulse=sk.fired?1+.26*Math.exp(-(sk.t-.34)*7):1;part.scale.setScalar(pulse)}
 if(!sk.fired&&sk.t>=.34){sk.fired=true;sound(1240,.22,.13,'sine',2480);spawnSonarWave(p.x,p.y+.45,p.z,scanRange())}
 }else if(sk.op===1){
@@ -253,7 +320,7 @@ skCant=.44*skPose;skDrop=.11*skPose;
 let plunge=u>.3&&u<.66?Math.sin(Math.PI*(u-.3)/.36):0;
 g.position.set(mix(-.82,-.24,env)+plunge*.1,mix(-.84,-.06,env)-plunge*.14,mix(-.76,-.68,env)+plunge*.05);
 g.rotation.set(.36+plunge*.24,.44,-.54-plunge*.22);
-if(part)part.position.y=-plunge*.068;
+if(part)part.position.y=(part.userData?.baseY??0)-plunge*.055;
 if(!sk.fired&&sk.t>=.38){
 sk.fired=true;sound(3100,.13,.16,'noise');sound(440,.16,.13,'sine',820);
 p.vmPitchVel=(p.vmPitchVel||0)-.68;p.vmPos=(p.vmPos||0)+.024;
@@ -265,7 +332,7 @@ skCant=.52*skPose;skDrop=.06*skPose;
 let slam=u>.22&&u<.58?Math.sin(Math.PI*(u-.22)/.36):0;
 g.position.set(mix(-.84,-.27,env)+slam*.04,mix(-.84,-.15,env)+slam*.03,mix(-.76,-.69,env)-slam*.04);
 g.rotation.set(.24-slam*.28,.62,-.18);
-if(part)part.position.y=.098-slam*.034;
+if(part)part.position.y=(part.userData?.baseY??.098)-slam*.034;
 if(!sk.fired&&sk.t>=.3){
 sk.fired=true;sound(185,.26,.15,'sawtooth',640);
 p.vmPitchVel=(p.vmPitchVel||0)+.55;p.vmRollVel=(p.vmRollVel||0)+.32;
@@ -284,7 +351,8 @@ p.vmPitchVel=(p.vmPitchVel||0)+.92;p.vmRollVel=(p.vmRollVel||0)-.36
 }
 }else if(skillGroup)skillGroup.visible=false;
 p.recoil*=Math.exp(-d*[18,25,12,19][index]);let run=p.run?1:0;
-let adsY=weapon?-.103:w.fit?.[0]===1?-.153:-.15,bobK=swayStab*mix(1,.14,ads);
+let autoSight=models[index]?.userData?.sightY;
+let adsY=autoSight!=null?-autoSight:(weapon?-.103:w.fit?.[0]===1?-.153:-.15),bobK=swayStab*mix(1,.14,ads);
 weaponGroup.position.set(
 mix(.225,0,ads)+skCant*.16+Math.sin(p.step)*p.bob*.018*bobK+(p.swayX||0)*(1-ads*.86),
 mix(-.23,adsY,ads)-skDrop+Math.cos(p.step*2)*p.bob*.018*bobK+Math.sin(elapsed*1.9)*.003*swayStab*(1-ads*.88)+(p.swayY||0)*(1-ads*.86)-dip*.245-p.swap*.75-run*.08,

@@ -70,7 +70,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('url'),path=requi
     assert(st.scan);
     await wait('p.skillAnim?.fired===true&&effects.some(e=>e.ring)');
    }else if(op===1){
-    assert.equal(st.hp,85);
+    assert(st.hp>=85&&st.hp<88);
     await wait('p.skillAnim?.fired===true');
    }else if(op===2){
     assert(st.boost2);

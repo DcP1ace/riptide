@@ -7,6 +7,11 @@ _site/
 dist/
 node_modules/
 
+# Blender procedural texture build cache & Python bytecode
+scripts/_tex_cache/
+scripts/__pycache__/
+*.pyc
+
 # Scratch verification screenshots, base64 dumps & one-off migration helpers
 work/*.jpg
 work/*.png
