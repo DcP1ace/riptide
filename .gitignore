@@ -1,0 +1,22 @@
+# Built single-file bundle & release archives (built by CI & attached to GitHub Releases)
+Riptide.html
+*.zip
+
+# Build & Pages output directories
+_site/
+dist/
+node_modules/
+
+# Scratch verification screenshots, base64 dumps & one-off migration helpers
+work/*.jpg
+work/*.png
+work/*.txt
+work/*.zip
+work/check14/
+work/integrate15.cjs
+work/update14.cjs
+work/narrow.cjs
+
+# OS metadata
+.DS_Store
+Thumbs.db

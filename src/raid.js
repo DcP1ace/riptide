@@ -1,0 +1,409 @@
+let p,elapsed=0,foes=[],bags=[],raidRelays=[],raidBomb=null,nearNode=null,effects=[],grenades=[],held=new Set(),shoot=false,aim=false,ads=0,near=null,extract=0,alerts=[],hitTime=0,hitType='',damageTime=0,damageDir=0,smoke=0,last=0,foot=0,weapon=0,firing=0,task=null,scanAt=-100,streak=0,drag=null;
+const activeGun=()=>weapon?guns[3]:p.primary,hasCore=()=>p.bag.some(i=>i.core),timer=t=>String(Math.floor(Math.max(0,t)/60)).padStart(2,'0')+':'+String(Math.floor(Math.max(0,t)%60)).padStart(2,'0');
+const getMapMeta=(i=p?.mapId??save.map??0)=>typeof currentMap==='function'?currentMap(i):{id:'foghaven',num:'01',name:'雾港码头',en:'FOGHAVEN / 08:00',code:'FOGHAVEN / 08:00',start,core,exits,relays:[{x:-32,z:16,name:'A库中继站'},{x:32,z:-23,name:'B库中继站'}],sabotage:{x:0,z:-13,name:'中控军火架'},bossPos:{x:2.5,z:-9},guards:[[0,22],[19,30],[-31,12],[-28,34],[36,7],[-9,-5,1],[5,-13,1],[0,-21],[30,-21],[-29,-29],[12,-41],[40,-35],[-44,-10],[20,-14]],hardGuards:[[26,29],[-20,24],[7,8,1],[-14,-35,1],[37,16,1],[27,-30,1]],labels:[[-32,16,'A 仓库'],[32,-23,'B 仓库'],[0,-3,'中控站','#ff9149'],[-44,-40,'西岸栈桥','#65ffcc'],[42,17,'东侧闸口','#65ffcc'],[0,55,'南入口'],[0,-54,'北堆场']],footprints:[[0,-7,22,18],[-32,16,20,19],[32,-23,20,19]],theme:{mapFloor:'#24383f',mapWall:'#586f77',accent:'#ff9149'}};
+const getTaskMeta=(i=p?.taskId??save.task??0)=>typeof currentTask==='function'?currentTask(i):[{id:0,num:'01',name:'黑匣回收',base:9000,short:'从中控区带出加密黑匣'},{id:1,num:'02',name:'信标架设',base:11500,short:'激活 2 处战区中继信标'},{id:2,num:'03',name:'斩首行动',base:13500,short:'击倒战区重装指挥官'},{id:3,num:'04',name:'样本搜集',base:10500,short:'单局带出高估价物资'},{id:4,num:'05',name:'爆破清剿',base:14500,short:'引爆军火点并击倒 4 名守卫'},{id:5,num:'06',name:'极速突围',base:12500,short:'3分30秒内携战利品撤离'}][i]||({id:0,num:'01',name:'黑匣回收',base:9000,short:'从中控区带出加密黑匣'});
+const taskGoalLoot=()=>save.difficulty?22000:12000;
+function taskDone(win=true){
+if(!p||!win)return false;
+switch(p.taskId||0){
+case 0:return hasCore();
+case 1:return (p.uplinks||0)>=2;
+case 2:return !!p.bossDown;
+case 3:return value(recovered(true))>=taskGoalLoot();
+case 4:return !!p.sabotaged&&p.kills>=4;
+case 5:return elapsed<=210&&p.kills>=2&&(p.bag.length+p.secure.length)>=3;
+default:return hasCore()}
+}
+function notice(msg,color='#edf7fb'){alerts.unshift({msg,color,at:elapsed});alerts.length=Math.min(3,alerts.length)}
+function newBag(x,z,kind=0){
+let mesh=bagsBase[kind].clone();mesh.position.set(x,0,z);if(kind===2)mesh.scale.set(.84,.67,.81);mobGroup.add(mesh);bags.push({x,z,kind,mesh,used:false,rich:!kind&&(z<0||Math.abs(x)>30)})}
+function safeSpot(x,z,r=.42){
+if(!(p?.mapId>0))return [x,z];
+const hit=(px,pz)=>solids.some(b=>b.lo<2.8&&px>b.l-r&&px<b.r+r&&pz>b.t-r&&pz<b.b+r);
+if(!hit(x,z))return [x,z];
+for(let d=1;d<=9;d++)for(let a=0;a<8;a++){let px=clamp(x+Math.cos(a*.785)*d,-51,51),pz=clamp(z+Math.sin(a*.785)*d,-55,55);if(!hit(px,pz))return [px,pz]}
+return [x,z]
+}
+function spawn(x,z,strong=false,boss=false){
+[x,z]=safeSpot(x,z);
+let base=boss&&hvtBase?hvtBase:strong?eliteBase:soldierBase,mesh=base.clone();mesh.position.set(x,0,z);mobGroup.add(mesh);
+let hp=boss?310+save.difficulty*60:(strong?155:90)+save.difficulty*18;
+foes.push({x,z,mesh,hp,max:hp,strong:strong||boss,boss,home:{x,z},yaw:Math.random()*6.28,goal:{x,z},aware:0,wait:Math.random(),fire:.87,burst:0,walk:0,flinch:0,last:{x,z},dead:0,stride:1,seen:false})
+}
+function setRelayActive(mesh){
+mesh.traverse(o=>{if(o.userData?.beacon)o.material=basic(0x5dffcb)})
+}
+function lock(){try{view.requestPointerLock()?.catch(()=>{})}catch{}}
+function resetKeys(){held.clear();aim=shoot=false;drag=null}
+function startRaid(test=null){
+if(mode!=='home')return;
+let kit=test?.i??save.kit,g=tune(kit,test?.fit);if(!test&&save.money<fee(kit))return armory();
+audioOn();
+let mapIdx=test?0:(save.map||0),taskId=test?0:(save.task||0);
+if(!renderer||!soldierBase){try{initWorld()}catch(err){console.error(err);return toast('无法启动 3D，请开启浏览器图形加速后刷新')}}
+if(typeof buildMap==='function')buildMap(mapIdx);else if(typeof syncMapMeta==='function')syncMapMeta(mapIdx);
+let m=getMapMeta(mapIdx);
+practice=test;syncFieldGun(kit,g.fit);mobGroup.clear();effects.forEach(clearFx);effects=[];fxGroup.clear();bags=[];foes=[];grenades=[];alerts=[];raidRelays=[];raidBomb=null;nearNode=null;
+if(skillGroup)skillGroup.visible=false;
+p={...start,safe:true,y:0,eye:1.62,vy:0,hp:100,armor:g.armor,stamina:100,operator:save.operator,skillAt:-100,skillCooldown:0,burst:0,sideKick:0,lastShot:-2,heals:g.heal+save.meds,nades:2,bag:[],kit,yaw:0,pitch:0,primary:g,ammo:[g.cap,15],reserve:[guns[kit].cap*4,60],kills:0,run:false,step:0,bob:0,crouch:false,swap:.34,recoil:0,vmPos:0,vmVel:0,vmPitch:0,vmPitchVel:0,vmRoll:0,vmRollVel:0,strafeTilt:0,swayX:0,swayY:0,wasAim:false,mapId:mapIdx,taskId,uplinks:0,bossDown:false,sabotaged:false,skillAnim:null,shieldFlash:0};
+if(practice){p.gear={};p.secure=[];setupTargets()}else initGear();weapon=elapsed=extract=firing=ads=damageTime=hitTime=foot=0;near=task=null;scanAt=-100;
+if(!practice){
+for(let s of spawns)newBag(s.x,s.z);newBag(core.x,core.z,taskId===0?1:0);if(taskId!==0)bags.at(-1).rich=true;
+(m.guards||[[0,22],[19,30],[-31,12],[-28,34],[36,7],[-9,-5,1],[5,-13,1],[0,-21],[30,-21],[-29,-29],[12,-41],[40,-35],[-44,-10],[20,-14]]).forEach(a=>spawn(...a));
+if(save.difficulty)(m.hardGuards||[[26,29],[-20,24],[7,8,1],[-14,-35,1],[37,16,1],[27,-30,1]]).forEach(a=>spawn(...a));
+if(taskId===1&&relayBase){
+for(let r of (m.relays||[{x:-32,z:16,name:'A库中继站'},{x:32,z:-23,name:'B库中继站'}])){
+let [rx,rz]=safeSpot(r.x,r.z,.55),mesh=relayBase.clone();mesh.position.set(rx,0,rz);mobGroup.add(mesh);
+raidRelays.push({x:rx,z:rz,name:r.name||'战术信标',done:false,mesh})
+}}
+if(taskId===2){
+let bp=m.bossPos||{x:2.5,z:-9};spawn(bp.x,bp.z,true,true);
+spawn(bp.x-2.2,bp.z+1.6,true);spawn(bp.x+2.2,bp.z-1.6,true)
+}
+if(taskId===4&&bombBase){
+let sb=m.sabotage||{x:0,z:-13,name:'中控军火架'},[bx,bz]=safeSpot(sb.x,sb.z,.65),mesh=bombBase.clone();
+mesh.position.set(bx,0,bz);mobGroup.add(mesh);
+raidBomb={x:bx,z:bz,name:sb.name||'敌方军火点',armed:false,blown:false,timer:0,beep:0,mesh}
+}
+save.meds=0;save.money-=fee(kit);if(save.money<fee(kit))save.kit=0;persist()}
+$('modal').hidden=$('home').hidden=$('toast').hidden=true;view.hidden=hud.hidden=false;
+mode='play';resetKeys();resize();lock();last=performance.now();cameraTick(0);sound(210,.23,.14,'triangle',680);
+notice((practice?'港区试射场':m.name+' · '+getTaskMeta(taskId).name)+'　·　Q '+ability().skill+'　·　M 地图','#8ef5d1')
+}
+function leave(){
+mode='home';$('home').hidden=false;$('modal').hidden=view.hidden=hud.hidden=true;homeUI()
+}
+function finish(win,reason){
+if(mode==='end'||mode==='home')return;
+stopMoving();mode='end';opened=null;resetKeys();document.exitPointerLock?.();
+let kept=recovered(win),loot=value(kept),done=win&&taskDone(true),ct=getTaskMeta(p.taskId),bonus=done?(typeof bounty==='function'?bounty(p.taskId):9000):0;
+if(done&&Array.isArray(save.doneTasks)&&!save.doneTasks.includes(p.taskId))save.doneTasks.push(p.taskId);
+save.stash.push(...kept.map(({x,y,rot,...rest})=>rest));if(win){save.wins++;save.money+=bonus;save.best=Math.max(save.best,loot+bonus);ding()}
+else sound(155,.86,.3,'triangle',37);
+save.raids++;save.kills+=p.kills;save.history.unshift({win,gun:guns[p.kit].name,map:getMapMeta(p.mapId).name,task:ct.name,time:timer(elapsed),kills:p.kills,loot:loot+bonus});save.history.length=Math.min(7,save.history.length);persist();
+dialog(win?'成功撤离':'行动失败',win?'EXTRACTION COMPLETE':'SIGNAL LOST','<p>'+reason+'　'+(win?'战利品已存入战备库。':'背包与穿戴装备遗失，保险箱保留 '+p.secure.length+' 件。')+'</p>'+stats([['行动时间',timer(elapsed)],['击倒',p.kills],[win?'带出价值':'保住价值',fmt(loot)],['委托 · '+ct.name,done?'+'+fmt(bonus):'0']])+(kept.length?items(kept,false,true):''),btn('返回大厅','leave()')+btn('再次行动','leave();startRaid()','primary'),false)}
+function pause(which='pause'){
+if(practice)return quitTrial();
+if(mode==='home'||mode==='end')return;
+stopMoving();opened=null;mode=which;resetKeys();if(document.pointerLockElement)document.exitPointerLock();
+if(which==='map')return brief();
+if(which==='bag')return inventory();
+dialog('行动暂停','PAUSED','<p>'+getMapMeta(p.mapId).name+'　 /　剩余 '+timer(480-elapsed)+'　 /　击倒 '+p.kills+'</p><div class="actions">'+btn('战术地图',"pause(\'map\')")+btn('背包',"pause(\'bag\')")+btn('系统设置','settings()')+btn('放弃行动','surrender()')+'</div>',btn('继续行动','resume()','primary'))}
+function surrender(){dialog('放弃本次行动？','ABORT','<p>普通背包与穿戴装备将遗失，保险箱物资保留。</p>',btn('取消','pause()')+btn('确认放弃',"finish(false,\'已放弃本次行动\')",'primary'))}
+function resume(){if(mode==='home'||mode==='end')return;stopMoving();opened=null;mode='play';$('modal').hidden=true;resetKeys();last=performance.now();lock()}
+function action(t){
+if(task)return;
+let w=activeGun();
+if(t==='reload'&&p.ammo[weapon]<w.cap&&p.reserve[weapon]>0){let mag=w.fit?.[3]||0;task={t,left:w.load,dur:w.load,mag};reloadFoley(0,mag)}
+if(t==='heal'){if(!p.heals||p.hp>=100)return notice(p.heals?'生命值已满':'医疗包耗尽');task={t,left:2.4,dur:2.4};sound(850,.6,.2,'noise')}
+}
+function toss(){
+if(!p.nades)return notice('手雷耗尽');if(task||p.swap>0)return notice('动作完成后再投掷');
+p.safe=false;p.nades--;let mesh=ball(fxGroup,0x485032,p.x,p.eye+p.y,p.z,.16,.19,.16),vel=cam.getWorldDirection(new V()).multiplyScalar(17);vel.y+=4.6;
+grenades.push({mesh,vel,life:1.75});sound(3200,.12,.2,'noise')}
+function tickBomb(d){
+for(let i=grenades.length-1;i>=0;i--){let b=grenades[i],v=b.vel,q=b.mesh.position;v.y-=14*d;
+let len=v.length(),dir=v.clone().normalize(),stop=wall(q,dir,len*d+.05);
+if(stop<len*d+.05){v.multiplyScalar(-.33);v.y=1.2}else q.addScaledVector(v,d);
+if(q.y<.1){q.y=.1;v.y=Math.abs(v.y)*.36;v.x*=.73;v.z*=.73}
+if((b.life-=d)<=0){
+b.mesh.removeFromParent();grenades.splice(i,1);sparks(q,35,12);puff(q.x,q.y+.65,q.z,0xff8a36,8,.5);puff(q.x,q.y+1,q.z,0x454c50,10,2.2);sound(250,.65,1,'triangle',28);sound(1700,.86,1,'noise');
+for(let a of [...foes,p]){if(a.hp<=0)continue;let dis=dist(q,a);if(dis>8)continue;
+let dir=new V(a.x-q.x,1-q.y,a.z-q.z),len=dir.length();if(wall(q,dir.normalize(),len)<len-.04)continue;
+if(a===p)hurt(90*(1-dis/8),q);else injure(a,270*(1-dis/8),false)}
+}}}
+// Slab intersection shared by bullets, visibility and grenades.
+function boxHit(o,v,l,r,lo,hi,t,b){
+let a=(l-o.x)/(v.x||1e-9),c=(r-o.x)/(v.x||1e-9),d=(lo-o.y)/(v.y||1e-9),e=(hi-o.y)/(v.y||1e-9),f=(t-o.z)/(v.z||1e-9),g=(b-o.z)/(v.z||1e-9);
+let enter=Math.max(Math.min(a,c),Math.min(d,e),Math.min(f,g),0),out=Math.min(Math.max(a,c),Math.max(d,e),Math.max(f,g));return enter<=out?enter:Infinity}
+function wall(o,v,max=130){
+for(let b of solids)max=Math.min(max,boxHit(o,v,b.l,b.r,b.lo,b.h,b.t,b.b));
+if(v.y<0)max=Math.min(max,-o.y/v.y);return max}
+function visible(a,b,height=1.56,top=p.eye+p.y){
+let orig=new V(a.x,height,a.z),v=new V(b.x,top,b.z).sub(orig),d=v.length();return wall(orig,v.normalize(),d)>=d-.04}
+function move(a,dx,dz,r=.35){
+let x=a.x,z=a.z;
+for(let axis of ['x','z']){
+a[axis]+=axis==='x'?dx:dz;
+a[axis]=clamp(a[axis],axis==='x'?-53: -57,axis==='x'?53:57);
+for(let b of solids)if(b.lo<2.8&&a.x>b.l-r&&a.x<b.r+r&&a.z>b.t-r&&a.z<b.b+r){a[axis]=axis==='x'?x:z;break}
+}return Math.hypot(a.x-x,a.z-z)}
+function fire(){
+if(task||firing>0||p.swap>0||p.run)return;
+let w=activeGun(),muzzle=w.fit?.[1]||0;
+if(!p.ammo[weapon]){if(p.reserve[weapon])action('reload');else{notice('弹药耗尽　按 1 / 2 切换武器');firing=.5}return}
+p.safe=false;p.ammo[weapon]--;firing=60/w.rpm+Math.max(-.025,firing);gunshot(1,0,null,!!w.quiet);p.recoil=1;
+p.burst=elapsed-p.lastShot>.32?1:Math.min(p.burst+1,12);p.lastShot=elapsed;
+let v=cam.getWorldDirection(new V()),o=cam.position.clone(),spread=(1-ads)*(.009+p.bob*.011)+.0007+(p.burst-1)*(.0014-.001*ads)+(p.y>0?.023:0);spread*=w.disp??1;if(p.crouch)spread*=.68;
+v.x+=(Math.random()-.5)*spread;v.y+=(Math.random()-.5)*spread;v.z+=(Math.random()-.5)*spread;v.normalize();
+let best=wall(o,v),enemy=null,head=false;
+for(let e of foes){
+if(e.hp<=0)continue;
+let d=dist(p,e);if(d<(w.quiet?14:35)){e.aware=5;e.last={x:p.x,z:p.z}}
+let h=boxHit(o,v,e.x-.225,e.x+.225,1.47,1.91,e.z-.22,e.z+.22),a=boxHit(o,v,e.x-.355,e.x+.355,.12,1.47,e.z-.31,e.z+.31);
+if(Math.min(h,a)<best){best=Math.min(h,a);enemy=e;head=h<a}
+}
+if(practice)best=registerShot(o,v,best);
+let impact=o.clone().addScaledVector(v,best);
+let tracerCol=w.quiet?0x9be4ff:muzzle===1?0xffe4b4:muzzle===2?0xffc875:0xffd488;
+line(new V(mix(.12,0,ads),mix(-.15,-.075,ads),-.85).applyMatrix4(cam.matrixWorld),impact,tracerCol,w.quiet?.032:.045);
+if(enemy){injure(enemy,w.dmg*(head?2.75:1),head);puff(impact.x,impact.y,impact.z,0xc38d66,.8,.26);sparks(impact,3)}
+else if(best<124){sparks(impact);puff(impact.x,impact.y,impact.z,0xd0c1a9)}
+let vScale=w.vertical??1,lScale=w.lateral??1;
+let kick=w.kick*(1-.4*ads)*(p.crouch?.65:1)*(boosted(2)?.75:1)*(.84+.047*(muzzle===2?.72:1)*p.burst);
+let side=kick*(w.side?w.side/w.kick:1)*(Math.sin(p.burst*1.36)*.31+(Math.random()-.5)*.32);
+p.pitch=clamp(p.pitch+kick,-1.44,1.44);p.yaw+=side;p.sideKick=side;p.recover=(p.recover||0)+kick*.9;p.drift=(p.drift||0)+side*.76;
+p.vmVel=Math.min(1.6,(p.vmVel||0)+(.42+w.kick*15)*(.6+vScale*.4));
+p.vmPitchVel=Math.min(2.8,(p.vmPitchVel||0)+(.52+w.kick*30)*vScale*(muzzle===2?.74:1));
+p.vmRollVel=clamp((p.vmRollVel||0)+side*(muzzle===2?16:32)*lScale,-1.6,1.6);
+if(!p.ammo[weapon]&&p.reserve[weapon])action('reload')
+}
+function injure(e,dmg,head){
+e.hp-=dmg;e.aware=8;e.last={x:p.x,z:p.z};e.flinch=.18;hitTime=.22;hitType=head?'head':'hit';
+sound(head?1750:1120,.08,.17,'sine',440);
+if(e.hp<=0){
+p.kills++;hitType='kill';hitTime=.36;
+newBag(e.x,e.z,2);
+if(e.boss){
+p.bossDown=true;let drop=bags.at(-1);drop.rich=true;drop.mesh.scale.set(1.06,.86,1.02);
+notice('★ 重装指挥官已击倒　委托目标达成！','#ffd468');discoverySound(4)
+}else{
+notice((head?'精准爆头':'击倒')+'　'+(e.strong?'中控精锐':'港区守卫')+'　× '+p.kills,'#ffb46c');
+if(p.taskId===4&&p.sabotaged&&p.kills===4)notice('✓ 爆破清剿击倒达标 (4/4) · 前往撤离区！',green);
+sound(307,.25,.27,'triangle',82)
+}}
+}
+function hurt(n,e){
+n*=(boosted(3)?.75:1)*(1-(p.gear.head?.guard||0));let absorb=Math.min(p.armor,n*.68);p.armor-=absorb;if(p.gear.body)p.gear.body.dur=p.armor;p.hp=Math.max(0,p.hp-n+absorb);damageTime=.72;damageDir=Math.atan2(e.x-p.x,p.z-e.z);sound(480,.19,.44,'noise');
+if(p.hp<=0)finish(false,'生命体征消失')}
+function ai(d){
+for(let e of foes){let g=e.mesh;
+if(e.hp<=0){e.dead+=d;g.rotation.x=-Math.min(1.53,e.dead*4.5);g.position.y=Math.min(.19,e.dead*.46);if(e.dead>4)g.visible=false;continue}
+let dis=dist(e,p),sight=dis<(save.difficulty?39:32)*(p.crouch&&!e.aware?.62:1)&&visible(e,p);
+e.aware-=d;e.wait-=d;e.flinch=Math.max(0,e.flinch-d);e.seen=sight;
+if(sight){e.aware=4;e.last={x:p.x,z:p.z};e.fire-=d;
+if(e.fire<=0&&elapsed>3.1&&!(elapsed<15&&p.safe&&dist(p,start)<3.25)){
+e.burst++;e.fire=e.burst%3===0?1.35+Math.random()*.75:.23;
+let accuracy=clamp(.87-dis*.019+(save.difficulty?.11:0)-(p.run?.16:0)-(p.crouch?.11:0),.16,.95);
+let hit=Math.random()<accuracy;
+let barrel=new V(e.x,1.41,e.z),to=cam.position.clone();to.y-=.27;if(!hit){to.x+=Math.random()*4-2;to.y+=Math.random()*3-1.5;to.z+=Math.random()*4-2}
+line(barrel,to,0xffb95d,.095);sparks(barrel,4,2);
+gunshot(Math.min(.48,5/(dis+1)),Math.sin(Math.atan2(e.x-p.x,p.z-e.z)-p.yaw));
+if(hit)hurt((e.strong?15:11)*(save.difficulty?1.18:1),e);if(mode==='end')return
+}}else e.fire=Math.max(.6,e.fire);
+let alert=e.aware>0;
+if(e.wait<0||(!alert&&dist(e,e.goal)<.45)){
+e.wait=1+Math.random()*2.6;e.stride=Math.random()<.5?-1:1;
+e.goal={x:e.home.x+(Math.random()-.5)*10,z:e.home.z+(Math.random()-.5)*10}}
+let goal=alert?e.last:e.goal;
+if(alert&&!sight&&dist(e,goal)>1.5){
+if(!e.route?.length||elapsed>e.reroute){e.route=pathWaypoint(e,goal);e.reroute=elapsed+2}
+while(e.route.length&&dist(e,e.route[0])<.45)e.route.shift();
+goal=e.route[0]||goal
+}else e.route=null;
+let ang=Math.atan2(goal.x-e.x,e.z-goal.z);
+e.yaw+=Math.atan2(Math.sin(ang-e.yaw),Math.cos(ang-e.yaw))*Math.min(1,d*9);
+let speed=alert?(sight?(dis>17?1.65:1.02):2.35):.89;
+let heading=sight&&dis<=17?ang+1.57*e.stride:ang;
+if(e.flinch>0)speed*=.14;
+let moved=move(e,Math.sin(heading)*speed*d,-Math.cos(heading)*speed*d);
+if(moved<d*.12){e.wait=0;if(alert)move(e,Math.cos(heading)*1.4*d,Math.sin(heading)*1.4*d)}
+e.walk+=moved*5;g.position.set(e.x,.018+Math.abs(Math.sin(e.walk))*.025,e.z);g.rotation.y=-e.yaw;g.children[0].rotation.x=e.flinch*1.36;
+g.children[1].rotation.x=Math.sin(e.walk)*.49;g.children[2].rotation.x=-Math.sin(e.walk)*.49;
+}}
+function cameraTick(d){
+let w=activeGun(),wantAim=aim&&!task&&!p.run&&p.swap<=0;
+if(wantAim!==!!p.wasAim){
+p.wasAim=wantAim;
+if(d>0){p.vmRollVel=(p.vmRollVel||0)+(wantAim?-.26:.18)/Math.sqrt(w.center??1);if(w.fit?.some(Boolean))sound(wantAim?520:390,.035,.032,'triangle',wantAim?760:280)}
+}
+ads=mix(ads,wantAim?1:0,1-Math.exp(-(w.aimRate??24)*d));
+let cRate=w.center??1,ease=1-Math.exp(-(elapsed-p.lastShot<.065?3.2:14.5)*Math.pow(cRate,1.28)*d);
+p.pitch=clamp(p.pitch-(p.recover||0)*ease,-1.44,1.44);p.recover=(p.recover||0)*(1-ease);
+p.yaw-=(p.drift||0)*ease;p.drift=(p.drift||0)*(1-ease);
+let stiff=215*cRate,damp=Math.exp(-16.5*Math.sqrt(cRate)*d);
+p.vmVel=((p.vmVel||0)-(p.vmPos||0)*stiff*d)*damp;p.vmPos=clamp((p.vmPos||0)+p.vmVel*d,-.04,.09);
+p.vmPitchVel=((p.vmPitchVel||0)-(p.vmPitch||0)*stiff*d)*damp;p.vmPitch=clamp((p.vmPitch||0)+p.vmPitchVel*d,-.06,.16);
+p.vmRollVel=((p.vmRollVel||0)-(p.vmRoll||0)*175*d)*damp;p.vmRoll=clamp((p.vmRoll||0)+p.vmRollVel*d,-.14,.14);
+let swayStab=clamp(((w.disp??1)+(w.lateral??1))*.5,.52,1.15),strafeIn=(+held.has('KeyD')-+held.has('KeyA'))*(p.run?0:1);
+p.strafeTilt=mix(p.strafeTilt||0,strafeIn*.038*(w.strafe??1)*(1-ads*.72),1-Math.exp(-14*d));
+p.swayX=mix(p.swayX||0,0,1-Math.exp(-15*d));p.swayY=mix(p.swayY||0,0,1-Math.exp(-15*d));
+let fovRush=boosted(2)?4.5*(1-ads*.85):0;
+cam.fov=mix((p.run?81:75)+fovRush,w.zoom,ads);cam.updateProjectionMatrix();
+let rollMul=w.fit?.[1]===2?.22:.42*clamp(w.lateral??1,.6,1.2);
+cam.rotation.set(p.pitch,-p.yaw,Math.sin(p.step)*p.bob*.006*swayStab+p.sideKick*p.recoil*rollMul-(p.strafeTilt||0)*.18,'YXZ');
+cam.position.set(p.x,p.y+p.eye+Math.sin(p.step*2)*.036*p.bob*mix(1,swayStab*.6,ads),p.z);sky.position.copy(cam.position);cam.updateMatrixWorld();
+let index=weapon?3:p.kit;models.forEach((m,i)=>m.visible=index===i&&!(ads>.86&&w.power>=2));
+let magW=[1,.76,1.08,1.36][w.fit?.[3]||0],dip=task?Math.sin(Math.PI*(task.left/task.dur))*(task.t==='reload'?magW:1):0;
+let sk=p.skillAnim,skPose=0,skCant=0,skDrop=0;
+if(sk&&skillGroup){
+let u=clamp(sk.t/sk.dur,0,1),env=u<.22?u/.22:u>.74?(1-u)/.26:1;
+env=env*env*(3-2*env);skPose=env*(1-ads*.75);
+let g=skillGadgets[sk.op],part=g?.userData.part;
+skillGroup.visible=!(ads>.8&&w.power>=2);
+skillGadgets.forEach((m,i)=>m.visible=i===sk.op);
+if(sk.op===0){
+skCant=.46*skPose;skDrop=.075*skPose;
+g.position.set(mix(-.88,-.32,env),mix(-.92,-.23,env),mix(-.78,-.74,env));
+g.rotation.set(mix(.55,.12,env),mix(-.4,.24,env),mix(-.35,-.06,env));
+if(part){part.rotation.y=elapsed*8.5;let pulse=sk.fired?1+.26*Math.exp(-(sk.t-.34)*7):1;part.scale.setScalar(pulse)}
+if(!sk.fired&&sk.t>=.34){sk.fired=true;sound(1240,.22,.13,'sine',2480);spawnSonarWave(p.x,p.y+.45,p.z,scanRange())}
+}else if(sk.op===1){
+skCant=.44*skPose;skDrop=.11*skPose;
+let plunge=u>.3&&u<.66?Math.sin(Math.PI*(u-.3)/.36):0;
+g.position.set(mix(-.82,-.24,env)+plunge*.1,mix(-.84,-.06,env)-plunge*.14,mix(-.76,-.68,env)+plunge*.05);
+g.rotation.set(.36+plunge*.24,.44,-.54-plunge*.22);
+if(part)part.position.y=-plunge*.068;
+if(!sk.fired&&sk.t>=.38){
+sk.fired=true;sound(3100,.13,.16,'noise');sound(440,.16,.13,'sine',820);
+p.vmPitchVel=(p.vmPitchVel||0)-.68;p.vmPos=(p.vmPos||0)+.024;
+let fwd=cam.getWorldDirection(new V());
+for(let i=0;i<7;i++)puff(p.x+fwd.x*1.05+(Math.random()-.5)*.5,p.y+p.eye-.26+Math.random()*.22,p.z+fwd.z*1.05+(Math.random()-.5)*.5,0x58ffcb,.24,.52,.85)
+}
+}else if(sk.op===2){
+skCant=.52*skPose;skDrop=.06*skPose;
+let slam=u>.22&&u<.58?Math.sin(Math.PI*(u-.22)/.36):0;
+g.position.set(mix(-.84,-.27,env)+slam*.04,mix(-.84,-.15,env)+slam*.03,mix(-.76,-.69,env)-slam*.04);
+g.rotation.set(.24-slam*.28,.62,-.18);
+if(part)part.position.y=.098-slam*.034;
+if(!sk.fired&&sk.t>=.3){
+sk.fired=true;sound(185,.26,.15,'sawtooth',640);
+p.vmPitchVel=(p.vmPitchVel||0)+.55;p.vmRollVel=(p.vmRollVel||0)+.32;
+let tip=new V(-.22,-.12,-1.45).applyMatrix4(cam.matrixWorld);sparks(tip,6,2.4);puff(tip.x,tip.y,tip.z,0xff9640,.34,.32,.9)
+}
+}else{
+skCant=.38*skPose;skDrop=.18*skPose;
+let seat=u>.36?clamp((u-.36)/.24,0,1):0,slap=u>.44&&u<.68?Math.sin(Math.PI*(u-.44)/.24):0;
+g.position.set(mix(-.82,-.11,env),mix(-.82,-.08,env)-seat*.24,mix(-.8,-.7,env)+seat*.08-slap*.04);
+g.rotation.set(.1+seat*.22,-.08,.05);
+if(!sk.fired&&sk.t>=.44){
+sk.fired=true;p.shieldFlash=.78;
+sound(135,.15,.24,'triangle',46);sound(1840,.07,.15,'sine',980);
+p.vmPitchVel=(p.vmPitchVel||0)+.92;p.vmRollVel=(p.vmRollVel||0)-.36
+}
+}
+}else if(skillGroup)skillGroup.visible=false;
+p.recoil*=Math.exp(-d*[18,25,12,19][index]);let run=p.run?1:0;
+let adsY=weapon?-.103:w.fit?.[0]===1?-.153:-.15,bobK=swayStab*mix(1,.14,ads);
+weaponGroup.position.set(
+mix(.225,0,ads)+skCant*.16+Math.sin(p.step)*p.bob*.018*bobK+(p.swayX||0)*(1-ads*.86),
+mix(-.23,adsY,ads)-skDrop+Math.cos(p.step*2)*p.bob*.018*bobK+Math.sin(elapsed*1.9)*.003*swayStab*(1-ads*.88)+(p.swayY||0)*(1-ads*.86)-dip*.245-p.swap*.75-run*.08,
+mix(-.425,-.33,ads)+(p.recoil*[.055,.04,.078,.05][index]+(p.vmPos||0)*.38)*(1-.38*ads)
+);
+weaponGroup.scale.setScalar(.31);weaponGroup.position.multiplyScalar(.31);
+let adsSteady=1-ads*(w.fit?.[0]===1?.78:.58);
+weaponGroup.rotation.set(
+((.01+.012*(w.vertical??1)+w.kick*2.1)*p.recoil+(p.vmPitch||0)*.28)*adsSteady-dip*.56-skDrop*1.4-run*.31-p.swap,
+.03*(1-ads)+run*.42-skCant*.38-(p.swayX||0)*1.1*(1-ads*.85),
+.035*(1-ads)+dip*.87+skCant*1.02+run*.23+p.sideKick*p.recoil*(w.fit?.[1]===2?1.8:2.8)-(p.strafeTilt||0)+(p.vmRoll||0)*(1-ads*.65)
+);
+let flare=models[index].userData.flare;flare.visible=p.recoil>.43&&!w.quiet&&w.fit?.[1]!==1;
+if(flare.visible){
+if(w.fit?.[1]===2)flare.scale.set(.185,.155,.102).multiplyScalar(.72+Math.random()*.42);
+else flare.scale.set(.118,.27,.118).multiplyScalar(.7+Math.random()*.56)
+}
+}
+function tick(d){
+if(dist(p,start)>3.25)p.safe=false;elapsed+=d;tickAbility(d);if(!practice&&elapsed>=480)return finish(false,'撤离窗口已关闭');
+hitTime-=d;damageTime-=d;p.shieldFlash=Math.max(0,(p.shieldFlash||0)-d);firing=Math.max(-d,firing-d);p.swap=Math.max(0,p.swap-d);
+if(p.skillAnim&&(p.skillAnim.t+=d)>=p.skillAnim.dur){p.skillAnim=null;if(skillGroup)skillGroup.visible=false}
+if(task?.t==='reload'){if(!task.insert&&task.left<task.dur*.4){task.insert=true;reloadFoley(1,task.mag||0)}if(!task.bolt&&task.left<task.dur*.13){task.bolt=true;reloadFoley(2,task.mag||0)}}
+if(task&&(task.left-=d)<=0){
+if(task.t==='reload'){let n=Math.min(activeGun().cap-p.ammo[weapon],p.reserve[weapon]);p.ammo[weapon]+=n;if(!practice)p.reserve[weapon]-=n}
+else if(task.t==='heal'){p.hp=Math.min(100,p.hp+65);p.heals--;ding();notice('治疗完成','#75f2d0')}
+else if(task.t==='uplink'){
+let r=task.node;if(r&&!r.done){
+r.done=true;p.uplinks=(p.uplinks||0)+1;setRelayActive(r.mesh);
+spawnSonarWave(r.x,.35,r.z,14);ding();sound(1560,.24,.14,'sine',2080,.1);
+for(let e of foes)if(e.hp>0&&dist(e,r)<24){e.aware=6;e.last={x:r.x,z:r.z}}
+notice(p.uplinks>=2?'✓ 两处中继信标已激活 · 前往撤离区！':'信标已激活 ('+p.uplinks+'/2) · '+r.name,green)
+}}else if(task.t==='plant'){
+let b=task.node;if(b&&!b.armed&&!b.blown){
+b.armed=true;b.timer=3.5;b.beep=0;sound(1480,.12,.18,'sine',1920);
+notice('脉冲炸药已启动 · 3.5 秒后起爆，迅速后撤！','#ff944d')
+}}
+task=null}
+if(raidBomb?.armed&&!raidBomb.blown){
+raidBomb.timer-=d;raidBomb.beep-=d;
+if(raidBomb.beep<=0){
+raidBomb.beep=Math.max(.14,raidBomb.timer*.14);sound(1720,.055,.16,'sine',1720);
+raidBomb.mesh.traverse(o=>{if(o.userData?.beacon)o.visible=!o.visible})
+}
+if(raidBomb.timer<=0){
+let b=raidBomb;b.armed=false;b.blown=true;p.sabotaged=true;
+b.mesh.scale.set(1.08,.34,1.08);b.mesh.traverse(o=>{if(o.userData?.beacon)o.visible=false});
+let bp=new V(b.x,1,b.z);sparks(bp,44,16);spawnSonarWave(b.x,.25,b.z,13);
+puff(b.x,1,b.z,0xffa63b,12,.75,2.4);puff(b.x,1.5,b.z,0xff5926,10,1.15,2.6);puff(b.x,2,b.z,0x3c4448,14,2.8,2);
+sound(140,.92,1,'triangle',24);sound(92,.78,.75,'sine',22);sound(1480,1.02,.95,'noise');
+p.vmPitchVel=(p.vmPitchVel||0)+1.1;p.vmRollVel=(p.vmRollVel||0)+.42;
+for(let e of foes)if(e.hp>0){let dis=dist(b,e);if(dis<12)injure(e,340*(1-dis/12),false)}
+let pd=dist(b,p);if(pd<6)hurt(Math.min(32,42*(1-pd/6)),b);
+if(mode==='end')return;
+notice(p.kills>=4?'✓ 军火点已摧毁 · 爆破清剿达成，前往撤离！':'军火点已摧毁 · 继续清剿守卫 ('+p.kills+'/4)',green)
+}}
+p.crouch=held.has('KeyC')||held.has('ControlLeft');
+p.eye=mix(p.eye,p.crouch?1.04:1.62,1-Math.exp(-16*d));
+p.vy-=20*d;p.y=Math.max(0,p.y+p.vy*d);if(p.y===0)p.vy=0;
+let f=+held.has('KeyW')-held.has('KeyS'),s=+held.has('KeyD')-held.has('KeyA');
+p.run=held.has('ShiftLeft')&&f>0&&!p.crouch&&!aim&&!shoot&&!task&&p.stamina>(p.run?0:15);
+p.stamina=clamp(p.stamina+(p.run&&!boosted(2)?-15:10)*d,0,100);
+let speed=(p.run?7.6:p.crouch?2.2:aim?2.65*(activeGun().strafe??1):4.6)*(task?.62:1)*(boosted(2)?1.3:1),k=d*speed/(Math.hypot(f,s)||1);
+let moved=move(p,(f*Math.sin(p.yaw)+s*Math.cos(p.yaw))*k,(s*Math.sin(p.yaw)-f*Math.cos(p.yaw))*k);
+if(practice){p.x=clamp(p.x,-4,4);p.z=clamp(p.z,47,51)}
+p.step+=moved*1.79;p.bob=mix(p.bob,moved>0&&!p.y?speed/6:0,1-Math.exp(-12*d));
+foot-=moved;if(foot<=0&&!p.y){sound(290,.14,p.crouch?.08:.21,'noise');foot=1.86}
+if(held.has('ArrowLeft'))p.yaw-=d*1.9;if(held.has('ArrowRight'))p.yaw+=d*1.9;
+if(held.has('ArrowUp'))p.pitch+=d;if(held.has('ArrowDown'))p.pitch-=d;p.pitch=clamp(p.pitch,-1.44,1.44);
+cameraTick(d);if(shoot)fire();else firing=Math.max(0,firing);tickBomb(d);if(mode==='end')return;ai(d);if(mode==='end')return;tickFX(d);
+near=null;for(let b of bags)if(!b.used&&dist(p,b)<3.05&&(!near||dist(p,b)<dist(p,near))&&visible(p,b,p.eye+p.y,.6))near=b;
+nearNode=null;
+if(p.taskId===1){for(let r of raidRelays)if(!r.done&&dist(p,r)<3.1&&(!nearNode||dist(p,r)<dist(p,nearNode.node)))nearNode={kind:'uplink',node:r,label:'架设信号 · '+r.name}}
+else if(p.taskId===4&&raidBomb&&!raidBomb.armed&&!raidBomb.blown&&dist(p,raidBomb)<3.2)nearNode={kind:'plant',node:raidBomb,label:'安放脉冲炸药 · '+raidBomb.name};
+let ex=exits.find(e=>dist(e,p)<4);extract=ex?extract+d:0;if(extract>=5)finish(true,'已从'+ex.name+'离开')
+}
+function frame(now){
+requestAnimationFrame(frame);if(mode!=='play'&&mode!=='search')return;let d=clamp((now-last)/1000,.001,.1);last=now;
+while(d>0&&(mode==='play'||mode==='search')){let step=Math.min(.033,d);tick(step);if(mode==='search')advanceSearch(step);d-=step}
+if(mode!=='search'||Math.floor(elapsed*5)!==p.lastLootFrame){renderer.render(scene,cam);drawHUD();p.lastLootFrame=Math.floor(elapsed*5)}
+}
+addEventListener('keydown',e=>{
+if(e.target.matches('input,select')&&e.code!=='Escape')return;let k=e.code;if(k==='Tab'||k==='Space')e.preventDefault();
+if(e.repeat)return;if(packKey(k))return;
+if(mode==='home'){if(k==='Escape')dismiss();else if(k==='Space'&&$('modal').hidden)startRaid();return}
+if(mode==='end')return;
+if(mode==='search'){if(k==='Space')takeAll();else if(['Escape','Tab','KeyF'].includes(k))resume();else if(k==='KeyP')pause();return}
+if(mode!=='play'){if(['Escape','KeyP','Tab','KeyM'].includes(k))resume();return}
+held.add(k);
+if(practice){if(k==="KeyB")swapTrial();if(k==="Tab"||k==="Escape"||k==="KeyP")quitTrial();if(k==="KeyR")action("reload");return}
+if(k==='KeyP'||k==='Escape')pause();
+if(k==='Tab')pause('bag');if(k==='KeyM')pause('map');
+if(k==='KeyR')action('reload');if(k==='KeyH')action('heal');if(k==='KeyQ')useSkill();if(k==='KeyG')toss();if(k==='KeyF')interactF();
+if(k==='Space'&&p.y===0&&!p.crouch)p.vy=6.5;
+if(k==='Digit1'||k==='Digit2')switchGun(k==='Digit2'?1:0)
+});
+function interactF(){
+if(nearNode&&(!near||dist(p,nearNode.node)<=dist(p,near)+.65)){
+if(task)return notice('请先完成当前动作');
+p.safe=false;
+if(nearNode.kind==='uplink'){task={t:'uplink',node:nearNode.node,left:2,dur:2};sound(780,.12,.14,'sine',1180);sound(1320,.14,.12,'triangle',1640,.08)}
+else{task={t:'plant',node:nearNode.node,left:1.8,dur:1.8};mechanical(.9);sound(960,.09,.14,'sine',1420,.08)}
+return
+}
+searchBag()
+}
+function switchGun(w){if(weapon!==w){weapon=w;task=null;p.burst=0;p.recoil=0;p.swap=.27;mechanical(.63)}}
+addEventListener('keyup',e=>held.delete(e.code));
+view.onwheel=()=>{if(!practice&&mode==='play'&&p.swap<=0)switchGun(1-weapon)};
+view.oncontextmenu=e=>e.preventDefault();
+view.onmousedown=e=>{if(mode!=='play')return;if(!document.pointerLockElement){lock();drag={x:e.clientX,y:e.clientY}}
+if(e.button===0){shoot=true;fire()}if(e.button===2)aim=true};
+addEventListener('mouseup',e=>{if(e.button===0)shoot=false;if(e.button===2)aim=false;drag=null});
+addEventListener('mousemove',e=>{
+if(mode!=='play')return;
+let dx=e.movementX,dy=e.movementY;
+if(!document.pointerLockElement){if(!drag)return;dx=e.clientX-drag.x;dy=e.clientY-drag.y;drag={x:e.clientX,y:e.clientY}}
+let sens=.000022*save.sens*mix(1,activeGun().power?Math.max(.22,.82/activeGun().power):.54,ads);p.yaw+=dx*sens;p.pitch=clamp(p.pitch-dy*sens,-1.44,1.44);
+p.swayX=clamp((p.swayX||0)-dx*sens*.22,-.022,.022);p.swayY=clamp((p.swayY||0)+dy*sens*.22,-.02,.02)});
+document.addEventListener('pointerlockchange',()=>{if(mode==='play'&&!document.pointerLockElement)pause()});
+addEventListener('blur',()=>{if(mode==='play'||mode==='search')pause()});
+requestAnimationFrame(frame);

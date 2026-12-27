@@ -1,0 +1,25 @@
+#finds .scanning{background:linear-gradient(to bottom,#ff8b3624 var(--sweep,0%),transparent var(--sweep,0%)),#192732}
+#finds .scanning:after{animation:none;top:var(--sweep,0%)}
+#finds .revealed{animation:discover .26s ease-out}
+#finds .rareTile,.displayPedestal.rareTile{animation:burst .66s ease-out}
+.rareTile:after{content:'';position:absolute;inset:0;background:linear-gradient(115deg,transparent 20%,#fff9,transparent 75%);animation:glint .75s ease-out forwards;pointer-events:none}
+@keyframes burst{from{filter:brightness(2.5);box-shadow:inset 0 0 4rem var(--tint)}}
+@keyframes glint{from{transform:translateX(-125%)}to{transform:translateX(125%)}}
+#rarityFx{position:fixed;z-index:10;top:4.4vh;left:50%;transform:translateX(-50%);width:min(96vw,26rem);pointer-events:none;animation:prize 1.6s both;color:var(--tint);isolation:isolate}
+#rarityFx.grade5{animation-duration:2.1s;--tint:#ff5259}
+#edgeGlow{position:fixed;inset:0;z-index:8;pointer-events:none;box-shadow:inset 0 0 6rem #ff364350;animation:edge .94s ease-out both}
+#rarityFx i{position:absolute;top:50%;left:50%;height:2px;width:.58rem;background:#fff;border-radius:50%;box-shadow:0 0 5px 2px var(--tint);animation:fleck .87s ease-out both}
+.lootFlash{position:relative;display:flex;align-items:center;gap:1rem;background:linear-gradient(110deg,color-mix(in srgb,var(--tint) 26%,#140f0e),#0c1318 67%);border-block:1px solid var(--tint);box-shadow:0 0 2rem color-mix(in srgb,var(--tint) 35%,transparent);padding:.5rem 1.2rem;overflow:hidden}
+.lootFlash:before{content:'';position:absolute;inset:0;background:linear-gradient(105deg,transparent 30%,#fffa,transparent 69%);animation:glint .72s both}
+.lootFlash>svg{height:4.6rem;width:5.1rem;filter:drop-shadow(0 0 .65rem color-mix(in srgb,var(--tint) 53%,transparent))}
+.lootFlash small{letter-spacing:.18em;font-size:.77rem;font-weight:700}
+.lootFlash b{display:block;color:white;font-size:1.38rem;letter-spacing:.08em}
+.lootFlash strong{font:700 1.32rem Consolas,"Microsoft YaHei";margin-left:auto}
+.rays{position:absolute;inset:-80% -22%;background:repeating-conic-gradient(from 17deg,transparent 0deg 13deg,currentColor 14deg 15deg,transparent 16deg 23deg);mask-image:radial-gradient(ellipse,black,transparent 70%);opacity:.65;z-index:-1;animation:radialFlash .86s both}
+@keyframes radialFlash{from{transform:scale(.3) rotate(-12deg)}to{transform:scale(1.4) rotate(5deg);opacity:0}}
+@keyframes edge{to{opacity:0}}
+@keyframes prize{0%{opacity:0;transform:translate(-50%,1rem) scale(.75)}10%{opacity:1;transform:translate(-50%,0) scale(1.04)}18%,78%{opacity:1;transform:translateX(-50%)}100%{opacity:0;transform:translate(-50%,-1rem)}}
+@keyframes fleck{from{opacity:0}16%{opacity:1}to{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--tilt)) scale(.3)}}
+@media(min-width:1000px){body:has(.isSearch) #rarityFx{left:46%}}
+@media(max-width:999px){body:has(.isSearch) #rarityFx{top:12vh}}
+@media(prefers-reduced-motion:reduce){#rarityFx i,#edgeGlow,.rays,.rareTile:after,.lootFlash:before{display:none}#rarityFx,#finds .revealed,.rareTile{animation:none!important}}

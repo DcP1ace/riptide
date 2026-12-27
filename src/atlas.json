@@ -1,0 +1,236 @@
+[
+  {
+    "id": "tape",
+    "name": "工业胶带",
+    "image": "atlas0.png",
+    "x": 0,
+    "y": 15,
+    "width": 371,
+    "height": 364
+  },
+  {
+    "id": "coil",
+    "name": "铜线圈",
+    "image": "atlas0.png",
+    "x": 376,
+    "y": 30,
+    "width": 352,
+    "height": 333
+  },
+  {
+    "id": "bearing",
+    "name": "精密轴承",
+    "image": "atlas0.png",
+    "x": 731,
+    "y": 18,
+    "width": 332,
+    "height": 351
+  },
+  {
+    "id": "wrench",
+    "name": "机械扳手",
+    "image": "atlas0.png",
+    "x": 1066,
+    "y": 48,
+    "width": 382,
+    "height": 274
+  },
+  {
+    "id": "battery",
+    "name": "军用电池",
+    "image": "atlas0.png",
+    "x": 5,
+    "y": 381,
+    "width": 371,
+    "height": 341
+  },
+  {
+    "id": "radio",
+    "name": "战术电台",
+    "image": "atlas0.png",
+    "x": 454,
+    "y": 360,
+    "width": 195,
+    "height": 365
+  },
+  {
+    "id": "optic",
+    "name": "光纤模块",
+    "image": "atlas0.png",
+    "x": 691,
+    "y": 403,
+    "width": 378,
+    "height": 293
+  },
+  {
+    "id": "camera",
+    "name": "防水相机",
+    "image": "atlas0.png",
+    "x": 1071,
+    "y": 388,
+    "width": 377,
+    "height": 311
+  },
+  {
+    "id": "scope",
+    "name": "热成像镜",
+    "image": "atlas0.png",
+    "x": 0,
+    "y": 746,
+    "width": 368,
+    "height": 323
+  },
+  {
+    "id": "tablet",
+    "name": "卫星终端",
+    "image": "atlas0.png",
+    "x": 373,
+    "y": 725,
+    "width": 363,
+    "height": 337
+  },
+  {
+    "id": "vial",
+    "name": "医疗注射器",
+    "image": "atlas0.png",
+    "x": 748,
+    "y": 705,
+    "width": 280,
+    "height": 370
+  },
+  {
+    "id": "gpu",
+    "name": "工业显卡",
+    "image": "atlas0.png",
+    "x": 1048,
+    "y": 736,
+    "width": 400,
+    "height": 329
+  },
+  {
+    "id": "chip",
+    "name": "实验芯片",
+    "image": "atlas1.png",
+    "x": 4,
+    "y": 34,
+    "width": 372,
+    "height": 317
+  },
+  {
+    "id": "watch",
+    "name": "金质航海表",
+    "image": "atlas1.png",
+    "x": 399,
+    "y": 3,
+    "width": 305,
+    "height": 379
+  },
+  {
+    "id": "bar",
+    "name": "铸金条",
+    "image": "atlas1.png",
+    "x": 715,
+    "y": 50,
+    "width": 386,
+    "height": 305
+  },
+  {
+    "id": "compass",
+    "name": "鎏金罗盘",
+    "image": "atlas1.png",
+    "x": 1105,
+    "y": 5,
+    "width": 343,
+    "height": 363
+  },
+  {
+    "id": "ruby",
+    "name": "赤潮晶核",
+    "image": "atlas1.png",
+    "x": 0,
+    "y": 395,
+    "width": 362,
+    "height": 302
+  },
+  {
+    "id": "crown",
+    "name": "深海皇冠",
+    "image": "atlas1.png",
+    "x": 363,
+    "y": 383,
+    "width": 362,
+    "height": 313
+  },
+  {
+    "id": "key",
+    "name": "龙脊密钥",
+    "image": "atlas1.png",
+    "x": 725,
+    "y": 406,
+    "width": 365,
+    "height": 225
+  },
+  {
+    "id": "server",
+    "name": "孤岛原型机",
+    "image": "atlas1.png",
+    "x": 1091,
+    "y": 369,
+    "width": 357,
+    "height": 342
+  },
+  {
+    "id": "helmet",
+    "name": "复合头盔",
+    "image": "atlas1.png",
+    "x": 4,
+    "y": 711,
+    "width": 372,
+    "height": 368
+  },
+  {
+    "id": "vest",
+    "name": "重型防弹衣",
+    "image": "atlas1.png",
+    "x": 377,
+    "y": 705,
+    "width": 346,
+    "height": 381
+  },
+  {
+    "id": "phones",
+    "name": "侦察耳机",
+    "image": "atlas1.png",
+    "x": 734,
+    "y": 701,
+    "width": 334,
+    "height": 385
+  },
+  {
+    "id": "case",
+    "name": "加密黑匣",
+    "image": "atlas1.png",
+    "x": 1080,
+    "y": 728,
+    "width": 368,
+    "height": 336
+  },
+  {
+    "id": "pack",
+    "name": "战术背包",
+    "image": "atlas2.png",
+    "x": 62,
+    "y": 0,
+    "width": 728,
+    "height": 878
+  },
+  {
+    "id": "med",
+    "name": "医疗包",
+    "image": "atlas2.png",
+    "x": 1013,
+    "y": 132,
+    "width": 650,
+    "height": 637
+  }
+]

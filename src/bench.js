@@ -1,0 +1,170 @@
+const benchPresets=[
+ {name:'机动快瞄',fit:[1,1,1,1,1],note:'1× 红点 + 轻量化五件套，零成本快瞄突击'},
+ {name:'稳控压枪',fit:[2,2,2,2,2],note:'2× 棱镜 + 补偿器 + 扩容，中距连射压枪'},
+ {name:'潜行远射',fit:[3,3,3,2,3],note:'4× 远山 + 消音器 + 三角握把，14 米隐蔽点射'}
+];
+let storeSlotFilter='all';
+function partFxList(it){
+ const fx=it.fx||{},up=[],down=[],pct=x=>(x>0?'+':'−')+Math.abs(x)+'%';
+ if(fx.power)up.push([fx.power+'× '+(fx.power===1?'红点':'倍镜'),'info']);
+ if(fx.quiet)up.push(['消音 14m','up']);
+ if(fx.vertical!=null&&fx.vertical===fx.lateral){
+  const d=Math.round((fx.vertical-1)*100);
+  (d<0?up:down).push(['双后坐 '+pct(d),d<0?'up':'down']);
+ }else{
+  if(fx.vertical!=null){const d=Math.round((fx.vertical-1)*100);(d<0?up:down).push(['垂直后坐 '+pct(d),d<0?'up':'down'])}
+  if(fx.lateral!=null){const d=Math.round((fx.lateral-1)*100);(d<0?up:down).push(['水平后坐 '+pct(d),d<0?'up':'down'])}
+ }
+ if(fx.disp!=null){const d=Math.round((fx.disp-1)*100);(d<0?up:down).push(['散布 '+pct(d),d<0?'up':'down'])}
+ if(fx.rounds){const r=fx.rounds;(r>0?up:down).push(['弹匣 '+(r>0?'+':'−')+Math.abs(r),r>0?'up':'down'])}
+ if(fx.reload!=null){const d=Math.round((fx.reload-1)*100);(d<0?up:down).push(['换弹 '+pct(d),d<0?'up':'down'])}
+ if(fx.aimTime!=null){const d=Math.round((fx.aimTime-1)*100);(d<0?up:down).push(['开镜 '+pct(d),d<0?'up':'down'])}
+ if(fx.strafe!=null){const d=Math.round((fx.strafe-1)*100);(d>0?up:down).push(['移速 '+pct(d),d>0?'up':'down'])}
+ if(fx.center!=null){const d=Math.round((fx.center-1)*100);(d>0?up:down).push(['回正 '+pct(d),d>0?'up':'down'])}
+ const list=up.concat(down);
+ return list.length?list:[['原厂均衡','neutral']]
+}
+function partFxBadges(it,limit=4){
+ return '<span class="fxTags">'+partFxList(it).slice(0,limit).map(([t,k])=>'<em class="fxBadge fx-'+k+'">'+t+'</em>').join('')+'</span>'
+}
+function comparison(i,fit,installed){
+ const isPreview=fit.join()!==installed.join();
+ const from=tune(i,isPreview?installed:defaultFit()),to=tune(i,fit);
+ const measures=[
+ ['垂直后坐',g=>g.vertical*100,'%',0,true,135],
+ ['水平后坐',g=>g.lateral*100,'%',0,true,135],
+ ['开镜耗时',g=>Math.log(10)*1000/g.aimRate,' ms',0,true,410],
+ ['换弹耗时',g=>g.load,' s',2,true,3],
+ ['弹匣容量',g=>g.cap,' 发',0,false,60],
+ ['开镜移速',g=>2.65*g.strafe,' m/s',2,false,3.5],
+ ['射击散布',g=>100*g.disp,'%',0,true,125],
+ ['回正速度',g=>100*g.center,'%',0,false,150]
+ ];
+ return '<div class="gCompare"><div class="metricHead">性能对比<small>对比'+(isPreview?'已装配':'原厂')+'</small></div>'+measures.map(([name,get,unit,n,lower,max])=>{
+ let v=+get(to).toFixed(n),old=+get(from).toFixed(n),change=+(v-old).toFixed(n);
+ let tone=change===0?'':(change<0)===lower?'up':'down';
+ return '<div class="metric '+tone+'"><div>'+name+'<small>'+(change?(change>0?'+':'')+change:'')+'</small><b>'+v+unit+'</b></div><div class="gauge"><i style="width:'+v/max*100+'%"></i><u style="left:'+old/max*100+'%"></u></div></div>'
+ }).join('')+'</div>'
+}
+function bench(i=save.kit,s=0,v=save.fits[i][s],preview=null,presetIdx=-1){
+ if(mode!=='home')return;
+ const scroll=document.querySelector('.dialog:has(.workArea)')?.scrollTop||0;
+ const current=save.fits[i],fit=preview?preview.slice():current.slice();
+ if(!preview)fit[s]=v;
+ const it=mountTable[s][v],owned=partOwned(it),on=current[s]===v&&!preview;
+ const gun=tune(i,fit);
+ const gunsBar=guns.slice(0,3).map((g,j)=>'<button data-gun="'+j+'" class="'+(j===i?'current':'')+'" onclick="bench('+j+','+s+')">'+g.name+(j===save.kit?' <small>出战</small>':'')+'</button>').join('');
+ const presetBar='<div class="presetBar"><span class="presetTitle">推荐配装</span>'+benchPresets.map((pr,k)=>{
+  const exact=current.join()===pr.fit.join(),isPrev=!exact&&fit.join()===pr.fit.join();
+  const cost=pr.fit.reduce((sum,c,sl)=>{const pt=mountTable[sl][c];return sum+(partOwned(pt)?0:pt.price)},0);
+  const ownedN=pr.fit.filter((c,sl)=>partOwned(mountTable[sl][c])).length;
+  const sub=exact?'✓ 已装配':cost===0?(pr.fit.every((c,sl)=>!mountTable[sl][c].price)?'免费满配':'一键装配'):'已拥有 '+ownedN+'/5 · ⓒ '+fmt(cost);
+  return '<button type="button" data-preset="'+k+'" class="presetBtn'+(exact?' activePreset':isPrev?' previewPreset':'')+'" title="'+pr.note+'" onclick="applyBenchPreset('+i+','+k+','+s+')"><b>'+pr.name+'</b><small>'+sub+'</small></button>'
+ }).join('')+'</div>';
+ const sockets=mountNames.map((name,j)=>{
+  const previewSlot=fit[j]!==current[j];
+  return '<button data-mount="'+j+'" class="'+(s===j?'chosenMount':'')+(previewSlot?' previewMount':'')+'" onclick="bench('+i+','+j+')"><small>0'+(j+1)+'　'+name+'</small><b>'+mountTable[j][fit[j]].name+'</b></button>'
+ }).join('');
+ let choices=mountTable[s].map((o,j)=>'<button class="component grade'+o.r+(j===v?' focusMod':'')+'" data-choice="'+j+'" onclick="bench('+i+','+s+','+j+')">'+componentArt(o)+'<span class="compBody"><b>'+o.name+'</b>'+partFxBadges(o,3)+'<small>'+(j===current[s]?'✓ 已装配':partOwned(o)?'可装配':'ⓒ '+fmt(o.price))+'</small></span></button>').join('');
+ const singleOn=current[s]===v,disabled=singleOn||!owned&&it.price>save.money;
+ let apply=singleOn?'已装配':owned?(v?'安装配件':'恢复原配'):disabled?'还差 ⓒ '+fmt(it.price-save.money):'购买并安装　ⓒ '+fmt(it.price);
+ let presetAction='';
+ if(presetIdx>=0&&benchPresets[presetIdx]){
+  const pr=benchPresets[presetIdx],missing=pr.fit.map((c,sl)=>mountTable[sl][c]).filter(pt=>!partOwned(pt));
+  const need=missing.reduce((sum,pt)=>sum+pt.price,0);
+  if(missing.length>1)presetAction='<button type="button" class="secondary presetBuyBtn" '+(need>save.money?'disabled':'')+' onclick="buyBenchPreset('+i+','+presetIdx+','+s+')">'+(need>save.money?'整套差 ⓒ '+fmt(need-save.money):'配齐整套　ⓒ '+fmt(need))+'</button>'
+ }
+ let canEquip=fee(i)<=save.money;
+ const caption=guns[i].type+'　/　'+(fit.join()===current.join()?'已装配':presetIdx>=0?'方案预览 · '+benchPresets[presetIdx].name:'试装预览');
+ const content='<div class="benchBar">'+gunsBar+'<span>余额　<b>ⓒ '+fmt(save.money)+'</b></span></div>'+presetBar+
+ '<div class="workArea"><div class="gLeft"><div class="rig"><div id="rigScene"></div><div class="rigCaption">'+caption+'</div><div class="rigTools"><small>拖动旋转　·　双击复位</small>'+btn('免费试射','trial('+i+','+s+','+v+')','tryGun')+btn('试听枪声','audioOn();gunshot(1,0,'+i+','+!!gun.quiet+')')+'</div></div>'+
+ '<div class="mounts">'+sockets+'</div></div>'+comparison(i,fit,current)+'</div>'+
+ '<div class="components">'+choices+'</div><div class="gDecision"><div class="decisionCopy"><div class="decisionHead"><b>'+it.name+'</b>'+partFxBadges(it)+'</div><p>'+it.desc+'</p></div><div class="decisionBtns">'+presetAction+'<button id="install" class="primary" '+(disabled?'disabled':'')+' onclick="mountOn('+i+','+s+','+v+')">'+apply+'</button></div></div>';
+ dialog('改枪台','GUNSMITH　 /　 '+guns[i].name,content,
+ '<span class="remember">配件永久通用，改装按枪保存</span>'+btn('配件市场','partStore('+i+','+s+','+Math.max(2,v)+')')+
+ btn('恢复原厂','resetGun('+i+')')+(i===save.kit?'':'<button class="secondary" onclick="deployGun('+i+')" '+(!canEquip?'disabled':'')+'>'+(canEquip?'设为出战':'套装余额不足')+(fee(i)?' · '+fmt(fee(i))+'/局':'')+'</button>')+btn('完成','dismiss()','primary'));
+ previewGun(i,fit);document.querySelector(".dialog").scrollTop=scroll
+}
+function applyBenchPreset(i,k,s=0){
+ if(mode!=='home'||!benchPresets[k])return;
+ const pr=benchPresets[k],before=save.fits[i].join();
+ const missing=[];
+ pr.fit.forEach((c,sl)=>{
+  const pt=mountTable[sl][c];
+  if(partOwned(pt))installPart(i,pt);else missing.push(pt)
+ });
+ const changed=save.fits[i].join()!==before;
+ if(changed){persist();homeUI();audioOn();mechanical(.72)}
+ if(!missing.length){
+  bench(i,s,pr.fit[s]);
+  toast(guns[i].name+'　·　'+(changed?'已装配推荐配装「'+pr.name+'」':'当前已装配「'+pr.name+'」'));
+  return
+ }
+ bench(i,missing[0].slot,missing[0].choice,pr.fit,k);
+ toast('预览「'+pr.name+'」'+(changed?' · 已自动装上拥有配件':' · 还差 '+missing.length+' 件未解锁'))
+}
+function buyBenchPreset(i,k,s=0){
+ if(mode!=='home'||!benchPresets[k])return;
+ const pr=benchPresets[k],parts=pr.fit.map((c,sl)=>mountTable[sl][c]);
+ const need=parts.reduce((sum,pt)=>sum+(partOwned(pt)?0:pt.price),0);
+ if(need>save.money)return toast('余额不足');
+ parts.forEach(pt=>{if(!partOwned(pt))unlockPart(pt);installPart(i,pt)});
+ let fallback=save.money<fee(save.kit);
+ if(fallback)save.kit=0;
+ persist();homeUI();audioOn();mechanical(.82);
+ bench(i,s,pr.fit[s]);
+ toast(guns[i].name+'　·　已配齐「'+pr.name+'」'+(fallback?'　余额不足，已切换免费套装':''))
+}
+function deployGun(i){
+ if(mode!=='home'||fee(i)>save.money)return;
+ save.kit=i;persist();homeUI();bench(i);toast('已设为出战　'+guns[i].name)
+}
+function resetGun(i){
+ if(mode!=='home')return;
+ save.fits[i]=defaultFit();persist();homeUI();bench(i);toast('已恢复原厂，解锁的配件仍可使用')
+}
+function mountOn(i,s,v,store=false){
+ if(mode!=='home')return;
+ const it=mountTable[s][v];
+ if(!partOwned(it)&&!unlockPart(it))return toast('余额不足');
+ installPart(i,it);let fallback=save.money<fee(save.kit);
+ if(fallback)save.kit=0;
+ persist();homeUI();audioOn();mechanical(.72);
+ if(store)partStore(i,s,v,storeSlotFilter);else bench(i,s,v);
+ toast(guns[i].name+'　·　'+it.name+(fallback?'　余额不足，已切换免费套装':''))
+}
+function mountAllGuns(i,s,v){
+ if(mode!=='home')return;
+ const it=mountTable[s][v];
+ if(!partOwned(it)&&!unlockPart(it))return toast('余额不足');
+ [0,1,2].forEach(gIdx=>installPart(gIdx,it));
+ let fallback=save.money<fee(save.kit);
+ if(fallback)save.kit=0;
+ persist();homeUI();audioOn();mechanical(.78);
+ partStore(i,s,v,storeSlotFilter);
+ toast('三把主武器均已安装　·　'+it.name+(fallback?'　余额不足，已切换免费套装':''))
+}
+function partStore(i=save.kit,s=0,v=2,filter='all'){
+ if(mode!=='home')return;
+ storeSlotFilter=filter;
+ if(!mountTable[s]?.[v]?.price)v=2;
+ if(filter!=='all'&&s!==filter){s=filter;v=save.fits[i][s]>=2?save.fits[i][s]:2}
+ const shown=filter==='all'?allParts:allParts.filter(o=>o.slot===filter);
+ const it=mountTable[s][v],owned=partOwned(it),mounted=save.fits[i][s]===v,poor=!owned&&save.money<it.price;
+ const allMounted=[0,1,2].every(gIdx=>save.fits[gIdx][s]===v);
+ const filterArg=filter==='all'?"'all'":filter;
+ const nav='<div class="marketNav">'+btn('购买装备','market()','')+btn('出售物资','market(true)','')+btn('枪械配件','partStore('+i+')','current')+'<span>余额　<b>ⓒ '+fmt(save.money)+'</b></span></div>';
+ const pills='<div class="partFilters">'+[['all','全部 '+allParts.length],...mountNames.map((n,idx)=>[idx,n])].map(([k,label])=>'<button type="button" data-slot-filter="'+k+'" class="'+(filter===k?'activeFilter':'')+'" onclick="partStore('+i+','+(k==='all'?s:k)+','+(k==='all'?v:(save.fits[i][k]>=2?save.fits[i][k]:2))+','+(k==='all'?"'all'":k)+')">'+label+'</button>').join('')+'</div>';
+ let cards=shown.map(o=>{
+  const onGuns=guns.slice(0,3).filter((_,gIdx)=>save.fits[gIdx][o.slot]===o.choice).map(g=>g.name);
+  const status=save.fits[i][o.slot]===o.choice?'✓ 已装 '+guns[i].name+(onGuns.length>1?' +'+(onGuns.length-1):''):partOwned(o)?(onGuns.length?'已装 '+onGuns.join('/'):'已拥有'):'ⓒ '+fmt(o.price);
+  return '<button class="listing partCard grade'+o.r+(it===o?' chosen':'')+'" data-part="'+o.id+'" onclick="partStore('+i+','+o.slot+','+o.choice+','+filterArg+')"><div>'+componentArt(o)+'</div><span class="partMeta">'+mountNames[o.slot]+'</span><b>'+o.name+'</b>'+partFxBadges(o,2)+'<small class="'+(partOwned(o)?'ownedTag':'')+'">'+status+'</small></button>'
+ }).join('');
+ let detail='<div class="deal grade'+it.r+'"><div class="saleArt">'+componentArt(it)+'</div><small>◆ '+mountNames[s]+'　/　永久解锁 · 三枪通用</small><h2>'+it.name+'</h2>'+partFxBadges(it)+'<p>'+it.desc+'</p><div class="fitTarget">'+guns.slice(0,3).map((g,j)=>{
+  const eq=save.fits[j][s]===v,cur=save.fits[j][s];
+  return '<button class="'+(i===j?'current':'')+(eq?' equippedGun':'')+'" onclick="partStore('+j+','+s+','+v+','+filterArg+')"><span>'+g.name+'</span><small>'+(eq?'✓ 已装':cur?mountTable[s][cur].name:'原配')+'</small></button>'
+ }).join('')+'</div><div class="payment">售价<b>'+(owned?'已解锁 · ⓒ '+fmt(it.price):'ⓒ '+fmt(it.price))+'</b></div><button class="primary" id="trade" '+(poor||mounted?'disabled':'')+' onclick="mountOn('+i+','+s+','+v+',true)">'+(mounted?'已装配至 '+guns[i].name:poor?'还差 ⓒ '+fmt(it.price-save.money):owned?'安装至 '+guns[i].name:'购买并安装至 '+guns[i].name)+'</button><button class="secondary equipAllBtn" '+(poor||allMounted?'disabled':'')+' onclick="mountAllGuns('+i+','+s+','+v+')">'+(allMounted?'✓ 三把主武器均已装配':poor?'余额不足以解锁':owned?'一键装至三把主武器':'购买并装至三把主武器')+'</button></div>';
+ const scroll=$('supplyList')?.dataset.side==='mods'?$('supplyList').scrollTop:null;
+ dialog('交易市场','FOGHAVEN　 /　 港区补给站',nav+pills+'<div class="exchange"><div id="supplyList" data-side="mods">'+cards+'</div>'+detail+'</div>',btn('前往改枪台','bench('+i+','+s+','+v+')')+btn('返回大厅','dismiss()'));
+ if(scroll!=null&&$('supplyList'))$('supplyList').scrollTop=scroll;else $('supplyList')?.querySelector('.chosen')?.scrollIntoView({block:'nearest'})
+}

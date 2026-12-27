@@ -1,0 +1,119 @@
+nav button{min-width:6em}
+.dialog:has(.displayPedestal) .actions{flex-wrap:wrap;gap:.55rem}
+.displayPedestal{overflow:hidden}
+.portrait{aspect-ratio:1;background-image:url(data:image/png;base64,@CREW);background-size:201% 201%;background-repeat:no-repeat;position:relative}
+.face1{background-position:100% 0}.face2{background-position:0 100%}.face3{background-position:100% 100%}
+#crewPick{display:flex;align-items:center;gap:1rem;padding-right:1rem}
+#crewPick .portrait{width:min(9vh,5.7rem);flex:none}
+#crewPick small{color:#afc2cc;font-size:.78rem}
+#crewPick b{display:block;font-size:1.12rem;margin-top:.28rem}
+#crewPick span{font-size:.86rem;color:var(--g)}
+#crewPick i{margin-left:auto}
+#crewPick svg{width:1.1rem}
+#crewPick:hover,.task:hover,.mapBtn:hover{border-color:var(--o)}
+button.task{width:100%;display:block}
+button.task:hover{background:#19262fef}
+.mapTagText{font-style:normal}
+.dialog:has(.crew),.dialog:has(.exchange),.dialog:has(.mapGrid),.dialog:has(.taskGrid){width:min(94vw,74rem)}
+.dialog:has(.mapGrid),.dialog:has(.taskGrid){padding:1.45rem 1.85rem}
+.dialog:has(.mapGrid)>h2,.dialog:has(.taskGrid)>h2{margin:.35rem 0 1rem}
+.dialog:has(.mapGrid) .actions,.dialog:has(.taskGrid) .actions{margin-top:1.1rem;flex-wrap:wrap;gap:.65rem}
+.mapGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.85rem}
+.mapOption,.taskCard{border:var(--border);display:flex;flex-direction:column;position:relative;text-align:left;background:#08131a;min-width:0;overflow:hidden}
+.mapOption:hover,.mapOption.on{border-color:var(--accent,var(--o));background:#12222c}
+.mapBanner{position:relative;height:5.1rem;background:linear-gradient(135deg,var(--cardBg,#172b35),#071016 82%);border-bottom:1px solid #d5eeff1f;overflow:hidden}
+.mapBanner svg{position:absolute;inset:0;width:100%;height:100%;opacity:.88}
+.zoneTag,.zoneTime{position:absolute;top:.55rem;font:700 .74rem Consolas,"Microsoft YaHei";padding:.14rem .48rem;letter-spacing:.08em}
+.zoneTag{left:.75rem;color:var(--accent,var(--o));background:#050c11cc;border:1px solid color-mix(in srgb,var(--accent,var(--o)) 45%,transparent)}
+.zoneTime{right:.75rem;font-style:normal;color:#dceaf2;background:#050c11b8}
+.mapBody{padding:.75rem 1rem;display:flex;flex-direction:column;gap:.38rem;flex:1}
+.mapHead{display:flex;align-items:baseline;justify-content:space-between;gap:.6rem;flex-wrap:wrap}
+.mapHead b{font-size:1.18rem;color:#fff;letter-spacing:.04em}
+.mapHead small{font:700 .76rem Consolas,"Microsoft YaHei";color:var(--accent,var(--o));letter-spacing:.07em}
+.mapBody p{font-size:.86rem;line-height:1.5;color:#bfd0d8}
+.mapMeta{display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap;margin-top:auto;padding-top:.35rem;border-top:1px solid #d5eeff14;font-size:.78rem;color:#93acb8}
+.mapMeta span{color:#7de8cd}
+.mapOption .pick,.taskCard .pick{padding:.62rem .8rem;font-size:.86rem}
+.mapOption.on .pick{color:#0e181d;background:var(--accent,var(--o))}
+.taskGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem}
+.taskCard{background:linear-gradient(155deg,#112029,#081117 78%)}
+.taskCard:hover,.taskCard.on{border-color:var(--o);background:#162731}
+.taskCard.doneTask{border-bottom:2px solid #65ffcc88}
+.taskCardHead,.taskCardTitle{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:0 .95rem}
+.taskCardHead{padding-top:.8rem}
+.taskNum{font:700 .75rem Consolas,"Microsoft YaHei";color:#95b0bd;letter-spacing:.07em}
+.taskDoneBadge,.taskOpenBadge{font-style:normal;font:700 .71rem Consolas,"Microsoft YaHei";padding:.1rem .42rem;border-radius:2px}
+.taskDoneBadge{color:#6af4cb;background:#47e9b71c;border:1px solid #5ef2c542}
+.taskOpenBadge{color:#ffb37c;background:#ff803e17;border:1px solid #ff803e36}
+.taskCardTitle{margin:.48rem 0 .35rem;flex-wrap:wrap}
+.taskCardTitle b{font-size:1.12rem;color:#fff}
+.taskPay{font:700 .95rem Consolas,"Microsoft YaHei";color:#ffc978}
+.taskPay small{color:var(--o);font-size:.76rem}
+.taskCard p{font-size:.85rem;line-height:1.55;color:#bdcdd6;padding:0 .95rem .8rem;flex:1}
+.taskCard.on .pick{color:#11191d;background:var(--o)}
+.crew{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem}
+.crewCard{border:var(--border);display:flex;flex-direction:column;position:relative;text-align:left;background:#060f15;min-width:0}
+.crewCard.on,.crewCard:hover{border-color:var(--accent);color:white;background:#172932}
+.crewCard .portrait{width:100%;mask-image:linear-gradient(black 53%,transparent)}
+.callsign{position:relative;margin:-4.8rem 1.1rem 0;text-shadow:0 2px 5px black}
+.callsign small,.skillTitle,.deal small{color:var(--accent,var(--tint));font-weight:700;letter-spacing:.08em}
+.callsign b{font-size:1.75rem;display:block;font-style:italic;letter-spacing:.09em}
+.skillTitle{display:flex;align-items:center;gap:.45rem;margin:1.35rem 1rem .6rem}
+.skillTitle svg{width:1.4rem}
+.crewCard p,.cool{font-size:.88rem;padding:0 1.1rem}
+.crewCard p{flex:1;color:#c4d2da}
+.cool{color:#849daa;margin:.9rem 0}
+.pick{width:100%;padding:.87rem;text-align:center;background:#ffffff09;font-weight:bold}
+.crewCard.on .pick{color:#101d21;background:var(--accent)}
+.skillInfo{margin-right:auto;color:#bccecf}
+.marketNav,.payment{display:flex;align-items:center;gap:1.6rem}
+.marketNav{border-bottom:var(--border);margin-bottom:1rem;color:#abbdc8}
+.marketNav button{padding:0 .45rem .8rem;border-bottom:2px solid transparent;font-weight:bold;letter-spacing:.06rem}
+.marketNav .current{color:var(--o);border-color:currentColor}
+.marketNav span,.payment b{margin-left:auto}
+.marketNav span{padding-bottom:.7rem}
+.marketNav b,.payment b,.listing small{font:700 1.2rem Consolas;color:#ffcb76}
+.exchange{display:grid;grid-template-columns:1.75fr 1fr;gap:1.6rem}
+#supplyList{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem;max-height:56vh;overflow:auto;scrollbar-width:thin;align-content:start}
+#supplyList p{grid-column:1/-1}
+.listing,.saleArt{background:radial-gradient(ellipse at 50% 32%,color-mix(in srgb,var(--tint) 16%,#0a171f),#0a141b 88%);position:relative;isolation:isolate}
+.listing{border:var(--border);border-bottom:2px solid var(--tint);text-align:left;padding:.6rem .92rem;display:grid;gap:.15rem}
+.listing div{display:grid;place-items:center;grid-template-rows:minmax(0,1fr);height:min(9vh,5.7rem)}
+.listing div>svg,.saleArt>svg{width:82%;height:95%;margin:0;max-height:min(9vh,5.7rem);filter:drop-shadow(0 .35rem .25rem #0008)}
+.listing b{font-size:.91rem;color:#e8eff7}
+.listing small{font-size:.96rem}
+.listing.chosen,.listing:hover{border-color:var(--o);box-shadow:inset 0 0 0 1px var(--o)}
+.chosen:after{content:'✓';color:#171b1e;position:absolute;right:0;top:0;background:var(--o);padding:.1rem .48rem;font-weight:bold}
+.deal{display:flex;flex-direction:column;gap:.55rem}
+.saleArt{display:grid;place-items:center;height:min(20vh,13rem);border:var(--border);border-bottom:2px solid var(--tint);margin-bottom:.5rem}
+.saleArt>svg{max-height:min(18vh,12rem);position:absolute}
+.saleArt:before{content:'';position:absolute;inset:0;background:linear-gradient(#d0f3ff0a 1px,transparent 1px),linear-gradient(90deg,#d0f3ff0a 1px,transparent 1px);background-size:2rem 2rem}
+.deal h2{margin:0;font-size:1.5rem}
+.deal p{font-size:.91rem;line-height:1.6}
+.deal p+p{color:#89a1af;font-size:.85rem}
+.payment{padding:.85rem 0 .4rem;border-top:var(--border);margin-top:auto}
+.payment b{font-size:1.5rem}
+.dialog:has(.cards) .actions{flex-wrap:wrap;gap:.55rem}
+@media(max-width:950px){
+ header{gap:.8rem}nav{gap:.3rem;margin:0}nav button{min-width:5em}
+ #crewPick{gap:.55rem;padding-right:.5rem}#crewPick i{display:none}
+ .taskGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:740px){
+ .dialog:has(.crew),.dialog:has(.exchange),.dialog:has(.mapGrid),.dialog:has(.taskGrid){padding:1rem}
+ .crew,.mapGrid,.taskGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem}
+ .mapBanner{height:4.1rem}.mapBody{padding:.58rem .72rem}
+ .crewCard p,.cool{padding:0 .7rem}.skillTitle{margin:.7rem}.callsign{margin-left:.7rem}
+ .exchange{gap:.7rem;grid-template-columns:1.15fr 1fr}#supplyList{grid-template-columns:repeat(2,minmax(0,1fr));gap:.34rem}.listing{padding:.55rem}
+ .marketNav{gap:.6rem}.deal .primary{padding:.45rem}
+ #crewPick .portrait{width:28%}#crewPick b{font-size:.99rem}#crewPick span{display:block;font-size:.8rem}
+ header .money{display:none}nav button{min-width:4.45em;letter-spacing:0}
+ .skillInfo{display:none}
+}
+@media(max-width:540px){
+ .mapGrid,.taskGrid{grid-template-columns:1fr}
+}
+@media(max-width:415px){header>button:last-child{display:none}nav button{min-width:4.18em;font-size:.93rem}.exchange{grid-template-columns:1fr 1fr}.listing b,.listing small{font-size:.8rem}.listing div{height:4.2rem}.listing div>svg{max-height:4.1rem}#supplyList{max-height:49vh}.listing{padding:.35rem}.saleArt{height:14vh}.saleArt>svg{max-height:13vh}.marketNav b{font-size:1rem}}
+@media(max-height:535px){#crewPick .portrait{width:3.4rem}.task .muted{display:none}.task .row{margin-top:.45rem}}
+
+.audition{display:flex;gap:.45rem;flex-wrap:wrap;margin-top:.65rem}.audition button{flex:1;white-space:nowrap;font-size:.85rem;padding:.55rem .32rem;color:var(--g)}.audition button:hover{border-color:var(--g)}
