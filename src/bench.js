@@ -1,3 +1,4 @@
+const benchGuns=[0,1,2,4,5];
 const benchPresets=[
  {name:'机动快瞄',fit:[1,1,1,1,1],note:'1× 红点 + 轻量化五件套，零成本快瞄突击'},
  {name:'稳控压枪',fit:[2,2,2,2,2],note:'2× 棱镜 + 补偿器 + 扩容，中距连射压枪'},
@@ -30,12 +31,13 @@ function partFxBadges(it,limit=4){
 function comparison(i,fit,installed){
  const isPreview=fit.join()!==installed.join();
  const from=tune(i,isPreview?installed:defaultFit()),to=tune(i,fit);
+ const capMax=i===5?105:60;
  const measures=[
  ['垂直后坐',g=>g.vertical*100,'%',0,true,135],
  ['水平后坐',g=>g.lateral*100,'%',0,true,135],
  ['开镜耗时',g=>Math.log(10)*1000/g.aimRate,' ms',0,true,410],
- ['换弹耗时',g=>g.load,' s',2,true,3],
- ['弹匣容量',g=>g.cap,' 发',0,false,60],
+ ['换弹耗时',g=>g.load,' s',2,true,3.6],
+ ['弹匣容量',g=>g.cap,' 发',0,false,capMax],
  ['开镜移速',g=>2.65*g.strafe,' m/s',2,false,3.5],
  ['射击散布',g=>100*g.disp,'%',0,true,125],
  ['回正速度',g=>100*g.center,'%',0,false,150]
@@ -43,7 +45,7 @@ function comparison(i,fit,installed){
  return '<div class="gCompare"><div class="metricHead">性能对比<small>对比'+(isPreview?'已装配':'原厂')+'</small></div>'+measures.map(([name,get,unit,n,lower,max])=>{
  let v=+get(to).toFixed(n),old=+get(from).toFixed(n),change=+(v-old).toFixed(n);
  let tone=change===0?'':(change<0)===lower?'up':'down';
- return '<div class="metric '+tone+'"><div>'+name+'<small>'+(change?(change>0?'+':'')+change:'')+'</small><b>'+v+unit+'</b></div><div class="gauge"><i style="width:'+v/max*100+'%"></i><u style="left:'+old/max*100+'%"></u></div></div>'
+ return '<div class="metric '+tone+'"><div>'+name+'<small>'+(change?(change>0?'+':'')+change:'')+'</small><b>'+v+unit+'</b></div><div class="gauge"><i style="width:'+Math.min(100,v/max*100)+'%"></i><u style="left:'+Math.min(100,old/max*100)+'%"></u></div></div>'
  }).join('')+'</div>'
 }
 function forwardCustomGLB(buf,i,s,v,fileName=''){
@@ -54,7 +56,7 @@ function forwardCustomGLB(buf,i,s,v,fileName=''){
   if(mode==='home'&&$('rigScene'))bench(i,s,v);
  }).catch(()=>toast('GLB 模型解析失败，请检查文件格式'))
 }
-function openBenchGLB(i,s,v=save.fits[i][s]){
+function openBenchGLB(i,s,v=(save.fits[i]||defaultFit())[s]){
  if(typeof window!=='undefined'&&typeof window.pickCustomGLB==='function')return window.pickCustomGLB(i,s);
  const input=document.createElement('input');
  input.type='file';input.accept='.glb,.gltf,model/gltf-binary';
@@ -91,13 +93,15 @@ function bindBenchRig(i,s,v){
   studio.canvas.ondblclick=e=>{z=studio.camera.zoom=1;studio.camera.updateProjectionMatrix();reset?.(e)}
  }
 }
-function bench(i=save.kit,s=0,v=save.fits[i][s],preview=null,presetIdx=-1){
+function bench(i=save.kit,s=0,v=(save.fits[i]||defaultFit())[s],preview=null,presetIdx=-1){
  if(mode!=='home')return;
+ if(!benchGuns.includes(i))i=save.kit;
+ if(!save.fits[i])save.fits[i]=defaultFit();
  const scroll=document.querySelector('.dialog:has(.workArea)')?.scrollTop||0;
  const current=save.fits[i],fit=preview?preview.slice():current.slice();
  if(!preview)fit[s]=v;
  const it=mountTable[s][v],owned=partOwned(it),gun=tune(i,fit);
- const gunsBar=guns.slice(0,3).map((g,j)=>'<button data-gun="'+j+'" class="'+(j===i?'current':'')+'" onclick="bench('+j+','+s+')">'+g.name+(j===save.kit?' <small>出战</small>':'')+'</button>').join('');
+ const gunsBar=benchGuns.map(j=>{const g=guns[j];return '<button data-gun="'+j+'" class="'+(j===i?'current':'')+'" onclick="bench('+j+','+s+')">'+g.name+(j===save.kit?' <small>出战</small>':'')+'</button>'}).join('');
  const presetBar='<div class="presetBar"><span class="presetTitle">推荐配装</span>'+benchPresets.map((pr,k)=>{
   const exact=current.join()===pr.fit.join(),isPrev=!exact&&fit.join()===pr.fit.join();
   const cost=pr.fit.reduce((sum,c,sl)=>{const pt=mountTable[sl][c];return sum+(partOwned(pt)?0:pt.price)},0);
@@ -126,13 +130,14 @@ function bench(i=save.kit,s=0,v=save.fits[i][s],preview=null,presetIdx=-1){
  '<div class="mounts">'+sockets+'</div></div>'+comparison(i,fit,current)+'</div>'+
  '<div class="components">'+choices+'</div><div class="gDecision"><div class="decisionCopy"><div class="decisionHead"><b>'+it.name+'</b>'+partFxBadges(it)+'</div><p>'+it.desc+'</p></div><div class="decisionBtns">'+presetAction+'<button id="install" class="primary" '+(disabled?'disabled':'')+' onclick="mountOn('+i+','+s+','+v+')">'+apply+'</button></div></div>';
  dialog('改枪台','GUNSMITH　 /　 '+guns[i].name,content,
- '<span class="remember">配件永久通用，改装按枪保存　·　支持拖入 .GLB 预览</span>'+btn('配件市场','partStore('+i+','+s+','+Math.max(2,v)+')')+
+ '<span class="remember">配件五把主武器永久通用，改装按枪保存</span>'+btn('配件市场','partStore('+i+','+s+','+Math.max(2,v)+')')+
  btn('恢复原厂','resetGun('+i+')')+(i===save.kit?'':'<button class="secondary" onclick="deployGun('+i+')" '+(!canEquip?'disabled':'')+'>'+(canEquip?'设为出战':'套装余额不足')+(fee(i)?' · '+fmt(fee(i))+'/局':'')+'</button>')+btn('完成','dismiss()','primary'));
- previewGun(i,fit);if(studio)studio.refresh=()=>bench(i,s,v,preview,presetIdx);bindBenchRig(i,s,v);
+ previewGun(i,fit);if(typeof studio!=='undefined'&&studio)studio.refresh=()=>bench(i,s,v,preview,presetIdx);bindBenchRig(i,s,v);
  const dlg=document.querySelector(".dialog");if(dlg)dlg.scrollTop=scroll
 }
 function applyBenchPreset(i,k,s=0){
  if(mode!=='home'||!benchPresets[k])return;
+ if(!save.fits[i])save.fits[i]=defaultFit();
  const pr=benchPresets[k],before=save.fits[i].join();
  const missing=[];
  pr.fit.forEach((c,sl)=>{
@@ -151,6 +156,7 @@ function applyBenchPreset(i,k,s=0){
 }
 function buyBenchPreset(i,k,s=0){
  if(mode!=='home'||!benchPresets[k])return;
+ if(!save.fits[i])save.fits[i]=defaultFit();
  const pr=benchPresets[k],parts=pr.fit.map((c,sl)=>mountTable[sl][c]);
  const need=parts.reduce((sum,pt)=>sum+(partOwned(pt)?0:pt.price),0);
  if(need>save.money)return toast('余额不足');
@@ -171,6 +177,7 @@ function resetGun(i){
 }
 function mountOn(i,s,v,store=false){
  if(mode!=='home')return;
+ if(!save.fits[i])save.fits[i]=defaultFit();
  const it=mountTable[s][v];
  if(!partOwned(it)&&!unlockPart(it))return toast('余额不足');
  installPart(i,it);let fallback=save.money<fee(save.kit);
@@ -183,35 +190,40 @@ function mountAllGuns(i,s,v){
  if(mode!=='home')return;
  const it=mountTable[s][v];
  if(!partOwned(it)&&!unlockPart(it))return toast('余额不足');
- [0,1,2].forEach(gIdx=>installPart(gIdx,it));
+ for(let gIdx=0;gIdx<Math.max(save.fits.length,6);gIdx++){
+  if(!save.fits[gIdx])save.fits[gIdx]=defaultFit();
+  installPart(gIdx,it)
+ }
  let fallback=save.money<fee(save.kit);
  if(fallback)save.kit=0;
  persist();homeUI();audioOn();mechanical(.78);
  partStore(i,s,v,storeSlotFilter);
- toast('三把主武器均已安装　·　'+it.name+(fallback?'　余额不足，已切换免费套装':''))
+ toast('全部主武器均已安装　·　'+it.name+(fallback?'　余额不足，已切换免费套装':''))
 }
 function partStore(i=save.kit,s=0,v=2,filter='all'){
  if(mode!=='home')return;
+ if(!benchGuns.includes(i))i=save.kit;
+ if(!save.fits[i])save.fits[i]=defaultFit();
  storeSlotFilter=filter;
  if(!mountTable[s]?.[v]?.price)v=2;
  if(filter!=='all'&&s!==filter){s=filter;v=save.fits[i][s]>=2?save.fits[i][s]:2}
  const shown=filter==='all'?allParts:allParts.filter(o=>o.slot===filter);
  const it=mountTable[s][v],owned=partOwned(it),mounted=save.fits[i][s]===v,poor=!owned&&save.money<it.price;
- const allMounted=[0,1,2].every(gIdx=>save.fits[gIdx][s]===v);
+ const allMounted=benchGuns.every(gIdx=>save.fits[gIdx]?.[s]===v);
  const filterArg=filter==='all'?"'all'":filter;
  const nav='<div class="marketNav">'+btn('购买装备','market()','')+btn('出售物资','market(true)','')+btn('枪械配件','partStore('+i+')','current')+btn('护甲与弹药','supply()','')+'<span>余额　<b>ⓒ '+fmt(save.money)+'</b></span></div>';
- const pills='<div class="partFilters">'+[['all','全部 '+allParts.length],...mountNames.map((n,idx)=>[idx,n])].map(([k,label])=>'<button type="button" data-slot-filter="'+k+'" class="'+(filter===k?'activeFilter':'')+'" onclick="partStore('+i+','+(k==='all'?s:k)+','+(k==='all'?v:(save.fits[i][k]>=2?save.fits[i][k]:2))+','+(k==='all'?"'all'":k)+')">'+label+'</button>').join('')+'</div>';
+ const pills='<div class="partFilters">'+[['all','全部 '+allParts.length],...mountNames.map((n,idx)=>[idx,n])].map(([k,label])=>'<button type="button" data-slot-filter="'+k+'" class="'+(filter===k?'activeFilter':'')+'" onclick="partStore('+i+','+(k==='all'?s:k)+','+(k==='all'?v:((save.fits[i]?.[k]||0)>=2?save.fits[i][k]:2))+','+(k==='all'?"'all'":k)+')">'+label+'</button>').join('')+'</div>';
  let cards=shown.map(o=>{
-  const onGuns=guns.slice(0,3).filter((_,gIdx)=>save.fits[gIdx][o.slot]===o.choice).map(g=>g.name);
-  const status=save.fits[i][o.slot]===o.choice?'✓ 已装 '+guns[i].name+(onGuns.length>1?' +'+(onGuns.length-1):''):partOwned(o)?(onGuns.length?'已装 '+onGuns.join('/'):'已拥有'):'ⓒ '+fmt(o.price);
+  const onGuns=benchGuns.filter(gIdx=>save.fits[gIdx]?.[o.slot]===o.choice).map(gIdx=>guns[gIdx].name);
+  const status=save.fits[i][o.slot]===o.choice?'✓ 已装 '+guns[i].name+(onGuns.length>1?' +'+(onGuns.length-1):''):partOwned(o)?(onGuns.length?'已装 '+onGuns.slice(0,2).join('/')+(onGuns.length>2?'+':''):'已拥有'):'ⓒ '+fmt(o.price);
   return '<button class="listing partCard grade'+o.r+(it===o?' chosen':'')+'" data-part="'+o.id+'" onclick="partStore('+i+','+o.slot+','+o.choice+','+filterArg+')"><div>'+componentArt(o)+'</div><span class="partMeta">'+mountNames[o.slot]+'</span><b>'+o.name+'</b>'+partFxBadges(o,2)+'<small class="'+(partOwned(o)?'ownedTag':'')+'">'+status+'</small></button>'
  }).join('');
- let detail='<div class="deal grade'+it.r+'"><div class="saleArt">'+componentArt(it)+'</div><small>◆ '+mountNames[s]+'　/　永久解锁 · 三枪通用</small><h2>'+it.name+'</h2>'+partFxBadges(it)+'<p>'+it.desc+'</p><div class="fitTarget">'+guns.slice(0,3).map((g,j)=>{
-  const eq=save.fits[j][s]===v,cur=save.fits[j][s];
+ let detail='<div class="deal grade'+it.r+'"><div class="saleArt">'+componentArt(it)+'</div><small>◆ '+mountNames[s]+'　/　永久解锁 · 五把主武器通用</small><h2>'+it.name+'</h2>'+partFxBadges(it)+'<p>'+it.desc+'</p><div class="fitTarget">'+benchGuns.map(j=>{
+  const g=guns[j],eq=save.fits[j]?.[s]===v,cur=save.fits[j]?.[s]||0;
   return '<button class="'+(i===j?'current':'')+(eq?' equippedGun':'')+'" onclick="partStore('+j+','+s+','+v+','+filterArg+')"><span>'+g.name+'</span><small>'+(eq?'✓ 已装':cur?mountTable[s][cur].name:'原配')+'</small></button>'
- }).join('')+'</div><div class="payment">售价<b>'+(owned?'已解锁 · ⓒ '+fmt(it.price):'ⓒ '+fmt(it.price))+'</b></div><button class="primary" id="trade" '+(poor||mounted?'disabled':'')+' onclick="mountOn('+i+','+s+','+v+',true)">'+(mounted?'已装配至 '+guns[i].name:poor?'还差 ⓒ '+fmt(it.price-save.money):owned?'安装至 '+guns[i].name:'购买并安装至 '+guns[i].name)+'</button><button class="secondary equipAllBtn" '+(poor||allMounted?'disabled':'')+' onclick="mountAllGuns('+i+','+s+','+v+')">'+(allMounted?'✓ 三把主武器均已装配':poor?'余额不足以解锁':owned?'一键装至三把主武器':'购买并装至三把主武器')+'</button></div>';
+ }).join('')+'</div><div class="payment">售价<b>'+(owned?'已解锁 · ⓒ '+fmt(it.price):'ⓒ '+fmt(it.price))+'</b></div><button class="primary" id="trade" '+(poor||mounted?'disabled':'')+' onclick="mountOn('+i+','+s+','+v+',true)">'+(mounted?'已装配至 '+guns[i].name:poor?'还差 ⓒ '+fmt(it.price-save.money):owned?'安装至 '+guns[i].name:'购买并安装至 '+guns[i].name)+'</button><button class="secondary equipAllBtn" '+(poor||allMounted?'disabled':'')+' onclick="mountAllGuns('+i+','+s+','+v+')">'+(allMounted?'✓ 全部主武器均已装配':poor?'余额不足以解锁':owned?'一键装至全部主武器':'购买并装至全部主武器')+'</button></div>';
  const scroll=$('supplyList')?.dataset.side==='mods'?$('supplyList').scrollTop:null;
- dialog('交易市场','FOGHAVEN　 /　 港区补给站',nav+pills+'<div class="exchange"><div id="supplyList" data-side="mods">'+cards+'</div>'+detail+'</div>',btn('前往改枪台','bench('+i+','+s+','+v+')')+btn('返回大厅','dismiss()'));
- if(studio)studio.refreshStore=()=>partStore(i,s,v,filter);
+ dialog('交易市场','FOGHAVEN　 /　 港区补给站',nav+pills+'<div class="exchange"><div id="supplyList" data-side="mods">'+cards+'</div>'+detail+'</div>',btn('前往改枪台','bench('+i+','+s+','+v+')')+btn('联络人','tradersDialog()')+btn('返回大厅','dismiss()'));
+ if(typeof studio!=='undefined'&&studio)studio.refreshStore=()=>partStore(i,s,v,filter);
  if(scroll!=null&&$('supplyList'))$('supplyList').scrollTop=scroll;else $('supplyList')?.querySelector('.chosen')?.scrollIntoView({block:'nearest'})
 }

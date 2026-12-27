@@ -1,5 +1,5 @@
 // Positions are top-left cells. Validate a whole move (including exchanges) before changing ownership.
-const footprints={rounds:[1,1],repairKit:[1,2],repairHeavy:[2,2],coil:[2,1],wrench:[3,1],battery:[2,1],radio:[1,2],optic:[2,1],camera:[2,1],scope:[2,1],tablet:[2,2],vial:[1,2],gpu:[3,1],bar:[2,1],compass:[2,2],crown:[2,2],key:[2,1],server:[3,2],case:[2,2],helmet:[2,2],vest:[3,2],phones:[2,1]};
+const footprints={rounds:[1,1],repairKit:[1,2],repairHeavy:[2,2],keycard0:[1,1],keycard1:[1,1],keycard2:[1,1],keycard3:[1,1],coil:[2,1],wrench:[3,1],battery:[2,1],radio:[1,2],optic:[2,1],camera:[2,1],scope:[2,1],tablet:[2,2],vial:[1,2],gpu:[3,1],bar:[2,1],compass:[2,2],crown:[2,2],key:[2,1],server:[3,2],case:[2,2],helmet:[2,2],vest:[3,2],phones:[2,1]};
 const sizes=(it,rot=it.rot)=>{let [w,h]=footprints[it.id||catalog.find(i=>i.name===it.name)?.id]||[1,1];return rot?[h,w]:[w,h]};
 const area=it=>sizes(it).reduce((a,b)=>a*b),usedCells=a=>a.reduce((n,o)=>n+(o?area(o):0),0);
 const gearDefs=[
@@ -16,7 +16,11 @@ Object.assign(artPaths,{
  med:'<path fill="#497766" d="M16 12h64v45H16z"/><path stroke="#edfff8" stroke-width="9" d="M48 20v29M34 34h28"/>',
  nade:'<path fill="#859265" d="M37 20h22l9 12-4 24-15 7-17-7-5-24Z"/><path fill="#9ca49a" d="M37 20V7h24l11 21-6 3-10-11z"/><path fill="none" d="M30 33h34M29 45h37M48 21v37"/>',
  repairKit:'<rect x="24" y="6" width="48" height="56" rx="7" fill="#2c4454" stroke="#7ec8f2" stroke-width="2"/><path fill="#1b2c38" d="M28 19h40v31H28z"/><path fill="#65bcff" d="M24 13h48v6H24z"/><path fill="#476070" d="M35 2h26v7H35z"/><path fill="#dff5ff" d="M48 23l11 5v8q-1 9-11 13-10-4-11-13v-8z"/><path stroke="#1b3240" stroke-width="3.2" d="M48 28v12M42 34h12"/><path stroke="#9ad8ff" stroke-width="2" d="M31 55h34"/>',
- repairHeavy:'<path fill="#38444c" stroke="#f7cb63" stroke-width="2.4" d="M12 16h72v44H12z"/><path fill="#222c33" d="M17 22h62v32H17z"/><path fill="#526069" d="M33 8h30v8H33z"/><path fill="#f7cb63" d="M12 16h72v6H12zm6 38h14v6H18zm46 0h14v6H64z"/><path fill="#ffd97d" d="M48 24l13 5v9q-1 10-13 15-12-5-13-15v-9z"/><path stroke="#1c252b" stroke-width="3.5" d="M48 30v13M41.5 36.5h13"/><path stroke="#8fa4b0" stroke-width="3" d="M23 29v18m50-18v18"/>'
+ repairHeavy:'<path fill="#38444c" stroke="#f7cb63" stroke-width="2.4" d="M12 16h72v44H12z"/><path fill="#222c33" d="M17 22h62v32H17z"/><path fill="#526069" d="M33 8h30v8H33z"/><path fill="#f7cb63" d="M12 16h72v6H12zm6 38h14v6H18zm46 0h14v6H64z"/><path fill="#ffd97d" d="M48 24l13 5v9q-1 10-13 15-12-5-13-15v-9z"/><path stroke="#1c252b" stroke-width="3.5" d="M48 30v13M41.5 36.5h13"/><path stroke="#8fa4b0" stroke-width="3" d="M23 29v18m50-18v18"/>',
+ keycard0:'<rect x="14" y="10" width="68" height="48" rx="6" fill="#1e3440" stroke="#6ee7ff" stroke-width="2.2"/><path fill="#6ee7ff" d="M14 18h68v8H14z"/><rect x="21" y="32" width="14" height="11" rx="2" fill="#f6c967"/><path stroke="#97e8ff" stroke-width="2.2" d="M42 36h31M42 44h22"/><circle cx="71" cy="46" r="4" fill="#65ffcc"/>',
+ keycard1:'<rect x="14" y="10" width="68" height="48" rx="6" fill="#37241d" stroke="#ffa24b" stroke-width="2.2"/><path fill="#ffa24b" d="M14 18h68v8H14z"/><rect x="21" y="32" width="14" height="11" rx="2" fill="#f6c967"/><path stroke="#ffd19e" stroke-width="2.2" d="M42 36h31M42 44h22"/><circle cx="71" cy="46" r="4" fill="#ffa24b"/>',
+ keycard2:'<rect x="14" y="10" width="68" height="48" rx="6" fill="#19283c" stroke="#ffcb60" stroke-width="2.3"/><path fill="#6ec8ff" d="M14 18h68v8H14z"/><rect x="21" y="32" width="14" height="11" rx="2" fill="#ffe083"/><path stroke="#b9e2ff" stroke-width="2.2" d="M42 36h31M42 44h22"/><circle cx="71" cy="46" r="4" fill="#ffcb60"/>',
+ keycard3:'<rect x="14" y="10" width="68" height="48" rx="6" fill="#331720" stroke="#ff626a" stroke-width="2.5"/><path fill="#ff626a" d="M14 18h68v8H14z"/><rect x="21" y="32" width="14" height="11" rx="2" fill="#ffe28a"/><path stroke="#ffc2c7" stroke-width="2.2" d="M42 36h31M42 44h22"/><circle cx="71" cy="46" r="4" fill="#ffcb60"/>'
 });
 function bagAmmoStacks(r){
  if(!p)return [];
@@ -143,6 +147,7 @@ function recovered(win){return (win?[...p.bag,...Object.values(p.gear),...p.secu
 function gearText(it){
  if(it.id==='rounds'||it.gear==='ammo')return it.r+'级弹 · '+(it.count??MAX_AMMO_STACK)+' 发';
  if(it.gear==='repair')return '维修 '+Math.ceil(it.pts??it.maxPts)+'/'+(it.maxPts||75);
+ if(it.gear==='key')return '门禁 '+(it.uses??it.maxUses??3)+'/'+(it.maxUses||3)+'次';
  return it.guard?it.r+'级 −'+Math.round(it.guard*100)+'%':it.boost?(save.operator===0?'侦察 +'+it.boost+' m':'冷却 −10%'):it.gear==='body'?it.r+'级 '+Math.ceil(it.dur)+'/'+armorCap(it):it.core?'撤离交付':it.issued?'配发':'ⓒ '+fmt(it.v)
 }
 const dims=z=>z==='safe'?[2,2]:z==='pack'?[5,capacity()/5]:[5,opened?.rows||6];
@@ -308,6 +313,7 @@ function chooseGear(i){
 }
 function readyGear(i){
  let it=save.stash[i];if(!it?.gear)return;
+ if(it.gear==='key'||it.gear==='repair'){if(typeof packFromStash==='function')packFromStash(i);return}
  if(it.gear==='body'&&it.dur<=0)return toast('护甲耐久已耗尽');
  save.stash.splice(i,1);if(save.ready[it.gear])save.stash.push(save.ready[it.gear]);save.ready[it.gear]=it;persist();armory();toast('下局装备 · '+it.name)
 }

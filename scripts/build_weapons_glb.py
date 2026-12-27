@@ -293,6 +293,7 @@ def build_material_palette(tex):
         'titanium': make_solid_mat('MAT_TITANIUM_SLATE', (0.36, 0.41, 0.45), metallic=0.91, roughness=0.26),
         'brass': make_solid_mat('MAT_BRASS_CARTRIDGE', (0.91, 0.71, 0.28), metallic=0.95, roughness=0.20),
         'copper': make_solid_mat('MAT_COPPER_FMJ', (0.85, 0.45, 0.24), metallic=0.93, roughness=0.23),
+        'shell_crimson': make_solid_mat('MAT_SHELL_CRIMSON', (0.76, 0.11, 0.12), metallic=0.06, roughness=0.40),
         'rubber': make_solid_mat('MAT_TACTICAL_RUBBER', (0.085, 0.092, 0.10), metallic=0.03, roughness=0.88),
         'bore_black': make_solid_mat('MAT_BORE_VOID', (0.02, 0.022, 0.025), metallic=0.15, roughness=0.92),
         'orange_anod': make_solid_mat('MAT_ANODIZED_ORANGE', (0.90, 0.42, 0.11), metallic=0.88, roughness=0.25),
@@ -1010,6 +1011,312 @@ def build_weapon_3_p12(m):
     w = merge_parts_into_node("Weapon_3", p)
     attach_sockets(w, "w3", {
         "Socket_Flash": (0.0, 0.180, 0.068),
+    })
+    return w
+
+
+def _bake_subparts(parts, sub, loc, rot=(0, 0, 0), uv_scale=6.0):
+    """Transforms temporary sub-mesh parts into (loc, rot) and appends a single multi-material object."""
+    rot_m = Euler(rot, 'XYZ').to_matrix().to_4x4()
+    trans_m = Matrix.Translation(loc) @ rot_m
+    deps = bpy.context.evaluated_depsgraph_get()
+    bm = bmesh.new()
+    mat_slots = []
+    mat_idx_map = {}
+    for o in sub:
+        eo = o.evaluated_get(deps)
+        tm = bpy.data.meshes.new_from_object(eo)
+        tm.transform(trans_m @ o.matrix_world)
+        m_name = tm.materials[0].name
+        if m_name not in mat_idx_map:
+            mat_idx_map[m_name] = len(mat_slots)
+            mat_slots.append(tm.materials[0])
+        mi = mat_idx_map[m_name]
+        off = len(bm.verts)
+        for v in tm.vertices:
+            bm.verts.new(v.co)
+        bm.verts.ensure_lookup_table()
+        for p_poly in tm.polygons:
+            f = bm.faces.new([bm.verts[off + vi] for vi in p_poly.vertices])
+            f.smooth = True
+            f.material_index = mi
+        bpy.data.meshes.remove(tm)
+        bpy.data.objects.remove(o, do_unlink=True)
+
+    nm = _next_id("sub")
+    mesh = bpy.data.meshes.new(nm + "_m")
+    bm.normal_update()
+    bm.to_mesh(mesh)
+    bm.free()
+    apply_box_uv(mesh, scale=uv_scale)
+    obj = bpy.data.objects.new(nm, mesh)
+    bpy.context.collection.objects.link(obj)
+    for m_slot in mat_slots:
+        obj.data.materials.append(m_slot)
+    parts.append(obj)
+
+
+def add_shell_12ga(parts, m, loc, rot=(0, 0, 0), scale=1.0):
+    """Models a 12-gauge tactical buckshot shell (crimson polymer hull + high-brass rimmed base along +Z)."""
+    sub = []
+    # High-brass rimmed extractor flange + silver primer cap at top (+Z) for tactical brass-up side-saddle carry
+    add_cyl(sub, m['brass'], 0.0106 * scale, 0.0106 * scale, 0.0024 * scale, (0, 0, 0.0285 * scale), axis='Z', verts=14)
+    add_cyl(sub, m['chrome'], 0.0034 * scale, 0.0034 * scale, 0.0012 * scale, (0, 0, 0.0298 * scale), axis='Z', verts=10)
+    add_cyl(sub, m['brass'], 0.0099 * scale, 0.0098 * scale, 0.0155 * scale, (0, 0, 0.0200 * scale), axis='Z', verts=14)
+    # Ribbed crimson polymer 12-gauge hull + crimped mouth
+    add_cyl(sub, m['shell_crimson'], 0.0095 * scale, 0.0096 * scale, 0.0405 * scale, (0, 0, -0.0078 * scale), axis='Z', verts=14)
+    add_cyl(sub, m['bore_black'], 0.0074 * scale, 0.0074 * scale, 0.0016 * scale, (0, 0, -0.0280 * scale), axis='Z', verts=12)
+    _bake_subparts(parts, sub, loc, rot=rot, uv_scale=6.5)
+
+
+def add_belt_linked_round(parts, m, loc, rot=(0, 0, 0), scale=1.05):
+    """Models a 7.62/6.8mm NATO gleaming brass round clasped inside a dark steel M13 disintegrating belt link."""
+    sub = []
+    # Gleaming brass bottleneck cartridge + copper FMJ spitzer projectile pointing +Y_blender
+    add_cyl(sub, m['brass'], 0.0059 * scale, 0.0059 * scale, 0.0020 * scale, (0, -0.027 * scale, 0), axis='Y', verts=12)
+    add_cyl(sub, m['brass'], 0.0056 * scale, 0.0053 * scale, 0.036 * scale, (0, -0.007 * scale, 0), axis='Y', verts=12)
+    add_cyl(sub, m['brass'], 0.0053 * scale, 0.0036 * scale, 0.0068 * scale, (0, 0.0144 * scale, 0), axis='Y', verts=12)
+    add_cyl(sub, m['copper'], 0.0035 * scale, 0.0008 * scale, 0.0165 * scale, (0, 0.0260 * scale, 0), axis='Y', verts=12)
+    # Dark Parkerized steel M13 disintegrating double-loop link + inter-link hinge tab
+    add_cyl(sub, m['steel'], 0.0066 * scale, 0.0065 * scale, 0.0100 * scale, (0, -0.0075 * scale, 0), axis='Y', verts=12)
+    add_cyl(sub, m['steel'], 0.0063 * scale, 0.0061 * scale, 0.0074 * scale, (0, 0.0052 * scale, 0), axis='Y', verts=12)
+    add_box(sub, m['titanium'], (0.0036 * scale, 0.021 * scale, 0.0056 * scale), (-0.0056 * scale, -0.001 * scale, 0), bevel=0.0)
+    add_box(sub, m['steel'], (0.0044 * scale, 0.0085 * scale, 0.0095 * scale), (0.001 * scale, -0.001 * scale, 0.0082 * scale), bevel=0.0)
+    _bake_subparts(parts, sub, loc, rot=rot, uv_scale=6.5)
+
+
+def build_weapon_4_sg12(m):
+    """Weapon_4: SG-12 — Benelli M4 / Genesis-12 Tactical Semi-Auto 12-Gauge Combat Shotgun (~0.720m bare)."""
+    p = []
+    # Anodized Billet Shotgun Upper & Lower Receiver with Sloped Benelli-Style Fast-Shoulder Rear Profile
+    add_box(p, m['gunmetal'], (0.048, 0.246, 0.052), (0, 0.044, 0.038), bevel=0.0036, taper_top_x=0.68)
+    add_box(p, m['titanium'], (0.044, 0.038, 0.042), (0, -0.068, 0.032), bevel=0.003, shear_y_top=0.010, taper_top_x=0.72)
+    add_box(p, m['gunmetal'], (0.046, 0.172, 0.046), (0, 0.016, -0.008), bevel=0.003)
+
+    # Genesis-12 Flared Billet 12-Gauge Shell-Box Magwell / Loading Port (Socket_3 at y=+0.114, z=-0.048)
+    add_box(p, m['gunmetal'], (0.049, 0.084, 0.054), (0, 0.114, -0.020), bevel=0.0028, shear_y_top=-0.005)
+    add_box(p, m['steel'], (0.052, 0.088, 0.011), (0, 0.114, -0.046), bevel=0.002, taper_top_x=0.92)
+    add_box(p, m['bore_black'], (0.034, 0.072, 0.013), (0, 0.114, -0.045), bevel=0.0005)
+    add_box(p, m['chrome'], (0.022, 0.056, 0.004), (0, 0.082, -0.031), rot=(math.radians(6), 0, 0), bevel=0.0008)  # Chrome shell lifter spoon
+
+    # Oversized 3" Magnum 12-Gauge Right Ejection Port + Chrome Rotating Bolt + Knurled Titanium Combat Bolt Handle!
+    add_box(p, m['bore_black'], (0.009, 0.088, 0.022), (0.021, 0.082, 0.036), bevel=0.0006)
+    add_cyl(p, m['chrome'], 0.0116, 0.0116, 0.084, (0.014, 0.082, 0.036), axis='Y', verts=16)
+    # Oversized knurled Benelli M4 rotating bolt charging handle projecting to +X
+    add_cyl(p, m['steel'], 0.0045, 0.0045, 0.018, (0.025, 0.106, 0.036), axis='X', verts=12)
+    add_cyl(p, m['titanium'], 0.0076, 0.0068, 0.016, (0.038, 0.106, 0.036), axis='X', verts=16)
+    add_torus_ring(p, m['gunmetal'], 0.0075, 0.0009, (0.039, 0.106, 0.036), axis='X', maj_seg=16, min_seg=5)
+    # Right-side cartridge drop lever & oversized tactical bolt-release paddle
+    add_box(p, m['bronze'], (0.005, 0.022, 0.011), (0.025, 0.128, 0.006), bevel=0.001)
+
+    # Left-Side 5-Shell Tactical Side-Saddle Carrier (弹壳侧鞍座 holding 5 Crimson-Hull Brass-Base 12ga Shells!)
+    # Positioned on upper-mid left receiver (y = -0.044 .. +0.080, z = +0.006 .. +0.056) cleanly clear of stampGun!
+    add_box(p, m['steel'], (0.006, 0.126, 0.036), (-0.026, 0.018, 0.028), bevel=0.0015)
+    add_box(p, m['poly_black'], (0.009, 0.120, 0.026), (-0.030, 0.018, 0.026), bevel=0.0015)
+    for sy_bolt in (-0.038, 0.074):
+        add_cyl(p, m['titanium'], 0.0032, 0.0032, 0.006, (-0.029, sy_bolt, 0.038), axis='X', verts=10)
+    for si in range(5):
+        sy = -0.028 + si * 0.023
+        # Individual scalloped shell retention C-clip + gleaming crimson/brass 12-gauge shell!
+        add_tube(p, m['poly_black'], 0.0114, 0.0114, 0.0097, 0.022, (-0.0365, sy, 0.024), axis='Z', verts=14)
+        add_shell_12ga(p, m, (-0.0365, sy, 0.025), rot=(0.0, math.radians(-2.5), 0.0), scale=0.96)
+
+    # Rear Receiver Recoil-Tube Boss & Stock Mount Collar (Socket_4 at y=-0.092, z=+0.016)
+    add_box(p, m['steel'], (0.044, 0.014, 0.050), (0, -0.078, 0.010), bevel=0.002)
+    add_cyl(p, m['steel'], 0.020, 0.020, 0.014, (0, -0.085, 0.016), axis='Y', verts=18)
+    add_tube(p, m['gunmetal'], 0.0165, 0.0165, 0.0118, 0.012, (0, -0.092, 0.016), axis='Y', verts=18)
+
+    # Shotgun Cross-Bolt Safety (with crimson READY ring), Trigger Guard, Match Trigger & Stippled Pistol Grip
+    add_cyl(p, m['steel'], 0.0048, 0.0048, 0.052, (0, -0.004, -0.018), axis='X', verts=12)
+    add_cyl(p, m['shell_crimson'], 0.0051, 0.0051, 0.004, (-0.024, -0.004, -0.018), axis='X', verts=12)
+    add_box(p, m['steel'], (0.015, 0.062, 0.0058), (0, 0.036, -0.060), rot=(math.radians(5), 0, 0), bevel=0.0012)
+    add_box(p, m['steel'], (0.015, 0.006, 0.024), (0, 0.066, -0.048), rot=(math.radians(-16), 0, 0), bevel=0.001)
+    add_loft_path(p, m['titanium'], [
+        ((0, 0.038, -0.026), 0.0032, 0.0045),
+        ((0, 0.041, -0.041), 0.0030, 0.0042),
+        ((0, 0.034, -0.053), 0.0026, 0.0032),
+    ], segs=10, rect_power=0.7)
+    add_ergonomic_pistol_grip(p, m['poly_black'], m['steel'], y_top=-0.006, z_top=-0.028, rake_deg=19.5)
+
+    # Top MIL-STD-1913 Picatinny Rail across Receiver & Rear Barrel Hood (y=-0.068 .. +0.285, z_top=+0.076)
+    add_box(p, m['gunmetal'], (0.024, 0.122, 0.020), (0, 0.226, 0.060), bevel=0.0018, taper_top_x=0.88)
+    add_picatinny_rail(p, m['gunmetal'], m['steel'], -0.068, 0.284, z_top=0.076, width=0.0212)
+
+    # Briley / M4 M-LOK Tactical Forend wrapping Lower Barrel & Mag Tube (y=+0.168 .. +0.432, bottom at z=-0.028)
+    add_box(p, m['poly_black'], (0.050, 0.262, 0.046), (0, 0.300, -0.002), bevel=0.004, taper_top_x=0.86)
+    add_box(p, m['gunmetal'], (0.023, 0.252, 0.009), (0, 0.300, -0.0235), bevel=0.0012)  # 6-o'clock bottom rail flat
+    add_box(p, m['poly_black'], (0.032, 0.018, 0.016), (0, 0.422, -0.031), rot=(math.radians(18), 0, 0), bevel=0.002)  # Front hand-stop
+    for i in range(4):
+        sy = 0.205 + i * 0.058
+        for side in (-1, 1):
+            add_box(p, m['steel'], (0.005, 0.038, 0.010), (side * 0.0245, sy, 0.002), bevel=0.0008)
+            add_box(p, m['fde_poly'], (0.0035, 0.034, 0.007), (side * 0.0252, sy, -0.012), bevel=0.0006)
+    # Dual Benelli ARGO gas piston blocks tucked ahead of forend
+    for sx in (-1, 1):
+        add_cyl(p, m['titanium'], 0.0058, 0.0055, 0.048, (sx * 0.012, 0.446, 0.019), axis='Y', verts=12)
+
+    # 18.5" Heavy 12-Gauge Smoothbore Barrel (z=+0.034) + Extended Knurled Ported Choke Tube (muzzle at y=+0.628)!
+    add_cyl(p, m['steel'], 0.0132, 0.0120, 0.420, (0, 0.376, 0.034), axis='Y', verts=20)
+    add_tube(p, m['titanium'], 0.0126, 0.0124, 0.0090, 0.046, (0, 0.605, 0.034), axis='Y', verts=22)  # Extended 12ga choke
+    add_torus_ring(p, m['gunmetal'], 0.0127, 0.0009, (0, 0.616, 0.034), axis='Y', maj_seg=18, min_seg=5)
+    add_cyl(p, m['bore_black'], 0.0089, 0.0089, 0.040, (0, 0.602, 0.034), axis='Y', verts=16)
+
+    # Ventilated Top Shotgun Barrel Rib (散热通风肋条, y=+0.286 .. +0.604, z_top=+0.062) + Glowing Fiber-Optic Bead!
+    add_box(p, m['steel'], (0.0115, 0.320, 0.0048), (0, 0.446, 0.060), bevel=0.0008)
+    for pi in range(9):
+        py = 0.298 + pi * 0.037
+        add_box(p, m['gunmetal'], (0.0095, 0.013, 0.014), (0, py, 0.051), bevel=0.0006)
+    add_box(p, m['steel'], (0.0085, 0.022, 0.007), (0, 0.596, 0.065), bevel=0.0008)
+    add_cyl(p, m['glow_tritium'], 0.0020, 0.0020, 0.012, (0, 0.595, 0.0685), axis='Y', verts=10)
+
+    # Full-Length Underbarrel 7+1 Tubular Magazine (z=+0.003, extending to y=+0.616) + Figure-8 Barrel Clamp!
+    add_cyl(p, m['titanium'], 0.0126, 0.0126, 0.195, (0, 0.505, 0.003), axis='Y', verts=20)
+    add_cyl(p, m['steel'], 0.0136, 0.0132, 0.024, (0, 0.606, 0.003), axis='Y', verts=20)  # Knurled mag tube cap
+    add_torus_ring(p, m['gunmetal'], 0.0137, 0.0009, (0, 0.608, 0.003), axis='Y', maj_seg=18, min_seg=5)
+    # CNC Figure-8 Barrel / Mag-Tube Tactical Clamp + Cross Bolts at y=+0.542
+    add_box(p, m['gunmetal'], (0.030, 0.026, 0.058), (0, 0.542, 0.0185), bevel=0.0022)
+    add_cyl(p, m['titanium'], 0.0034, 0.0034, 0.033, (0, 0.542, 0.0185), axis='X', verts=10)
+
+    w = merge_parts_into_node("Weapon_4", p)
+    attach_sockets(w, "w4", {
+        "Socket_0": (0.0, 0.075, 0.076),
+        "Socket_1": (0.0, 0.628, 0.034),
+        "Socket_2": (0.0, 0.305, -0.028),
+        "Socket_3": (0.0, 0.114, -0.048),
+        "Socket_4": (0.0, -0.092, 0.016),
+        "Socket_Flash": (0.0, 0.748, 0.034),
+    })
+    return w
+
+
+def build_weapon_5_mg24(m):
+    """Weapon_5: MG-24 — M249 Para / SIG XM250 Belt-Fed Squad Light Machine Gun (~0.822m bare)."""
+    p = []
+    # Heavy Machined & Stamped Boxy LMG Receiver (width=0.056m, y=-0.096 .. +0.188, z=-0.030 .. +0.044)
+    add_box(p, m['gunmetal'], (0.056, 0.284, 0.072), (0, 0.046, 0.007), bevel=0.0034)
+    # Longitudinal stamped steel side stiffening ribs & trunnion reinforcement plates
+    for sx in (-1, 1):
+        add_box(p, m['steel'], (0.0045, 0.256, 0.016), (sx * 0.0285, 0.044, 0.018), bevel=0.0012)
+        add_box(p, m['titanium'], (0.0040, 0.068, 0.056), (sx * 0.0285, 0.148, 0.008), bevel=0.0015)
+    for ry_pin in (-0.072, -0.010, 0.145, 0.172):
+        add_cyl(p, m['titanium'], 0.0038, 0.0038, 0.062, (0, ry_pin, -0.014), axis='X', verts=10)
+
+    # Right-Side Non-Reciprocating LMG Charging Guide Track + Folding Knurled T-Handle + Dual Case/Link Ports!
+    add_box(p, m['steel'], (0.007, 0.132, 0.012), (0.030, 0.086, 0.012), bevel=0.001)
+    add_box(p, m['titanium'], (0.022, 0.014, 0.012), (0.038, 0.138, 0.012), bevel=0.0014)
+    add_cyl(p, m['gunmetal'], 0.0055, 0.0055, 0.026, (0.047, 0.138, 0.012), axis='Z', verts=12)
+    # Right lower spent-brass ejection port + upper disintegrating steel link chute with 2 spent steel links!
+    add_box(p, m['bore_black'], (0.008, 0.072, 0.018), (0.026, 0.084, -0.006), bevel=0.0005)
+    add_box(p, m['fde_metal'], (0.0035, 0.070, 0.016), (0.030, 0.084, -0.016), rot=(0, math.radians(22), 0), bevel=0.0008)
+    add_box(p, m['bore_black'], (0.010, 0.048, 0.012), (0.026, 0.052, 0.038), bevel=0.0005)
+    for li in range(2):
+        add_cyl(p, m['steel'], 0.0058, 0.0058, 0.012, (0.032 + li * 0.006, 0.048 + li * 0.009, 0.036 - li * 0.003), axis='Y', verts=10)
+
+    # Hinged FDE Coyote Cerakote / Gunmetal Top Feed-Tray Cover (y=-0.076 .. +0.182, z=+0.044 .. +0.070)
+    # Chrome feed-tray bed + left feed-pawl guide rollers underneath cover
+    add_box(p, m['titanium'], (0.060, 0.155, 0.008), (0, 0.056, 0.039), bevel=0.0012)
+    add_cyl(p, m['chrome'], 0.0042, 0.0042, 0.072, (-0.029, 0.052, 0.036), axis='Y', verts=12)
+    # Sculpted FDE top cover with front dual-knuckle hinge pin & rear dual spring release latches
+    add_box(p, m['fde_metal'], (0.054, 0.254, 0.024), (0, 0.052, 0.056), bevel=0.0035, taper_top_x=0.76)
+    add_box(p, m['gunmetal'], (0.036, 0.022, 0.018), (0, 0.178, 0.056), bevel=0.002)
+    add_cyl(p, m['steel'], 0.0046, 0.0046, 0.046, (0, 0.180, 0.057), axis='X', verts=12)  # Front hinge pin
+    for sx in (-1, 1):
+        add_box(p, m['gunmetal'], (0.006, 0.024, 0.012), (sx * 0.026, -0.066, 0.053), bevel=0.0012)  # Rear cover latches
+
+    # Top Feed-Cover Picatinny Optic Rail + Forward Monolithic Trunnion Rail (z_top=+0.078, fits Part_0_0..3!)
+    add_picatinny_rail(p, m['gunmetal'], m['steel'], -0.070, 0.168, z_top=0.078, width=0.0212)
+    add_box(p, m['gunmetal'], (0.024, 0.168, 0.014), (0, 0.278, 0.066), bevel=0.0016, taper_top_x=0.88)
+    add_picatinny_rail(p, m['gunmetal'], m['steel'], 0.194, 0.360, z_top=0.078, width=0.0212)
+
+    # Under-Receiver Belt-Box Hanger & STANAG/Assault-Box Feed Collar (Socket_3 at y=+0.108, z=-0.048)
+    add_box(p, m['steel'], (0.052, 0.118, 0.018), (0, 0.088, -0.038), bevel=0.0022)
+    add_box(p, m['gunmetal'], (0.054, 0.084, 0.010), (0, 0.108, -0.045), bevel=0.0018)
+    add_box(p, m['bore_black'], (0.034, 0.068, 0.012), (0, 0.108, -0.046), bevel=0.0005)
+    # Left-side curved steel belt-guide apron feeding from lower belt-box hanger up toward feed tray
+    add_box(p, m['titanium'], (0.014, 0.058, 0.010), (-0.022, 0.052, -0.046), rot=(0, math.radians(28), 0), bevel=0.0012)
+
+    # Visible Linked Brass Cartridge Belt (外露黄铜金属弹链 — 8 Sculpted 3D Brass Rounds & Dark Steel Links!)
+    # Drapes cleanly along y = +0.046..+0.056 (100% clear of left-receiver stampGun at y = +0.088..+0.154!)
+    belt_stations = [
+        ((-0.020, 0.055, -0.050), (0.0, math.radians(-46), math.radians(-3))),
+        ((-0.033, 0.054, -0.036), (0.0, math.radians(-30), math.radians(-2))),
+        ((-0.042, 0.053, -0.020), (0.0, math.radians(-14), math.radians(-1))),
+        ((-0.046, 0.052, -0.002), (0.0, math.radians(3), 0.0)),
+        ((-0.044, 0.051, 0.016), (0.0, math.radians(24), math.radians(1))),
+        ((-0.036, 0.050, 0.030), (0.0, math.radians(54), math.radians(2))),
+        ((-0.022, 0.049, 0.038), (0.0, math.radians(82), 0.0)),
+        ((-0.007, 0.049, 0.039), (0.0, math.radians(90), 0.0)),
+    ]
+    for b_loc, b_rot in belt_stations:
+        add_belt_linked_round(p, m, b_loc, rot=b_rot, scale=1.06)
+
+    # Rear Hydraulic Buffer Housing & Stock Trunnion (Socket_4 at y=-0.100, z=+0.016)
+    add_box(p, m['steel'], (0.052, 0.016, 0.068), (0, -0.092, 0.008), bevel=0.0022)
+    add_cyl(p, m['titanium'], 0.0205, 0.0205, 0.014, (0, -0.096, 0.016), axis='Y', verts=18)
+    add_tube(p, m['gunmetal'], 0.017, 0.017, 0.012, 0.012, (0, -0.100, 0.016), axis='Y', verts=18)
+
+    # Heavy LMG Trigger Housing, Cross-Bolt Safety, Winter Trigger Guard & Heavy Stippled Pistol Grip
+    add_cyl(p, m['steel'], 0.0048, 0.0048, 0.058, (0, -0.006, -0.020), axis='X', verts=12)
+    add_box(p, m['steel'], (0.016, 0.066, 0.006), (0, 0.034, -0.063), rot=(math.radians(5), 0, 0), bevel=0.0012)
+    add_box(p, m['steel'], (0.016, 0.006, 0.026), (0, 0.066, -0.050), rot=(math.radians(-15), 0, 0), bevel=0.001)
+    add_loft_path(p, m['titanium'], [
+        ((0, 0.036, -0.028), 0.0034, 0.0048),
+        ((0, 0.040, -0.043), 0.0032, 0.0045),
+        ((0, 0.032, -0.056), 0.0028, 0.0035),
+    ], segs=10, rect_power=0.7)
+    add_ergonomic_pistol_grip(p, m['poly_black'], m['steel'], y_top=-0.006, z_top=-0.030, rake_deg=18.5, fde_cap=True, mat_cap=m['fde_poly'])
+
+    # Perforated Barrel Heat-Shield Shroud (穿孔散热护罩, y=+0.190 .. +0.488) + Quick-Change Barrel Handle!
+    add_tube(p, m['steel'], 0.0255, 0.0245, 0.0195, 0.296, (0, 0.338, 0.032), axis='Y', verts=12)
+    for row_z, row_x in ((0.046, 0.0205), (0.030, 0.0252)):
+        for hi in range(7):
+            hy = 0.214 + hi * 0.039
+            for sx in (-1, 1):
+                add_cyl(p, m['bore_black'], 0.0056, 0.0056, 0.005, (sx * row_x, hy, row_z), axis='X', verts=10)
+
+    # Quick-Change Barrel Locking Latch & Right-Angled Insulated Carry Handle (x=+0.062, clear of ADS sightline!)
+    add_box(p, m['titanium'], (0.016, 0.026, 0.022), (0.024, 0.212, 0.040), bevel=0.0018)
+    add_box(p, m['steel'], (0.044, 0.014, 0.009), (0.043, 0.214, 0.049), rot=(0, math.radians(-24), 0), bevel=0.0015)
+    add_cyl(p, m['fde_poly'], 0.0108, 0.0102, 0.088, (0.062, 0.252, 0.058), axis='Y', verts=16)
+    for gy in (0.224, 0.242, 0.260, 0.278):
+        add_torus_ring(p, m['rubber'], 0.0108, 0.0011, (0.062, gy, 0.058), axis='Y', maj_seg=16, min_seg=5)
+    add_cyl(p, m['steel'], 0.0114, 0.0114, 0.010, (0.062, 0.208, 0.058), axis='Y', verts=16)
+    add_cyl(p, m['steel'], 0.0112, 0.0108, 0.010, (0.062, 0.298, 0.058), axis='Y', verts=16)
+
+    # Lower Railed Tactical LMG Handguard (y=+0.190 .. +0.456, 6-o'clock rail at z=-0.030 for Socket_2!)
+    add_box(p, m['poly_black'], (0.052, 0.266, 0.042), (0, 0.323, -0.005), bevel=0.0035, taper_top_x=0.92)
+    add_box(p, m['gunmetal'], (0.023, 0.256, 0.009), (0, 0.323, -0.0255), bevel=0.0012)
+    for sx in (-1, 1):
+        add_box(p, m['fde_poly'], (0.005, 0.145, 0.014), (sx * 0.027, 0.330, 0.002), bevel=0.0012)
+
+    # Heavy Under-Barrel Gas Cylinder + Front Gas Regulator Block + Folded Telescoping Steel Bipod!
+    add_cyl(p, m['titanium'], 0.0112, 0.0108, 0.130, (0, 0.505, -0.004), axis='Y', verts=18)
+    add_box(p, m['gunmetal'], (0.028, 0.044, 0.054), (0, 0.548, 0.012), bevel=0.0024)
+    add_cyl(p, m['bronze'], 0.0068, 0.0062, 0.020, (0, 0.575, -0.004), axis='Y', verts=14)  # Gas regulator dial
+    # Low-profile hooded front gas-block ears (kept <= z=+0.068 so ADS sightY ~0.134 is 100% unobstructed!)
+    for sx in (-1, 1):
+        add_box(p, m['steel'], (0.0038, 0.018, 0.022), (sx * 0.010, 0.550, 0.054), rot=(0, sx * math.radians(-8), 0), bevel=0.0008)
+
+    # Folded Steel Squad Bipod (折叠两脚架, pivoted at y=+0.520 and tucked rearward along x=±0.033, z=-0.020)
+    add_box(p, m['steel'], (0.056, 0.024, 0.022), (0, 0.518, -0.018), bevel=0.002)
+    for sx in (-1, 1):
+        add_cyl(p, m['steel'], 0.0068, 0.0062, 0.185, (sx * 0.033, 0.420, -0.020), axis='Y', verts=12)
+        add_cyl(p, m['chrome'], 0.0046, 0.0046, 0.082, (sx * 0.033, 0.292, -0.020), axis='Y', verts=10)
+        add_box(p, m['gunmetal'], (0.018, 0.032, 0.008), (sx * 0.035, 0.250, -0.024), rot=(math.radians(14), 0, sx * math.radians(10)), bevel=0.0012)
+
+    # Heavy Stepped Quick-Change Chrome-Moly Machine-Gun Barrel (muzzle thread at y=+0.720, z=+0.024)!
+    add_cyl(p, m['steel'], 0.0142, 0.0128, 0.365, (0, 0.372, 0.024), axis='Y', verts=20)
+    add_tube(p, m['steel'], 0.0124, 0.0116, 0.0052, 0.168, (0, 0.636, 0.024), axis='Y', verts=22)
+    add_cyl(p, m['titanium'], 0.0132, 0.0132, 0.018, (0, 0.708, 0.024), axis='Y', verts=20)  # Muzzle shoulder collar
+
+    w = merge_parts_into_node("Weapon_5", p)
+    attach_sockets(w, "w5", {
+        "Socket_0": (0.0, 0.055, 0.078),
+        "Socket_1": (0.0, 0.720, 0.024),
+        "Socket_2": (0.0, 0.315, -0.030),
+        "Socket_3": (0.0, 0.108, -0.048),
+        "Socket_4": (0.0, -0.100, 0.016),
+        "Socket_Flash": (0.0, 0.848, 0.024),
     })
     return w
 
@@ -1790,11 +2097,13 @@ def main():
     tex = generate_procedural_textures()
     mats = build_material_palette(tex)
 
-    print("[riptide-weapons] Sculpting 4 base firearms (Weapon_0..3) + child sockets...")
+    print("[riptide-weapons] Sculpting 6 base firearms (Weapon_0..5) + child sockets...")
     build_weapon_0_ar17(mats)
     build_weapon_1_vx9(mats)
     build_weapon_2_lr62(mats)
     build_weapon_3_p12(mats)
+    build_weapon_4_sg12(mats)
+    build_weapon_5_mg24(mats)
 
     print("[riptide-weapons] Sculpting 19 modular 5-slot attachments (Part_<slot>_<choice>)...")
     build_optics(mats)

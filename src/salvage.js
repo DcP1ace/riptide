@@ -30,15 +30,20 @@ key:'<path fill="#e5b650" stroke="#fff2a9" d="M32 30h56v10H78v10H68V40h-6v7H52v-
 server:'<path fill="#94a0a6" d="M19 15 40 4h38L61 15Z"/><path fill="#4f535f" d="M61 15 78 4v48L61 63z"/><path fill="#222830" stroke="#798b9b" d="M19 15h42v48H19z"/>'+[20,34,48].map(y=>'<rect x="23" y="'+y+'" width="34" height="9" rx="1" fill="#586475"/><rect x="26" y="'+(y+2)+'" width="16" height="4" fill="#ff4355"/>').join(''),
 case:'<path fill="#37454b" stroke="#d7b970" stroke-width="3" d="M12 19h72v38H12zm22 0V9h28v10"/><path stroke="#bca56d" d="M12 36h72M23 19v38m50-38v38"/><rect x="39" y="30" width="18" height="12" fill="#ffae48"/>'
 };
+function fallbackKeySvg(it){
+const col=['#ff944d','#ffb84d','#6ec8ff','#ff5e6c'][it.mapId??0]||'#ffcb60';
+return `<svg class="itemArt" viewBox="0 0 96 68" aria-hidden="true"><g transform="rotate(-8 48 34)"><rect x="12" y="12" width="72" height="44" rx="5" fill="#182730" stroke="${col}" stroke-width="2.2"/><path fill="${col}" d="M13 20h70v8H13z"/><rect x="20" y="34" width="14" height="11" rx="2" fill="#ffd678"/><path stroke="#9ec0ce" stroke-width="2" d="M40 37h34M40 44h22"/></g></svg>`}
 function itemArt(it){
 let id=it.id||catalog.find(m=>m.name===it.name)?.id||'case';
 if(id==='rounds')return roundArt(it.r);
 if((id==='repairKit'||id==='repairHeavy'||it.gear==='repair')&&typeof repairArt==='function')return repairArt(it);
+if(it.gear==='key'||/^keycard\d$/.test(id))return typeof keycardArt==='function'?keycardArt(it):fallbackKeySvg(it);
 if(sprites[id])return sprite(id);
 return '<svg class="itemArt" viewBox="0 0 96 68" aria-hidden="true"><g stroke="#101b21" stroke-width="1.65" stroke-linejoin="round" transform="rotate(-9 48 34)">'+(artPaths[id]||artPaths.case)+'</g></svg>'}
 function itemBadgeText(it){
 if(it.id==='rounds'&&it.count)return '×'+it.count+'发';
 if(it.gear==='repair'&&it.pts!=null)return Math.ceil(it.pts)+'/'+(it.maxPts||Math.ceil(it.pts));
+if(it.gear==='key'&&it.uses!=null)return it.uses+'/'+(it.maxUses||3)+'次';
 if(it.gear==='body'&&it.dur!=null&&typeof armorCap==='function')return Math.ceil(it.dur)+'/'+armorCap(it);
 return ''}
 function itemCard(it,command='',hint='',extra=''){
@@ -49,9 +54,9 @@ return tiers.slice(1).map(([s,k],i)=>'<span class="grade'+(i+1)+'">◆ '+s+' · 
 function items(arr,store=false,readonly=false){
 if(!arr.length)return '<p>暂无物资</p>';
 return '<div class="itemGrid depot">'+arr.map((it,i)=>{
- const isPackSupply=it.gear==='ammo'||it.gear==='repair';
+ const isPackSupply=it.gear==='ammo'||it.gear==='repair'||it.gear==='key';
  const cmd=readonly?'':store?(isPackSupply?'inspectStashSupply('+i+')':it.gear?'chooseGear('+i+')':'sell('+i+')'):'';
- const hint=readonly?'':store?(it.gear==='repair'?'修甲 / 入包':it.gear==='ammo'?'入包 / 出售':it.gear?'出战 / 出售':'出售'):'';
+ const hint=readonly?'':store?(it.gear==='repair'?'修甲 / 入包':isPackSupply?'入包 / 出售':it.gear?'出战 / 出售':'出售'):'';
  return itemCard(it,cmd,hint)
 }).join('')+'</div>'}
 

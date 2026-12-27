@@ -29,6 +29,7 @@ const mountTable=[
  ]
 ].map((group,slot)=>group.map(([name,price,desc,fx],choice)=>({name,price,desc,fx,slot,choice,id:'mount'+slot+'_'+choice,r:price>=5000?4:price>=2500?3:price?2:1})));
 const allParts=mountTable.flat().filter(it=>it.price);
+const primaryGuns=[0,1,2,4,5];
 const defaultFit=()=>[0,0,0,0,0];
 const partOwned=it=>!!it&&(!it.price||save.parts.includes(it.id));
 function initFits(){
@@ -39,22 +40,25 @@ function initFits(){
  if(save.mods[index]&&!save.parts.includes(id))save.parts.push(id);
  if(save.mods[index])legacy[slot]=2
  }
- save.fits=guns.slice(0,3).map((_,i)=>mountTable.map((table,s)=>{
+ const total=Math.max(guns.length,6);
+ save.fits=Array.from({length:total},(_,i)=>mountTable.map((table,s)=>{
  let v=first?legacy[s]:save.fits[i]?.[s];return Number.isInteger(v)&&partOwned(table[v])?v:0
  }))
 }
 initFits();
-function tune(i,fit=save.fits[i]){
- const g=guns[i],fx=fit.map((k,s)=>mountTable[s][k].fx);
+function tune(i,fit=save.fits[i]||defaultFit()){
+ const g=guns[i],fx=fit.map((k,s)=>mountTable[s][k||0].fx);
  const factor=k=>fx.reduce((v,o)=>v*(o[k]??1),1);
  const power=fx[0].power,zoom=power?Math.atan(Math.tan(75*rad/2)/power)*2/rad:g.zoom;
  const vertical=factor('vertical'),lateral=factor('lateral');
+ const magDelta=i===4?[0,-2,4,8][fit[3]||0]:i===5?[0,-15,20,35][fit[3]||0]:(fx[3].rounds||0);
  return {...g,fit:fit.slice(),power,zoom,quiet:!!fx[1].quiet,vertical,lateral,
- kick:g.kick*vertical,side:g.kick*lateral,cap:g.cap+(fx[3].rounds||0),load:g.load*factor('reload'),
- aimRate:[16,23,11][i]/factor('aimTime'),disp:factor('disp'),strafe:factor('strafe'),center:factor('center')}
+ kick:g.kick*vertical,side:g.kick*lateral,cap:Math.max(1,g.cap+magDelta),load:g.load*factor('reload'),
+ aimRate:([16,23,11,26,18,10][i]||15)/factor('aimTime'),disp:factor('disp'),strafe:factor('strafe'),center:factor('center')}
 }
 function installPart(i,it){
- if(!it||!save.fits[i]||!partOwned(it))return;
+ if(!it||!partOwned(it))return;
+ if(!save.fits[i])save.fits[i]=defaultFit();
  save.fits[i][it.slot]=it.choice
 }
 function unlockPart(it){
@@ -64,5 +68,5 @@ function unlockPart(it){
  if(it.choice===2&&it.slot===1)save.mods[1]=true;
  return true
 }
-function fitLabel(i){const n=save.fits[i].filter(Boolean).length;return n?'改装 '+n+'/5':'原厂'}
-function fitSummary(i){return save.fits[i].map((v,s)=>v?mountTable[s][v].name:'').filter(Boolean).join(' · ')||'原厂配置'}
+function fitLabel(i){const f=save.fits[i]||defaultFit(),n=f.filter(Boolean).length;return n?'改装 '+n+'/5':'原厂'}
+function fitSummary(i){return (save.fits[i]||defaultFit()).map((v,s)=>v?mountTable[s][v].name:'').filter(Boolean).join(' · ')||'原厂配置'}

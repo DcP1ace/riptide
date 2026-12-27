@@ -6,7 +6,8 @@ const stock=[
  ...(typeof repairLine!=='undefined'?repairLine:[
   {id:'repairKit',gear:'repair',r:2,name:'便携护甲维修包',pts:75,maxPts:75,v:1150,price:1800,desc:'战地便携陶瓷修补胶与插板绑带，共 75 点护甲维修量。占 1×2 格，局内外均可修补受损护甲。'},
   {id:'repairHeavy',gear:'repair',r:4,name:'重型复合修甲包',pts:160,maxPts:160,v:2700,price:4200,desc:'军用模块化防弹插板维护箱，共 160 点护甲维修量。占 2×2 格（可放入保险箱），多次修补高等级护甲。'}
- ]).map((it,repairIdx)=>({...it,repairIdx}))
+ ]).map((it,repairIdx)=>({...it,repairIdx})),
+ ...[4,5].map(gun=>({gun,name:guns[gun].name+' 配发权',price:gun===4?16800:26500,r:gun===4?3:4,desc:guns[gun].type+' · '+(guns[gun].pellets?guns[gun].dmg+'×'+guns[gun].pellets+' 近距鹿弹破门':'65 发弹链持续火力压制')+'。永久免除出战费（也可通过「铁砧 · 军械官」任务链免费解锁）。'}))
 ];
 function shopArt(it){
  if(it.gun)return rifle(it.gun);
@@ -19,20 +20,20 @@ function market(selling=false,index=0){
  if(!list[index])index=0;
  const it=list[index],cost=it&&(selling?it.v:it.price);
  const cards=list.map((g,i)=>{
-  const sub=selling&&g.id==='rounds'&&g.count?`×${g.count}发 · ⓒ ${fmt(g.v)}`:selling&&g.gear==='repair'&&g.pts!=null?`${Math.ceil(g.pts)}/${g.maxPts} · ⓒ ${fmt(g.v)}`:!selling&&owns(g)?(g.id==='med'?'已满':'已拥有'):'ⓒ '+fmt(selling?g.v:g.price);
+  const sub=selling&&g.id==='rounds'&&g.count?`×${g.count}发 · ⓒ ${fmt(g.v)}`:selling&&g.gear==='repair'&&g.pts!=null?`${Math.ceil(g.pts)}/${g.maxPts} · ⓒ ${fmt(g.v)}`:selling&&g.gear==='key'&&g.uses!=null?`${g.uses}/${g.maxUses||3}次 · ⓒ ${fmt(g.v)}`:!selling&&owns(g)?(g.id==='med'?'已满':'已拥有'):'ⓒ '+fmt(selling?g.v:g.price);
   return '<button class="listing grade'+g.r+(index===i?' chosen':'')+'" onclick="market('+selling+','+i+')"><div>'+shopArt(g)+'</div><b>'+g.name+'</b><small>'+sub+'</small></button>'
  }).join('');
  let panel='';
  if(it){
- const isRepair=it.gear==='repair',ready=!isRepair&&save.ready[it.gear],permanent=it.gun||it.mod!=null,poor=!selling&&save.money<cost;
+ const isRepair=it.gear==='repair',isKey=it.gear==='key',ready=!isRepair&&!isKey&&save.ready[it.gear],permanent=it.gun||it.mod!=null,poor=!selling&&save.money<cost;
  let info=selling?(it.gear?gearText(it)+'　·　':'')+sizes(it).join(' × ')+' 格，出售后获得对应数量的港币。':it.desc;
  let detail=selling?'仓库回收':permanent?'永久解锁':isRepair?'背包补给':it.gear?'下局装备':'下局消耗';
- let note=selling?'已穿戴的装备不会出现在回收列表中。':isRepair?'占 '+sizes(it).join(' × ')+' 格，购买后优先放入出战背包（满格则存入仓库），局内按 V 修补护甲。':it.gear?(ready?'将替换 '+ready.name+'，原装备退回仓库。':'购买后自动穿戴，撤离成功后存入仓库，失败会丢失。'):it.gun?'可在战备库切换套装。':it.id==='med'?'下局已加配 '+save.meds+' / 3 个，出发时消耗。':'适用于所有出战套装。';
+ let note=selling?'已穿戴的装备不会出现在回收列表中。':isRepair?'占 '+sizes(it).join(' × ')+' 格，购买后优先放入出战背包（满格则存入仓库），局内按 V 修补护甲。':it.gear?(ready?'将替换 '+ready.name+'，原装备退回仓库。':'购买后自动穿戴，撤离成功后存入仓库，失败会丢失。'):it.gun?'可在战备库或改枪台自由搭配五槽配件。':it.id==='med'?'下局已加配 '+save.meds+' / 3 个，出发时消耗。':'适用于所有出战套装。';
  let label=selling?'确认出售':owns(it)?(it.id==='med'?'已达上限':'已拥有'):poor?'还差 ⓒ '+fmt(cost-save.money):isRepair?'购买并入包':it.gear?'购买并装备':permanent?'购买并解锁':'购买并携带';
  panel='<div class="deal grade'+it.r+'"><div class="saleArt">'+shopArt(it)+'</div><small>◆ '+tiers[it.r][1]+'　 /　 '+detail+'</small><h2>'+it.name+'</h2><p>'+info+'</p><p>'+note+'</p><div class="payment">'+(selling?'回收价':'售价')+'<b>ⓒ '+fmt(cost)+'</b></div><button id="trade" class="primary" '+(!selling&&(poor||owns(it))?'disabled':'')+' onclick="trade('+selling+','+index+')">'+label+'</button></div>'
  }
  const scroll=$('supplyList')?.dataset.side===String(selling)?$('supplyList').scrollTop:0;
- dialog('交易市场','FOGHAVEN　 /　 港区补给站','<div class="marketNav">'+['购买装备','出售物资'].map((s,i)=>'<button class="'+(!!i===selling?'current':'')+'" onclick="market('+!!i+')">'+s+'</button>').join('')+btn('枪械配件','partStore()','')+btn('护甲与弹药','supply()','')+'<span>余额　<b>ⓒ '+fmt(save.money)+'</b></span></div><div class="exchange"><div id="supplyList" data-side="'+selling+'">'+(cards||'<p>仓库暂无物资。成功撤离或用保险箱带出物品后，可在这里出售。</p>')+'</div>'+panel+'</div>',btn('战备库','armory()')+btn('返回大厅','dismiss()'));
+ dialog('交易市场','FOGHAVEN　 /　 港区补给站','<div class="marketNav">'+['购买装备','出售物资'].map((s,i)=>'<button class="'+(!!i===selling?'current':'')+'" onclick="market('+!!i+')">'+s+'</button>').join('')+btn('枪械配件','partStore()','')+btn('护甲与弹药','supply()','')+'<span>余额　<b>ⓒ '+fmt(save.money)+'</b></span></div><div class="exchange"><div id="supplyList" data-side="'+selling+'">'+(cards||'<p>仓库暂无物资。成功撤离或用保险箱带出物品后，可在这里出售。</p>')+'</div>'+panel+'</div>',btn('联络人任务链','tradersDialog()')+btn('战备库','armory()')+btn('返回大厅','dismiss()'));
  $('supplyList').scrollTop=scroll
 }
 function trade(selling,i,category=null){

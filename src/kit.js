@@ -105,11 +105,13 @@ const receiverMarks=new Map();
 function stampGun(g,index){
  if(index===3)return;
  if(!receiverMarks.has(index)){
+  const label=(['AR-17','VX-9','LR-62','P-12','SG-12','MG-24'][index]||guns[index]?.name||'RT-00')+' // RT';
+  const serial=['07   013–82','04   119–40','09   062–15','01   012–00','12   084–19','24   205–65'][index]||'07   013–82';
   const plate=tex(512,128,c=>{
    c.fillStyle='#1b2226';c.fillRect(0,0,512,128);
    c.fillStyle='#ffa24c';for(let i=0;i<3;i++)c.fillRect(15+19*i,14,11,100);
-   c.fillStyle='#ece3cd';c.font='bold 58px monospace';c.fillText(['AR-17','VX-9','LR-62'][index]+' // RT',85,64);
-   c.font='bold 32px monospace';c.fillText('MFG.  07   013–82',88,107)
+   c.fillStyle='#ece3cd';c.font='bold 58px monospace';c.fillText(label,85,64);
+   c.font='bold 32px monospace';c.fillText('MFG.  '+serial,88,107)
   });
   receiverMarks.set(index,new T.MeshLambertMaterial({map:plate}))
  }

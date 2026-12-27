@@ -20,9 +20,15 @@ const repairLine=[
  {id:'repairKit',gear:'repair',r:2,name:'便携护甲维修包',pts:75,maxPts:75,v:1150,price:1800,desc:'战地便携陶瓷修补胶与插板绑带，共 75 点护甲维修量。占 1×2 格，局内外均可修补受损护甲。'},
  {id:'repairHeavy',gear:'repair',r:4,name:'重型复合修甲包',pts:160,maxPts:160,v:2700,price:4200,desc:'军用模块化防弹插板维护箱，共 160 点护甲维修量。占 2×2 格（可放入保险箱），多次修补高等级护甲。'}
 ];
-const supplyLines={body:armorLine,head:helmetLine,ammo:ammoLine,repair:repairLine};
+const keyLine=[
+ {id:'keycard0',gear:'key',mapId:0,r:3,name:'雾港中控门禁卡',uses:3,maxUses:3,v:4200,price:6800,desc:'加密 RFID 港务门禁磁卡，可刷卡开启「01 雾港码头 · 港务机密金库」（可用 3 次，占 1×1 格可存入保险箱）。'},
+ {id:'keycard1',gear:'key',mapId:1,r:3,name:'炼厂裂解密钥卡',uses:3,maxUses:3,v:4800,price:7600,desc:'重油裂解主控防爆权限卡，可开启「02 潮汐炼厂 · 催化剂机密室」（可用 3 次，占 1×1 格可存入保险箱）。'},
+ {id:'keycard2',gear:'key',mapId:2,r:4,name:'断桥调度磁卡',uses:3,maxUses:3,v:6200,price:9800,desc:'铁路编组站押运金库授权磁卡，可开启「03 断桥货运站 · 装甲押运金库」（可用 3 次，占 1×1 格可存入保险箱）。'},
+ {id:'keycard3',gear:'key',mapId:3,r:5,name:'孤岛地堡最高密钥',uses:3,maxUses:3,v:9200,price:14500,desc:'神盾雷达基地最高绝密红卡，可开启「04 孤岛雷达站 · 深海原型机密室」（可用 3 次，占 1×1 格可存入保险箱）。'}
+];
+const supplyLines={body:armorLine,head:helmetLine,ammo:ammoLine,repair:repairLine,key:keyLine};
 const asItem=({price,desc,...item})=>item;
-const fieldItems=catalog.concat(gearDefs,...Object.values(supplyLines).flat().filter(it=>it.price&&!gearDefs.some(g=>it.id===g.id&&it.r===g.r)).map(asItem));
+const fieldItems=catalog.concat(gearDefs,...[armorLine,helmetLine,ammoLine,repairLine].flat().filter(it=>it.price&&!gearDefs.some(g=>it.id===g.id&&it.r===g.r)).map(asItem));
 function syncAmmoValue(it){
  if(!it)return it;
  if(it.id==='rounds'||it.gear==='ammo'){
@@ -37,6 +43,13 @@ function syncAmmoValue(it){
   it.maxPts=it.maxPts||def.maxPts;
   it.pts=clamp(+(it.pts??def.pts),0,it.maxPts);
   it.v=Math.max(1,Math.round(def.v*(Math.max(0,it.pts)/it.maxPts)))
+ }else if(it.gear==='key'||/^keycard[0-3]$/.test(it.id||'')){
+  const idx=clamp(Number.isInteger(it.mapId)?it.mapId:Number(String(it.id||'').slice(-1))||0,0,3);
+  const def=keyLine[idx];
+  it.id=def.id;it.gear='key';it.mapId=def.mapId;it.r=def.r;it.name=def.name;
+  it.maxUses=it.maxUses||def.maxUses;
+  it.uses=clamp(Math.round(it.uses??def.uses),0,it.maxUses);
+  it.v=Math.max(1,Math.round(def.v*(Math.max(0,it.uses)/it.maxUses)))
  }
  return it
 }
@@ -48,13 +61,17 @@ function makeRepairKit(idx=0,pts){
  const def=repairLine[idx?1:0];
  return syncAmmoValue({...asItem(def),pts:pts??def.maxPts,maxPts:def.maxPts})
 }
+function makeKeycard(mapId=0,uses){
+ const def=keyLine[clamp(Math.round(mapId||0),0,3)];
+ return syncAmmoValue({...asItem(def),uses:uses??def.maxUses,maxUses:def.maxUses})
+}
 function ensureLoadout(){
  if(!Array.isArray(save.loadout))save.loadout=[];
  for(let i=save.loadout.length-1;i>=0;i--){
   const it=save.loadout[i];
   if(!it){save.loadout.splice(i,1);continue}
   syncAmmoValue(it);
-  if(it.gear==='repair'&&it.pts<=.05)save.loadout.splice(i,1)
+  if((it.gear==='repair'&&it.pts<=.05)||(it.gear==='key'&&(it.uses||0)<=0))save.loadout.splice(i,1)
  }
  return save.loadout
 }
@@ -146,7 +163,7 @@ function repairStashArmor(armorObj=chosenVest()){
  persist();
  return {ok:true,gain,msg:'护甲已修补 +'+Math.ceil(gain)+'（当前 '+Math.ceil(armorObj.dur)+'/'+cap+'）'}
 }
-const issuedVest=i=>({...asItem(armorLine[i]),issued:true,name:(i+1)+'级配发甲',v:0});
+const issuedVest=i=>{const ti=[0,1,2,0,2,3][i]??0;return {...asItem(armorLine[ti]),issued:true,name:(ti+1)+'级配发甲',v:0}};
 const chosenVest=()=>save.ready.body||issuedVest(save.kit);
 const armorCap=it=>it?armorLine[it.r-1].dur:0;
 const ammoClass=(n=weapon)=>n?1:p.pen;
@@ -155,7 +172,7 @@ ensureLoadout();
 for(const g of [...save.stash,...save.loadout,...Object.values(save.ready)]){
  if(!g)continue;
  if(g.id==='vest'||g.id==='helmet')g.name=supplyLines[g.gear][g.r-1].name;
- else if(g.id==='rounds'||g.gear==='ammo'||g.gear==='repair')syncAmmoValue(g)
+ else if(g.id==='rounds'||g.gear==='ammo'||g.gear==='repair'||g.gear==='key')syncAmmoValue(g)
 }
 // Shared by live hits, the comparison panel and the range. A final hit can only
 // be absorbed in proportion to remaining durability. Blasts retain old behavior.
@@ -182,6 +199,7 @@ function enemySupply(strong,boss){
 function supplyDrop(box){
  if(box.enemy){
   const {grade,pen}=box.enemy;
+  if(grade>=3&&Math.random()<.11)return makeKeycard(((p?.mapId??save.map??0)+(Math.random()<.7?0:1))%4);
   if(Math.random()<.14)return makeRepairKit(grade>=4&&Math.random()<.45?1:0);
   if(pen>1&&Math.random()<.45)return makeAmmoStack(pen,18+Math.floor(Math.random()*25));
   return asItem((Math.random()<.6?armorLine:helmetLine)[grade-1])
@@ -194,6 +212,19 @@ function supplyDrop(box){
  if(roll<.5)return asItem(helmetLine[r-1]);
  if(roll<.74||r===1)return asItem(armorLine[r-1]);
  return makeAmmoStack(r,20+Math.floor(Math.random()*29))
+}
+function keycardArt(it){
+ const idx=clamp(Number.isInteger(it?.mapId)?it.mapId:Number(String(it?.id||'').slice(-1))||0,0,3);
+ const [bg,band,edge,code]=[['#182d38','#59e3ff','#7ef5d8','Z-01'],['#332019','#ff9b42','#ffd28a','Z-02'],['#162438','#64beff','#ffcf66','Z-03'],['#31131c','#ff5864','#ffd86f','Z-04']][idx];
+ return `<svg class="itemArt" viewBox="0 0 120 84" aria-hidden="true"><g transform="rotate(-8 60 42)">
+ <rect x="14" y="13" width="92" height="58" rx="8" fill="${bg}" stroke="${edge}" stroke-width="2.4"/>
+ <path fill="${band}" d="M15 23h90v10H15z"/>
+ <rect x="23" y="40" width="18" height="14" rx="2.5" fill="#f5ca69" stroke="#5b4118" stroke-width="1.2"/>
+ <path stroke="#7a5820" stroke-width="1" d="M23 47h18M32 40v14"/>
+ <text x="48" y="49" font-family="Consolas,monospace" font-size="13" font-weight="bold" fill="${edge}">${code}</text>
+ <path stroke="#cfe8f3" stroke-width="2" stroke-dasharray="3 2 6 2" d="M48 57h46"/>
+ <path fill="none" stroke="${edge}" stroke-width="1.8" d="M89 40a6 6 0 0 1 0 9m4-12a10 10 0 0 1 0 15"/>
+ <circle cx="26" cy="28" r="2.6" fill="#0b151b"/></g></svg>`
 }
 function repairArt(it){
  const id=it?.id==='repairHeavy'?'repairHeavy':'repairKit';

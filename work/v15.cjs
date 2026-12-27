@@ -41,7 +41,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('url'),path=requi
   assert.equal(await t.locator('#supplyList [data-part]').count(),10);
   await click('[data-part="mount1_3"]');
   await click('.equipAllBtn');
-  assert.deepEqual(await ev('save.fits.map(f=>f[1])'),[3,3,3]);
+  assert.deepEqual(await ev('primaryGuns.map(i=>save.fits[i][1])'),[3,3,3,3,3]);
 
   // Responsive zero-overflow check across desktop, compact, and mobile viewports
   for(const [w,h] of [[1366,768],[628,628],[390,844]]){

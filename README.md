@@ -1,9 +1,22 @@
 # 断潮行动 · RIPTIDE
 
-> **在线即玩（GitHub Pages）**：[https://dcp1ace.github.io/riptide/](https://dcp1ace.github.io/riptide/)（快捷直达：[改枪台 `#bench`](https://dcp1ace.github.io/riptide/#bench) · [战区部署 `#maps`](https://dcp1ace.github.io/riptide/#maps) · [行动委托 `#tasks`](https://dcp1ace.github.io/riptide/#tasks) · [配件市场 `#parts`](https://dcp1ace.github.io/riptide/#parts)）  
+> **在线即玩（GitHub Pages）**：[https://dcp1ace.github.io/riptide/](https://dcp1ace.github.io/riptide/)（快捷直达：[联络人 `#traders`](https://dcp1ace.github.io/riptide/#traders) · [门禁钥匙 `#keys`](https://dcp1ace.github.io/riptide/#keys) · [改枪台 `#bench`](https://dcp1ace.github.io/riptide/#bench) · [战区部署 `#maps`](https://dcp1ace.github.io/riptide/#maps) · [行动委托 `#tasks`](https://dcp1ace.github.io/riptide/#tasks) · [弹药补给 `#supply`](https://dcp1ace.github.io/riptide/#supply)）  
 > **单文件离线版下载**：[GitHub Releases（`Riptide.html` & `Riptide-Source.zip`）](https://github.com/DcP1ace/riptide/releases)
 
 适用于 Windows 桌面键鼠的单人 3D 战术撤离游戏。需要支持 WebGL 的浏览器，推荐使用 Chrome 或 Edge。打开 Riptide.html 即可离线游玩。大厅右上角可以调画质、音量、鼠标灵敏度并查看操作指南。
+
+## 2.5 联络人任务链、机密钥匙房与新武器 SG-12 / MG-24
+
+新增三方阵营联络人渐进任务链（大厅顶栏「联络人」或地址末尾加 `#traders`）：
+- **铁砧 · 军械官（3 阶段）**：累计击倒守卫、单局 5 杀撤离、猎杀精锐或重装首领，依次奖励高穿弹药并**免费永久解锁 `SG-12` 战术霰弹枪与 `MG-24` 轻机枪配发权**及雾港门禁卡。
+- **潮声 · 情报商（3 阶段）**：支持一键上交仓库内稀有/金红非穿戴搜刮物资与开启机密钥匙房，奖励四战区高级门禁卡、4 级重甲，满级后永久激活 **「按发买弹与购买门禁钥匙 9 折」** 黑市特权。
+- **白鸥 · 后勤处（3 阶段）**：完成战地治疗/修甲、跨两座战区成功撤离与单局高值撤离（`≥ ⓒ 25,000`），奖励重型复合修甲包、**永久解锁 30 格战术背囊**（已拥有自动折现 `ⓒ 12,000`）及 5 级堡垒甲与 5 级赤潮弹。
+
+四座战区均增设 **3D 装甲机密钥匙房**（战术地图与 HUD 标示 `◆ 机密钥匙房`）。在「护甲与弹药 → 门禁钥匙」（`#keys`）、联络人任务奖励或精锐掉落中获取对应战区门禁卡（`1×1` 格，每张可用 `3` 次，可存入 `2×2` 保险箱；绝密战利品「龙脊密钥」亦可无限次通用开启），靠近门禁读卡器按 `F` 刷卡即可滑开防爆钢门，搜刮内部两座保底产出金色传说 / 红色绝密珍宝与高级护甲弹药的机密保险箱。
+
+主武器库扩充至五把 PBR `.glb` 枪械（全部兼容改枪台五槽自由改装与配件跨枪共享）：
+- **`SG-12` 战术霰弹枪**：单发投射 `16×8` 颗鹿弹弹丸，机匣配备 5 发红壳侧鞍座，弹匣槽位按霰弹比例调整管仓容量（`8 → 6 / 12 / 16` 发），近距破门爆发极高。
+- **`MG-24` 轻机枪**：`65` 发外露黄铜弹链供弹（扩容弹鼓可达 `100` 发），高初速高穿深持续火力压制。构建后运行 `node work/v25_traders_vaults_guns.cjs` 自动验证三方联络人 9 项任务链、3D 钥匙房刷卡与双新枪械改装射击。
 
 ## 2.4 按发买弹、背包弹药占格、局内切弹与护甲维修包
 

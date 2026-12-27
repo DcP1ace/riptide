@@ -1,4 +1,5 @@
-nav button{min-width:6em}
+nav{gap:.5vw;margin-left:1.1vw}
+nav button{min-width:4.8em;padding:0 .3rem}
 .dialog:has(.displayPedestal) .actions{flex-wrap:wrap;gap:.55rem}
 .displayPedestal{overflow:hidden}
 .portrait{aspect-ratio:1;background-image:url(data:image/png;base64,@CREW);background-size:201% 201%;background-repeat:no-repeat;position:relative}
@@ -14,10 +15,57 @@ nav button{min-width:6em}
 button.task{width:100%;display:block}
 button.task:hover{background:#19262fef}
 .mapTagText{font-style:normal}
-.dialog:has(.crew),.dialog:has(.exchange),.dialog:has(.mapGrid),.dialog:has(.taskGrid){width:min(94vw,74rem)}
-.dialog:has(.mapGrid),.dialog:has(.taskGrid){padding:1.45rem 1.85rem}
-.dialog:has(.mapGrid)>h2,.dialog:has(.taskGrid)>h2{margin:.35rem 0 1rem}
-.dialog:has(.mapGrid) .actions,.dialog:has(.taskGrid) .actions{margin-top:1.1rem;flex-wrap:wrap;gap:.65rem}
+.dialog:has(.armoryCards){width:min(94vw,68rem)}
+.armoryCards{grid-template-columns:repeat(5,minmax(0,1fr))}
+.armoryCards .option{padding:.82rem;min-width:0}
+.armoryCards .option svg{height:4.4rem}
+.supplyMenu .supplyTabs{grid-template-columns:repeat(auto-fit,minmax(0,1fr))}
+.keyMenu .supplyRow{flex:0 0 auto;min-height:4.2rem}
+.dialog .fitTarget{flex-wrap:wrap}
+.dialog .fitTarget button{min-width:3.8rem}
+.dialog:has(.crew),.dialog:has(.exchange),.dialog:has(.mapGrid),.dialog:has(.taskGrid),.dialog:has(.traderBoard){width:min(94vw,74rem)}
+.dialog:has(.mapGrid),.dialog:has(.taskGrid),.dialog:has(.traderBoard){padding:1.45rem 1.85rem}
+.dialog:has(.mapGrid)>h2,.dialog:has(.taskGrid)>h2,.dialog:has(.traderBoard)>h2{margin:.35rem 0 1rem}
+.dialog:has(.mapGrid) .actions,.dialog:has(.taskGrid) .actions,.dialog:has(.traderBoard) .actions{margin-top:1.1rem;flex-wrap:wrap;gap:.65rem}
+.traderTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem;margin-bottom:1rem}
+.traderTab{display:flex;align-items:center;gap:.8rem;padding:.72rem .9rem;border:var(--border);background:#09151d;text-align:left;min-width:0}
+.traderTab:hover,.traderTab.on{border-color:var(--accent,var(--o));background:#132631;box-shadow:inset 0 -2px var(--accent,var(--o))}
+.traderSvg{width:3.1rem;height:3.1rem;flex-shrink:0}
+.traderMeta{min-width:0;display:grid;gap:.14rem}
+.traderMeta small{font:700 .71rem Consolas,"Microsoft YaHei";color:var(--accent,var(--o));letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.traderMeta b{font-size:1.05rem;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.traderMeta span{font-size:.78rem;color:#9cb5c2}
+.traderMeta em{font-style:normal;color:var(--g);font-weight:700}
+.traderBoard{display:grid;grid-template-columns:1.05fr 1.35fr;gap:1.1rem;align-items:stretch}
+.questChain{display:grid;gap:.55rem}
+.chainStep{border:var(--border);background:#08131a;padding:.68rem .88rem;display:grid;gap:.24rem;border-left:3px solid #48616e}
+.chainStep.done{border-left-color:var(--g);background:#0c1e22}
+.chainStep.active{border-left-color:var(--o);background:#152530}
+.chainStep.locked{opacity:.64}
+.chainHead{display:flex;justify-content:space-between;align-items:center;font:700 .74rem Consolas,"Microsoft YaHei";color:#8fa9b7}
+.chainStep.done .chainHead em{color:var(--g)}
+.chainStep.active .chainHead em{color:var(--o)}
+.chainHead em{font-style:normal}
+.chainStep b{font-size:.98rem;color:#f2f7fa}
+.chainStep p{font-size:.82rem;line-height:1.4;color:#b8cad4}
+.chainStep small{font-size:.76rem;color:#ffcb76;line-height:1.35}
+.questDetail{border:var(--border);border-top:2px solid var(--accent,var(--o));background:linear-gradient(150deg,#12232d,#081218 80%);padding:1.1rem 1.25rem;display:flex;flex-direction:column;gap:.68rem;min-width:0}
+.dossierTag{font:700 .76rem Consolas,"Microsoft YaHei";color:var(--accent,var(--o));letter-spacing:.09em}
+.questDetail h3{margin:0;font-size:1.38rem;color:#fff}
+.traderBio{font-size:.87rem;line-height:1.55;color:#b9cbd5}
+.questGoalBox{background:#061017b5;border:var(--border);padding:.7rem .85rem;display:grid;gap:.45rem}
+.goalRow{display:flex;justify-content:space-between;align-items:baseline;gap:.6rem;flex-wrap:wrap;font-size:.88rem;color:#c9dae3}
+.goalRow b{color:#fff}
+.goalRow strong{font:700 1.02rem Consolas,"Microsoft YaHei";color:var(--g)}
+.questMeter{height:6px;background:#263943;overflow:hidden}
+.questMeter i{display:block;height:100%;background:linear-gradient(90deg,var(--accent,var(--o)),var(--g))}
+.questRewards{display:flex;flex-wrap:wrap;gap:.42rem}
+.questRewards span{font:700 .79rem Consolas,"Microsoft YaHei";padding:.26rem .58rem;background:#ffcb7614;border:1px solid #ffcb7645;color:#ffd48a}
+.perkHint{font-size:.81rem;color:#8fb0bf;margin-top:auto}
+.questBtns{display:flex;gap:.6rem;flex-wrap:wrap}
+.questBtns button{flex:1;min-width:10rem}
+.submitLootBtn{color:var(--g);border-color:#65ffcc55;text-align:center}
+.maxPerkBox{margin-top:.4rem;padding:.85rem 1rem;background:#65ffcc14;border:1px solid #65ffcc59;color:var(--g);font-weight:700;font-size:.94rem}
 .mapGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.85rem}
 .mapOption,.taskCard{border:var(--border);display:flex;flex-direction:column;position:relative;text-align:left;background:#08131a;min-width:0;overflow:hidden}
 .mapOption:hover,.mapOption.on{border-color:var(--accent,var(--o));background:#12222c}
@@ -94,26 +142,38 @@ button.task:hover{background:#19262fef}
 .payment{padding:.85rem 0 .4rem;border-top:var(--border);margin-top:auto}
 .payment b{font-size:1.5rem}
 .dialog:has(.cards) .actions{flex-wrap:wrap;gap:.55rem}
+@media(max-width:1080px){
+ .armoryCards{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
 @media(max-width:950px){
- header{gap:.8rem}nav{gap:.3rem;margin:0}nav button{min-width:5em}
+ header{gap:.55rem}nav{gap:.15rem;margin:0}nav button{min-width:4em;font-size:.92rem;padding:0 .22rem}
  #crewPick{gap:.55rem;padding-right:.5rem}#crewPick i{display:none}
  .taskGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .traderBoard{grid-template-columns:1fr}
 }
 @media(max-width:740px){
- .dialog:has(.crew),.dialog:has(.exchange),.dialog:has(.mapGrid),.dialog:has(.taskGrid){padding:1rem}
+ .dialog:has(.crew),.dialog:has(.exchange),.dialog:has(.mapGrid),.dialog:has(.taskGrid),.dialog:has(.traderBoard){padding:1rem}
  .crew,.mapGrid,.taskGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem}
+ .armoryCards{grid-template-columns:1fr}
+ .traderTabs{grid-template-columns:1fr;gap:.45rem}
+ .traderTab{padding:.55rem .72rem}
+ .questDetail{padding:.85rem .95rem}
+ .questBtns button{min-width:0;width:100%}
  .mapBanner{height:4.1rem}.mapBody{padding:.58rem .72rem}
  .crewCard p,.cool{padding:0 .7rem}.skillTitle{margin:.7rem}.callsign{margin-left:.7rem}
  .exchange{gap:.7rem;grid-template-columns:1.15fr 1fr}#supplyList{grid-template-columns:repeat(2,minmax(0,1fr));gap:.34rem}.listing{padding:.55rem}
  .marketNav{gap:.6rem}.deal .primary{padding:.45rem}
  #crewPick .portrait{width:28%}#crewPick b{font-size:.99rem}#crewPick span{display:block;font-size:.8rem}
- header .money{display:none}nav button{min-width:4.45em;letter-spacing:0}
+ header .money{display:none}nav{overflow-x:auto;scrollbar-width:none}nav::-webkit-scrollbar{display:none}nav button{min-width:auto;letter-spacing:0;white-space:nowrap;padding:0 .26rem;font-size:.86rem}
+ .dialog .benchBar{flex-wrap:wrap}
  .skillInfo{display:none}
 }
 @media(max-width:540px){
  .mapGrid,.taskGrid{grid-template-columns:1fr}
+ .supplyMenu .supplyTabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .dialog .fitTarget button{min-width:3.1rem;flex:1 1 30%}
 }
-@media(max-width:415px){header>button:last-child{display:none}nav button{min-width:4.18em;font-size:.93rem}.exchange{grid-template-columns:1fr 1fr}.listing b,.listing small{font-size:.8rem}.listing div{height:4.2rem}.listing div>svg{max-height:4.1rem}#supplyList{max-height:49vh}.listing{padding:.35rem}.saleArt{height:14vh}.saleArt>svg{max-height:13vh}.marketNav b{font-size:1rem}}
+@media(max-width:415px){header>button:last-child{display:none}nav button{min-width:auto;font-size:.76rem;padding:0 .17rem}.exchange{grid-template-columns:1fr 1fr}.listing b,.listing small{font-size:.8rem}.listing div{height:4.2rem}.listing div>svg{max-height:4.1rem}#supplyList{max-height:49vh}.listing{padding:.35rem}.saleArt{height:14vh}.saleArt>svg{max-height:13vh}.marketNav b{font-size:1rem}}
 @media(max-height:535px){#crewPick .portrait{width:3.4rem}.task .muted{display:none}.task .row{margin-top:.45rem}}
 
 .audition{display:flex;gap:.45rem;flex-wrap:wrap;margin-top:.65rem}.audition button{flex:1;white-space:nowrap;font-size:.85rem;padding:.55rem .32rem;color:var(--g)}.audition button:hover{border-color:var(--g)}

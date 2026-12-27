@@ -4,9 +4,10 @@ const reports=new Map();
 function reportBuffer(kind,take){
  const id=kind*4+take;
  if(reports.has(id))return reports.get(id);
- const [freq,body,tail,attack,metal]=[
- [128,.113,.48,.87,1980],[175,.066,.32,.68,2630],[92,.185,.81,1,1350],[203,.087,.36,.73,3100],[117,.1,.56,.57,1240]
- ][kind];
+ const [freq,body,tail,attack,metal]=([
+ [128,.113,.48,.87,1980],[175,.066,.32,.68,2630],[92,.185,.81,1,1350],[203,.087,.36,.73,3100],[117,.1,.56,.57,1240],
+ [74,.215,.74,1.08,1520],[106,.138,.54,.93,2860]
+ ][kind]||[128,.113,.48,.87,1980]);
  const sr=ac.sampleRate,buf=ac.createBuffer(1,Math.ceil(sr*tail),sr),out=buf.getChannelData(0);
  let lp=0,mid=0,air=0,bass=0,phase=0,action=0;
  for(let j=0;j<out.length;j++){
@@ -23,9 +24,11 @@ function reportBuffer(kind,take){
 }
 function gunshot(gain=1,pan=0,preview=null,quiet=null){
  if(!ac||!save.vol)return;
- let kind=preview??(gain===1?(weapon?3:p.kit):4);
- let fit=kind<3?(preview===null&&gain===1?activeGun().fit:save.fits?.[kind]):null;
- let silenced=kind!==4&&(quiet??(preview===null&&gain===1?!!activeGun().quiet:fit?.[1]===3));
+ const enemyShot=preview===null&&gain!==1;
+ const gunIdx=enemyShot?-1:(preview??(weapon?3:p.kit));
+ const kind=enemyShot?4:(gunIdx===4?5:gunIdx===5?6:gunIdx);
+ let fit=(!enemyShot&&gunIdx!==3)?(preview===null?activeGun().fit:save.fits?.[gunIdx]):null;
+ let silenced=!enemyShot&&(quiet??(preview===null?!!activeGun().quiet:fit?.[1]===3));
  let buf=reportBuffer(kind,Math.floor(Math.random()*4));
  const play=(delay,level,balance,speed,low)=>{
  const src=ac.createBufferSource(),v=ac.createGain(),side=ac.createStereoPanner();
@@ -34,17 +37,21 @@ function gunshot(gain=1,pan=0,preview=null,quiet=null){
  side.pan.value=clamp(balance,-1,1);v.connect(side);side.connect(master);src.start(ac.currentTime+delay)
  };
  master.gain.value=save.vol*.008;
- const lowAmmo=()=>{if(preview===null&&kind!==4&&gain===1&&p.ammo[weapon]<5)sound(2670,.06,.095,'triangle',1630,.032)};
+ const lowAmmo=()=>{if(preview===null&&!enemyShot&&p.ammo[weapon]<5)sound(2670,.06,.095,'triangle',1630,.032)};
+ const extraFoley=()=>{
+  if(gunIdx===4){sound(silenced?68:78,.115,.24*gain,'sine',32,0,pan);mechanical((silenced?.38:.5)*gain,.15)}
+  else if(gunIdx===5){sound(3920,.042,.085*gain,'triangle',2460,.022,pan+.14);sound(5180,.028,.05*gain,'sine',4080,.036,pan+.18)}
+ };
  if(silenced){
  play(0,.38,pan,1.16,1020);play(.042,.1,pan+.18,.76,540);
  sound(164,.082,.24*gain,'sine',44,0,pan);sound(92,.065,.16*gain,'triangle',38,.005,pan);
- sound(2450,.044,.15*gain,'noise',2450,.002,pan);mechanical(.48*gain,.012);lowAmmo();return
+ sound(2450,.044,.15*gain,'noise',2450,.002,pan);mechanical(.48*gain,.012);extraFoley();lowAmmo();return
  }
  play(0,.97,pan,1,kind===4?3300:0);
  play(.066,.21,pan-.45,.87,1640);play(.149,.14,pan+.53,.74,960);
  if(fit?.[1]===2){sound(195,.055,.15*gain,'triangle',58,.002,pan);sound(3600,.034,.11*gain,'noise',3600,.003,pan)}
  else if(fit?.[1]===1)sound(2840,.048,.045*gain,'sine',2420,.008,pan);
- lowAmmo()
+ extraFoley();lowAmmo()
 }
 function reloadFoley(stage,mag=0){
  if(!mag){
