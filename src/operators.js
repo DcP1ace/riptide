@@ -38,7 +38,7 @@ function useSkill(){
  case 0:scanAt=elapsed;sound(320,.57,.18,'sine',1470);break;
  case 1:p.hp=Math.min(100,p.hp+25);sound(540,.55,.16,'sine',910);sound(880,.52,.12,'sine',1420,.13);break;
  case 2:p.stamina=100;sound(900,.65,.36,'noise');sound(86,.42,.17,'triangle',310);break;
- case 3:p.gear.body.dur=p.armor=Math.min(100,p.armor+40);mechanical(1,0);mechanical(.76,.13);break
+ case 3:p.gear.body.dur=p.armor=Math.min(armorCap(p.gear.body),p.armor+40);mechanical(1,0);mechanical(.76,.13);break
  }
  triggerSkillAnim(p.operator);
  notice(a.skill+'　'+(p.operator===0?scanRange()+' 米 · ':'')+a.dur+' 秒',a.color)

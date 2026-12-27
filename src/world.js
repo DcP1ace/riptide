@@ -107,7 +107,7 @@ hud.width=innerWidth*devicePixelRatio;hud.height=innerHeight*devicePixelRatio;ct
 }
 addEventListener('resize',resize);
 function group(parent,x=0,y=0,z=0){let g=new T.Group();parent.add(g);g.position.set(x,y,z);return g}
-const geom={box:new T.BoxGeometry(),rod:new T.CylinderGeometry(.5,.5,1,12),orb:new T.SphereGeometry(.5,10,8),cone:new T.ConeGeometry(.5,1,8),rock:new T.DodecahedronGeometry(.5,0)},mats=new Map(),bmats=new Map();
+const geom={box:new T.BoxGeometry(),rod:new T.CylinderGeometry(.5,.5,1,12),orb:new T.SphereGeometry(.5,10,8),cone:new T.ConeGeometry(.5,1,8),rock:cliffGeometry()},mats=new Map(),bmats=new Map();
 function mat(color){
 if(color.isMaterial)return color;
 if(!mats.has(color))mats.set(color,new T.MeshLambertMaterial({color}));
@@ -128,7 +128,7 @@ if(asphalt){c.strokeStyle='#242b2e77';c.lineWidth=2;c.strokeRect(1,1,n-2,n-2);fo
 // Combine fixed parts, retaining their vertex colors and scaled UVs.
 function batch(root,grain=false){
 root.updateMatrixWorld(true);let inv=root.matrixWorld.clone().invert(),sets=new Map();
-root.traverse(o=>{if(!o.isMesh||o.material.map||!o.material.isMeshLambertMaterial)return;let key=grain?1:0;
+root.traverse(o=>{if(!o.isMesh||!o.visible||o.material.map||!o.material.isMeshLambertMaterial)return;let key=grain?1:0;
 if(!sets.has(key))sets.set(key,{pos:[],norm:[],col:[],uv:[],indices:[],parts:[]});
 let b=sets.get(key),geo=o.geometry,attr=geo.attributes,offset=b.pos.length/3,co=o.material.color,mt=new T.Matrix4().multiplyMatrices(inv,o.matrixWorld),nm=new T.Matrix3().getNormalMatrix(mt),v=new V();
 for(let i=0;i<attr.position.count;i++){
@@ -139,7 +139,7 @@ if(grain)b.uv.push(attr.uv.getX(i)*(nx?o.scale.z:o.scale.x)*.45,attr.uv.getY(i)*
 if(geo.index){for(let i of geo.index.array)b.indices.push(offset+i)}else for(let i=0;i<attr.position.count;i++)b.indices.push(offset+i);
 b.parts.push(o)});
 for(let b of sets.values()){let g=new T.BufferGeometry();for(let [key,x,k] of [['position',b.pos,3],['normal',b.norm,3],['color',b.col,3],['uv',b.uv,2]])if(x.length)g.setAttribute(key,new T.Float32BufferAttribute(x,k));g.setIndex(b.indices);
-let m=new T.Mesh(g,new T.MeshLambertMaterial({vertexColors:true,map:grain?surface:null}));m.castShadow=m.receiveShadow=true;root.add(m);for(let o of b.parts)o.removeFromParent();m.userData.merged=true}
+let m=new T.Mesh(g,new T.MeshLambertMaterial({vertexColors:true,map:grain?surface:null}));m.castShadow=m.receiveShadow=true;if(grain)m.material.onBeforeCompile=wallShader;root.add(m);for(let o of b.parts)o.removeFromParent();m.userData.merged=true}
 return root}
 let surface,shadowMat,poolMat,signs=new Map();
 function label(x,y,z,w,h,s,bg='#233939',fg='#e5e6d7',angle=0){
@@ -158,6 +158,8 @@ block(x,z,w,d,h,col);
 let g=group(world,x,0,z);g.rotation.y=rot?Math.PI/2:0;
 for(let k=0;k<h-.1;k+=3.1){
 for(let s of [-1,1]){
+for(let q of [-1,1]){cube(g,steel,q*4.91,k+1.55,s*1.72,.156,3.05,.135);for(let y of [.17,2.93])cube(g,0xbbb8a4,q*4.91,k+y,s*1.75,.17,.185,.125)}
+for(let j of [-1.35,-.42,.42,1.35])for(let y of [.36,1.24,2.72])cube(g,steel,5.064*s,k+y,j,.065,.126,.153);
 for(let i=-4.82;i<5;i+=.37)cube(g,col,i,k+1.55,s*1.67,.18,2.93,.095);
 for(let j of [.09,3.01])cube(g,steel,0,k+j,s*1.68,10,.13,.12);
 for(let j of [-1.35,-.42,.42,1.35])cube(g,lightgrey,5*s,k+1.56,j,.115,2.84,.066);
@@ -166,12 +168,12 @@ if(!rot)label(x-1,k+1.9,z+1.73,4,.92,k?'NORTH':'HARBOR',new T.Color(col).getStyl
 else label(x+1.74,k+1.8,z+1,4,.94,'FRT / 09',new T.Color(col).getStyle(),'#ebe1c4',Math.PI/2)
 }}
 function cover(x,z,w=2.4,d=2,h=1.31){
-block(x,z,w,d,h,0x987c58);
+crateKit(x,z,w,d,h);block(x,z,w,d,h,0x987c58);
 for(let i of [-.4,.4])cube(world,0x474941,x+i*w,h/2,z,.13,h+.05,d+.05);
 for(let y of [.1,h-.11])cube(world,0xbc9d71,x,y,z,w+.06,.13,d+.08);
 for(let i=1;i<5;i++)cube(world,0x77654c,x,h*i/5,z,w,.022,d+.03)}
 function warehouse(x,z,w,d,title,col){
-let h=6.4;
+let h=6.4;rackRoof(x,z,w,d);
 for(let s of [-1,1]){
 for(let j of [-1,1]){
 block(x+s*w/2,z+j*(d+4)/4,.4,(d-4)/2,h,0x8d9a9b);
@@ -196,7 +198,7 @@ cube(world,0x858c89,x,.013,z,w,.026,d);
 for(let i=-1;i<=1;i++){cube(world,steel,x,5.95,z+i*d*.33,w,.55,.21);cube(world,0xe4eded,x,5.65,z+i*d*.33,5,.1,.24)}
 for(let j of [-1,1]){cover(x+j*(w/2-4),z+4,3,2,1.8);cover(x+j*(w/2-4),z-4,3,2,1.25)}
 }
-function truck(x,z){
+function truck(x,z){truckKit(x,z);
 block(x,z,3,7,1.45,0x3a4741);block(x,z-1.3,3,4.35,1.65,0x616a55,1.45);block(x,z+1.55,2.9,1.48,1.33,0x435555,1.45);
 cube(world,0x233745,x,2.18,z+2.31,2.65,.85,.05);cube(world,0x313a36,x,2.88,z+1.58,3.05,.14,1.75);
 for(let j of [-1,1]){for(let a of [-2.4,-.88,2.3])rod(world,0x20272b,x+j*1.51,.62,z+a,1.18,.41,1.18,0,0,1.57);
@@ -292,7 +294,7 @@ cube(g,0x3e5c78,0,2.78,2.5,3.22,2.85,3.1);
 cube(g,0x192631,0,3.28,4.08,2.75,.82,.09);
 for(let s of [-1,1])cube(g,bmat(0xeef8ff),s*.85,2.05,5.1,.36,.28,.12);
 for(let i=-1;i<=1;i++)rod(g,0x20282e,0,3.62,-1.5+i*1.9,1.35,.32,1.35)}
-function floodlight(x,z){
+function floodlight(x,z){nightBeam(x,z);
 block(x,z,.9,.9,15.5,steel);
 cube(world,steel,x,15.6,z,3.4,.42,.9);
 cube(world,bmat(0xe8f6ff),x,15.35,z,3.1,.38,.96);
@@ -319,6 +321,8 @@ rod(head,steel,0,0,-.22,11.5,.28,11.5,Math.PI/2);
 rod(head,rust,0,0,.35,3.4,.55,3.4,Math.PI/2);
 rod(head,steel,0,0,2.4,.28,4.4,.28,Math.PI/2);
 ball(head,yellow,0,0,4.5,.85,.85,.85);
+for(let n=0;n<12;n++){let a=n*Math.PI/6,x=Math.cos(a)*5.38,y=Math.sin(a)*5.38;strut(head,lightgrey,0,0,.33,x,y,.33,.077);if(n%3===0)strut(head,steel,0,0,4.45,x,y,.34,.12)}
+lampGlow(x,y+17.41,z-1.61,4,0xff5533,1.3,4.2);
 cube(g,bmat(0xff5436),0,17.4,-1.6,.34,.34,.34)}
 function helipad(x,z){
 cube(world,0x495457,x,.04,z,15.5,.08,15.5);
@@ -337,7 +341,7 @@ const skyConfigs=[
 {hor:[.72,.85,.86],zen:[.16,.39,.55],cld:[.94,.85,.79],sun:[.54,.41,.29],dir:[.75,.36,-.55],light:0xffeed9,lInt:2.16,lPos:[64,44,-48],hemi:[0xdff6ff,0x899995,1.18],gTint:0xe5f3ec,env:[0xdaf7f5,0x8ab5bd,0x22363b,0xffe0b2]}
 ];
 
-function buildFoghaven(){
+function buildFoghaven(){shipLoader();
 cube(world,0x396176,0,-1.14,0,500,.25,500);
 for(let i=0;i<88;i++){let a=rand()*6.28,r=110+rand()*90;piece(world,'rock',0x61767c,Math.cos(a)*r,-5,Math.sin(a)*r,50+rand()*73,30+rand()*89,68,0,a)}
 for(let i=0;i<38;i++){let x=rand()*180-90,h=rand()*24+5;cube(world,0x788284,x,h/2,-88-rand()*20,8,h,13)}
@@ -443,7 +447,7 @@ const m=currentMap(idx);idx=m.id;
 if(renderer&&loadedMap===idx&&solids.length>0){syncMapMeta(idx);return m}
 if(world){
 world.traverse(o=>{if(!o.isMesh)return;if(o.geometry&&!sharedGeoms.has(o.geometry))o.geometry.dispose();if(o.userData.merged&&o.material)o.material.dispose()});
-world.clear()}
+for(const a of atmos)a.o.material.dispose();atmos.length=0;world.clear()}
 solids.length=0;spawns.length=0;if(typeof grid!=='undefined')grid.length=0;
 loadedMap=idx;seed=7893+idx*4099;syncMapMeta(idx);
 const sc=skyConfigs[idx]||skyConfigs[0];
@@ -459,7 +463,7 @@ u.uHorizon.value.set(...sc.hor);u.uZenith.value.set(...sc.zen);u.uCloud.value.se
 u.uSunCol.value.set(...sc.sun);u.uSunDir.value.set(...sc.dir).normalize()}
 if(world){
 [buildFoghaven,buildRefinery,buildRailyard,buildAtoll][idx]();
-exitRings();dressing(idx);batch(world,true)}
+exitRings();dressing(idx);batch(world,true);setWeather(idx)}
 return m}
 
 function initWorld(){
@@ -477,13 +481,13 @@ let t=gritty('#707778',512,true);t.repeat.set(17,18);
 ground=new T.Mesh(new T.PlaneGeometry(114,122),new T.MeshLambertMaterial({map:t}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
 sky=new T.Mesh(new T.SphereGeometry(320,36,28),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,
 uniforms:{
-uHorizon:{value:new V(.76,.82,.84)},uZenith:{value:new V(.22,.43,.56)},uCloud:{value:new V(.86,.87,.85)},
+cloudTime:climate.clockSec,uHorizon:{value:new V(.76,.82,.84)},uZenith:{value:new V(.22,.43,.56)},uCloud:{value:new V(.86,.87,.85)},
 uSunCol:{value:new V(.4,.3,.18)},uSunDir:{value:new V(-.6,.84,.32).normalize()}},
 vertexShader:'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-fragmentShader:`varying vec3 p;uniform vec3 uHorizon,uZenith,uCloud,uSunCol,uSunDir;
+fragmentShader:`varying vec3 p;uniform float cloudTime;uniform vec3 uHorizon,uZenith,uCloud,uSunCol,uSunDir;
 float hash(vec2 a){return fract(sin(dot(a,vec2(32.7,71.3)))*4189.37);}
 float n(vec2 a){vec2 i=floor(a),f=fract(a);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);}
-void main(){vec3 d=normalize(p);float h=max(.01,d.y);vec2 u=d.xz/(h+.07)*2.3;float v=n(u)*.53+n(u*2.)*.27+n(u*5.)*.13+n(u*11.)*.07;vec3 c=mix(uHorizon,uZenith,min(1.,h*1.7));c=mix(c,uCloud,smoothstep(.34,.72,v)*smoothstep(0.,.32,h));float s=max(0.,dot(d,uSunDir));gl_FragColor=vec4(c+uSunCol*pow(s,14.),1.);}`}));
+void main(){vec3 d=normalize(p);float h=max(.01,d.y);vec2 u=d.xz/(h+.07)*2.3+vec2(.015,.006)*cloudTime;float v=n(u)*.53+n(u*2.)*.27+n(u*5.)*.13+n(u*11.)*.07;vec3 c=mix(uHorizon,uZenith,min(1.,h*1.7));c=mix(c,uCloud,smoothstep(.34,.72,v)*smoothstep(0.,.32,h));float s=max(0.,dot(d,uSunDir));gl_FragColor=vec4(c+uSunCol*(pow(s,14.)*.54+pow(s,148.)*.9+pow(s,1600.)*3.),1.);}`}));
 scene.add(sky);
-buildModels();buildMap(save?.map||0);
+initWeather();createDust();initImpact();buildModels();buildMap(save?.map||0);
 }

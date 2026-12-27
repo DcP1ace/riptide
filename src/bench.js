@@ -128,7 +128,7 @@ function bench(i=save.kit,s=0,v=save.fits[i][s],preview=null,presetIdx=-1){
  dialog('改枪台','GUNSMITH　 /　 '+guns[i].name,content,
  '<span class="remember">配件永久通用，改装按枪保存　·　支持拖入 .GLB 预览</span>'+btn('配件市场','partStore('+i+','+s+','+Math.max(2,v)+')')+
  btn('恢复原厂','resetGun('+i+')')+(i===save.kit?'':'<button class="secondary" onclick="deployGun('+i+')" '+(!canEquip?'disabled':'')+'>'+(canEquip?'设为出战':'套装余额不足')+(fee(i)?' · '+fmt(fee(i))+'/局':'')+'</button>')+btn('完成','dismiss()','primary'));
- previewGun(i,fit);bindBenchRig(i,s,v);
+ previewGun(i,fit);if(studio)studio.refresh=()=>bench(i,s,v,preview,presetIdx);bindBenchRig(i,s,v);
  const dlg=document.querySelector(".dialog");if(dlg)dlg.scrollTop=scroll
 }
 function applyBenchPreset(i,k,s=0){
@@ -199,7 +199,7 @@ function partStore(i=save.kit,s=0,v=2,filter='all'){
  const it=mountTable[s][v],owned=partOwned(it),mounted=save.fits[i][s]===v,poor=!owned&&save.money<it.price;
  const allMounted=[0,1,2].every(gIdx=>save.fits[gIdx][s]===v);
  const filterArg=filter==='all'?"'all'":filter;
- const nav='<div class="marketNav">'+btn('购买装备','market()','')+btn('出售物资','market(true)','')+btn('枪械配件','partStore('+i+')','current')+'<span>余额　<b>ⓒ '+fmt(save.money)+'</b></span></div>';
+ const nav='<div class="marketNav">'+btn('购买装备','market()','')+btn('出售物资','market(true)','')+btn('枪械配件','partStore('+i+')','current')+btn('护甲与弹药','supply()','')+'<span>余额　<b>ⓒ '+fmt(save.money)+'</b></span></div>';
  const pills='<div class="partFilters">'+[['all','全部 '+allParts.length],...mountNames.map((n,idx)=>[idx,n])].map(([k,label])=>'<button type="button" data-slot-filter="'+k+'" class="'+(filter===k?'activeFilter':'')+'" onclick="partStore('+i+','+(k==='all'?s:k)+','+(k==='all'?v:(save.fits[i][k]>=2?save.fits[i][k]:2))+','+(k==='all'?"'all'":k)+')">'+label+'</button>').join('')+'</div>';
  let cards=shown.map(o=>{
   const onGuns=guns.slice(0,3).filter((_,gIdx)=>save.fits[gIdx][o.slot]===o.choice).map(g=>g.name);
@@ -212,5 +212,6 @@ function partStore(i=save.kit,s=0,v=2,filter='all'){
  }).join('')+'</div><div class="payment">售价<b>'+(owned?'已解锁 · ⓒ '+fmt(it.price):'ⓒ '+fmt(it.price))+'</b></div><button class="primary" id="trade" '+(poor||mounted?'disabled':'')+' onclick="mountOn('+i+','+s+','+v+',true)">'+(mounted?'已装配至 '+guns[i].name:poor?'还差 ⓒ '+fmt(it.price-save.money):owned?'安装至 '+guns[i].name:'购买并安装至 '+guns[i].name)+'</button><button class="secondary equipAllBtn" '+(poor||allMounted?'disabled':'')+' onclick="mountAllGuns('+i+','+s+','+v+')">'+(allMounted?'✓ 三把主武器均已装配':poor?'余额不足以解锁':owned?'一键装至三把主武器':'购买并装至三把主武器')+'</button></div>';
  const scroll=$('supplyList')?.dataset.side==='mods'?$('supplyList').scrollTop:null;
  dialog('交易市场','FOGHAVEN　 /　 港区补给站',nav+pills+'<div class="exchange"><div id="supplyList" data-side="mods">'+cards+'</div>'+detail+'</div>',btn('前往改枪台','bench('+i+','+s+','+v+')')+btn('返回大厅','dismiss()'));
+ if(studio)studio.refreshStore=()=>partStore(i,s,v,filter);
  if(scroll!=null&&$('supplyList'))$('supplyList').scrollTop=scroll;else $('supplyList')?.querySelector('.chosen')?.scrollIntoView({block:'nearest'})
 }

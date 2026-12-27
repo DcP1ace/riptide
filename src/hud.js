@@ -137,7 +137,8 @@ for(let b of bags)if(!b.used&&dist(b,p)<14&&visible(p,b,p.eye+p.y,.78)){let a=pr
 for(let e of foes)if(e.hp>0){
 let scan=elapsed-scanAt<6&&dist(e,p)<scanRange(),a=proj(e,e.boss?2.52:2.19);
 if(a.ok&&(scan||e.boss&&dist(p,e)<30&&e.seen||e.seen&&e.aware>0&&(e.hp<e.max||dist(p,e)<18))){
-txt(e.boss?'★ 重装首领':scan?'◆':e.strong?'精锐':'▾',a.x,a.y-6,e.boss?14:13,e.boss?'#ffd363':'#ff755b','center');
+txt((e.boss?'★ 首领 ':e.strong?'精锐 ':'')+(e.plate?e.grade+'级甲':'破甲')+(scan?' · '+e.pen+'级弹':''),a.x,a.y-7,e.boss?14:13,e.plate?tiers[e.grade][2]:'#ff755b','center');
+if(e.plate)bar(a.x-(e.boss?31:21),a.y+7,e.boss?62:42,3,e.plate/armorLine[e.grade-1].dur,tiers[e.grade][2]);
 bar(a.x-(e.boss?31:21),a.y,e.boss?62:42,e.boss?5:4,e.hp/e.max,e.boss?'#ffb443':'#ff6d4a')}}
 }
 let curGun=activeGun(),optic=curGun.fit?.[0]||0,dispK=curGun.disp??1;
@@ -168,17 +169,38 @@ c.globalAlpha=1
 if(hitTime>0){let h=8+Math.max(0,hitTime)*9,col=hitType==='kill'?'#ff5b34':hitType==='head'?orange:white;c.rotate(.785);for(let j=0;j<4;j++){c.rotate(Math.PI/2);stroke(h,0,h+9,0,col,2.5);if(hitType==='head'||hitType==='kill')stroke(h+3,-2.4,h+3,2.4,col,1.5)}}
 c.restore();
 if(practice){drawRange(c,W,H,rect,txt,bar);c.restore();return}
+if(p.impactInfo&&elapsed-p.impactInfo.at<.54&&hitType!=='kill'){
+ const info=p.impactInfo;
+ c.save();c.globalAlpha=clamp((.54-elapsed+info.at)*6,0,1);
+ rect(X-53,Y+29,106,23,'#07141cb8');txt(info.label,X,Y+46,14,info.color,'center');c.restore()
+}
+const plateColor=p.armor?tiers[p.gear.body.r][2]:'#ff8167',round=ammoClass();
+let repPts=[...p.bag,...p.secure].reduce((n,o)=>n+(o?.gear==='repair'?Math.ceil(o.pts||0):0),0);
+let armorDamaged=p.gear.body&&p.armor<armorCap(p.gear.body)-.5;
 rect(38,H-116,271,83);rect(38,H-116,4,83,p.hp<33?'#ff6152':green);
-txt('✚  '+Math.ceil(p.hp),56,H-80,25);txt('护甲  '+Math.ceil(p.armor),184,H-81,16,'#a9d8ff');bar(57,H-67,114,6,p.hp/100,green);bar(183,H-67,105,6,p.armor/100,'#8fcaff');bar(57,H-48,231,3,p.stamina/100,'#d7e2e7');
+txt('✚  '+Math.ceil(p.hp),56,H-80,25);txt(p.armor?p.gear.body.r+'级甲  '+Math.ceil(p.armor):p.gear.body?'已破甲':'无护甲',184,H-81,16,plateColor);bar(57,H-67,114,6,p.hp/100,green);bar(183,H-67,105,6,p.armor/(armorCap(p.gear.body)||1),plateColor);bar(57,H-48,231,3,p.stamina/100,'#d7e2e7');
 txt('Tab　背包 '+usedCells(p.bag)+'/'+capacity()+' 格　保 '+usedCells(p.secure)+'/4'+'　 ⓒ '+fmt(value(recovered(true))),40,H-131,16);
-rect(W-270,H-116,233,83);rect(W-41,H-116,4,83,orange);
+rect(W-270,H-116,233,83);rect(W-41,H-116,4,83,tiers[round][2]);
 txt(activeGun().name,W-252,H-80,22);txt(activeGun().power?activeGun().power+'× 自动':'全自动',W-252,H-55,13,'#b7cdd5');
 txt(String(p.ammo[weapon]).padStart(2,'0'),W-119,H-53,49,p.ammo[weapon]<6?orange:white,'right',800);
-txt('/ '+p.reserve[weapon],W-108,H-56,17);txt('R 换弹',W-102,H-87,13);
-txt('1  主武器　 2  手枪　 击倒 '+p.kills,W-39,H-131,15,white,'right');
+txt('/ '+p.reserve[weapon],W-108,H-56,17);txt('['+round+'级弹]',W-106,H-87,14,tiers[round][2]);
+if(!weapon){
+const avail=typeof availableAmmoTiers==='function'?availableAmmoTiers():[p.pen];
+const chips=avail.map(r=>(r===p.pen?'●':'○')+r+'级').join('  ');
+rect(W-270,H-146,233,24,'#07131ab8');
+txt('B 切弹',W-258,H-129,12.5,avail.length>1?green:'#9bb4bf');
+txt(chips,W-48,H-129,12.5,tiers[round][2],'right')
+}
+txt('1 主武器　2 手枪　R 换弹　击倒 '+p.kills,W-39,weapon?H-131:H-157,14.5,white,'right');
 let ready=cooldown(),active=remaining(),skill=ability();let quickY=W<1020?H-185:H-76;
-for(let [j,s] of ['H　医疗 '+p.heals,'G　手雷 '+p.nades,'Q　'+(active>0?skill.short+Math.ceil(active)+'s':ready>0?Math.ceil(ready)+' s':skill.short)].entries()){let x=X+(j-1)*116;rect(x-54,quickY,108,40);txt(s,x,quickY+26,15,j===2&&(ready<=0||active>0)?skill.color:white,'center')}
-bar(X+62,quickY+38,108,3,active>0?active/skill.dur:1-ready/(p.skillCooldown||1),skill.color);
+const quickItems=[
+['H　医疗 '+p.heals,white],
+['V　修甲 '+(repPts||'0'),repPts&&armorDamaged?'#8fcaff':repPts?'#cce8f8':'#97aeb8'],
+['G　手雷 '+p.nades,white],
+['Q　'+(active>0?skill.short+Math.ceil(active)+'s':ready>0?Math.ceil(ready)+' s':skill.short),(ready<=0||active>0)?skill.color:white]
+];
+quickItems.forEach(([s,col],j)=>{let x=X+(j-1.5)*110;rect(x-51,quickY,102,40);txt(s,x,quickY+26,14.5,col,'center')});
+bar(X+1.5*110-51,quickY+38,102,3,active>0?active/skill.dur:1-ready/(p.skillCooldown||1),skill.color);
 if(active>0){rect(X-84,121,168,29);txt(skill.skill+'　'+active.toFixed(1)+' s',X,141,14,skill.color,'center');if(p.operator!==0){let g=c.createRadialGradient(X,Y,H*.38,X,Y,W*.57);g.addColorStop(0,'transparent');g.addColorStop(1,skill.color+'40');rect(0,0,W,H,g)}}
 let promptNode=nearNode&&(!near||dist(p,nearNode.node)<=dist(p,near)+.65);
 if((promptNode||near)&&!task&&ads<.5){
@@ -187,8 +209,10 @@ let wBox=Math.max(228,label.length*17+56);
 rect(X-wBox/2,Y+65,wBox,39);txt('F　'+label,X,Y+91,17,promptNode?green:white,'center')
 }
 if(task||extract>0){
-let ex=extract>0,tLabel=ex?'正在撤离　'+(5-extract).toFixed(1)+' s':task.t==='heal'?'正在治疗':task.t==='uplink'?'正在上传信标信号':task.t==='plant'?'正在安放脉冲炸药':'更换弹匣';
-rect(X-128,Y+117,256,51);txt(tLabel,X,Y+143,16,white,'center');bar(X-108,Y+154,216,4,ex?extract/5:1-task.left/task.dur,green)
+let ex=extract>0,isSwitch=task?.t==='reload'&&task.toPen&&task.toPen!==p.pen;
+let tLabel=ex?'正在撤离　'+(5-extract).toFixed(1)+' s':task.t==='heal'?'正在治疗':task.t==='repair'?'正在修补护甲':task.t==='uplink'?'正在上传信标信号':task.t==='plant'?'正在安放脉冲炸药':isSwitch?'更换 '+task.toPen+'级弹':'更换弹匣';
+let barCol=ex?green:task?.t==='repair'?'#8fcaff':isSwitch?tiers[task.toPen][2]:green;
+rect(X-128,Y+117,256,51);txt(tLabel,X,Y+143,16,white,'center');bar(X-108,Y+154,216,4,ex?extract/5:1-task.left/task.dur,barCol)
 }
 alerts.forEach((a,i)=>{if(elapsed-a.at<3.4){let y=H-(W<1020?221:182)-i*30;rect(38,y-20,Math.max(195,a.msg.length*16+20),26,'#0611179e');txt(a.msg,48,y,15,a.color)}});
 if(!document.pointerLockElement)txt('按住右键拖动视角　·　P 暂停',X,105,15,white,'center');

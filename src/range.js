@@ -12,8 +12,14 @@ function setupTargets(){
  for(const [j,d] of [1.42,1.32,1.06,.96,.71,.59,.34,.16].entries()){
  rod(root,[0xe8eee7,0x263038,0xe8eee7,0x263038,0xe8eee7,0x263038,0xff672a,0xffda88][j],0,0,j*.003,d,.02,d,Math.PI/2)
  }
- practice.targets.push({x,z:z+.034})
+ practice.targets.push({x,z:z+.034,dur:armorLine[practice.grade-1].dur})
  }
+}
+function resetRangeArmor(k){
+ if(k==='KeyT')p.pen=p.pen%5+1;
+ if(k==='KeyY')practice.grade=practice.grade%5+1;
+ for(const target of practice.targets)target.dur=armorLine[practice.grade-1].dur;
+ practice.lastImpact=null
 }
 function registerShot(o,v,d){
  practice.shots++;
@@ -23,6 +29,9 @@ function registerShot(o,v,d){
  let offset=Math.hypot(point.x-target.x,point.y-1.62);
  if(offset>.71)continue;
  const bull=offset<.17;
+ const impact=resolvePlate(p.primary.dmg,p.pen,practice.grade,target.dur);
+ target.dur-=impact.wear;
+ practice.lastImpact={...impact,dur:target.dur};
  practice.hits++;if(bull)practice.heads=(practice.heads||0)+1;
  practice.group=practice.group||[];
  practice.group.push({x:clamp((point.x-target.x)/.71,-1,1),y:clamp((1.62-point.y)/.71,-1,1),bull});
@@ -35,7 +44,7 @@ function registerShot(o,v,d){
  return d
 }
 function swapTrial(){
- practice.original=!practice.original;practice.hits=practice.shots=practice.heads=0;practice.group=[];
+ resetRangeArmor();practice.original=!practice.original;practice.hits=practice.shots=practice.heads=0;practice.group=[];
  practice.marks.forEach(m=>m.removeFromParent());practice.marks=[];
  const fit=practice.original?defaultFit():practice.fit;
  p.primary=tune(p.kit,fit);syncFieldGun(p.kit,fit);
@@ -99,6 +108,14 @@ function drawRange(c,W,H,rect,txt,bar){
  const tailTag=cPct!==100?' · 回正 '+cPct+'%':Math.round((w.strafe??1)*100)!==100?' · 机动 '+Math.round((w.strafe??1)*100)+'%':'';
  txt(muzTag+tailTag,164,345,12,w.quiet||cPct>100?green:'#9cb7c3');
  c.restore();
+ const testGrade=practice.grade,example=resolvePlate(w.dmg,p.pen,testGrade,armorLine[testGrade-1].dur);
+ rect(W-275,119,243,125);
+ txt('T　'+p.pen+'级弹',W-254,148,16,tiers[p.pen][2]);
+ txt('Y　'+testGrade+'级甲',W-146,148,16,tiers[testGrade][2]);
+ txt('满甲首发　伤害 '+example.loss.toFixed(1)+'　磨损 '+example.wear.toFixed(1),W-254,177,14);
+ const recent=practice.lastImpact;
+ txt(recent?(recent.tag||'无甲')+'　伤害 '+recent.loss.toFixed(1)+'　余甲 '+Math.ceil(recent.dur):'命中靶纸可查看剩余耐久',W-254,202,14,recent?green:'#a3c2cf');
+ txt('T / Y 切换等级　X 重置靶甲',W-254,229,13,'#a3c2cf');
  rect(W-275,30,243,80);txt('B　切换原厂 / 试装',W-254,61,16);txt('Tab　返回改枪台',W-254,91,16);
  rect(33,H-102,295,66);txt('左键射击　右键瞄准　R 换弹',50,H-75,16);txt('不限备弹　·　不消耗港币和装备',50,H-51,14,'#a3c2cf');
  rect(W-272,H-102,240,66);txt(w.name,W-253,H-76,18);txt(w.load.toFixed(2)+' s 换弹',W-253,H-51,14);txt(p.ammo[0]+' / '+w.cap,W-50,H-60,28,white,'right');

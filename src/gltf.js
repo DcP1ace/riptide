@@ -5,7 +5,9 @@ function scheduleGLBRefresh(){
  clearTimeout(glbRefreshTimer);
  glbRefreshTimer=setTimeout(()=>{
   if(typeof thumbs!=='undefined')thumbs.clear();
-  if(typeof studio!=='undefined'&&studio?.paint)studio.paint();
+  if(typeof studio!=='undefined'&&studio&&typeof mode!=='undefined'&&mode==='home'&&!$('modal')?.hidden){
+   if($('rigScene')&&studio.refresh)studio.refresh();else if($('supplyList')?.dataset.side==='mods')studio.refreshStore?.();else studio.paint?.()
+  }
  },45)
 }
 function makeFallbackCanvas(hex){
@@ -93,7 +95,7 @@ function parseGLB(buffer){
   tex.encoding=isSRGB?TR.sRGBEncoding:TR.LinearEncoding;
   const smp=tDef.sampler!==undefined?gltf.samplers?.[tDef.sampler]:null;
   const wrap=w=>w===33071?TR.ClampToEdgeWrapping:w===33648?TR.MirroredRepeatWrapping:TR.RepeatWrapping;
-  tex.wrapS=wrap(smp?.wrapS);tex.wrapT=wrap(smp?.wrapT);tex.anisotropy=4;tex.needsUpdate=true;
+  tex.wrapS=wrap(smp?.wrapS);tex.wrapT=wrap(smp?.wrapT);tex.anisotropy=4;
   texCache.set(key,tex);
   let blob=null;
   if(imgDef.bufferView!==undefined){
@@ -145,7 +147,10 @@ function parseGLB(buffer){
   if(m?.occlusionTexture?.strength!==undefined)params.aoMapIntensity=m.occlusionTexture.strength;
   if(m?.alphaMode==='BLEND'){params.transparent=true;params.depthWrite=false}
   else if(m?.alphaMode==='MASK')params.alphaTest=m.alphaCutoff??.5;
-  params.envMapIntensity=.92;
+  params.envMapIntensity=.84;
+  if(/MAT_(GUARD|ELITE|BOSS|TAC_BLACK|BALACLAVA|BACKPACK|PELICAN|VAULT|C4|GUNMETAL)/.test(params.name)&&!/GLOW|PATCH|CRIMSON|GOLD|ORANGE/.test(params.name)){
+   params.color.convertSRGBToLinear();params.envMapIntensity=.26;
+  }
   const mat=new TR.MeshStandardMaterial(params);
   mat.onBeforeCompile=sh=>{
    sh.fragmentShader=sh.fragmentShader.replace(
@@ -327,7 +332,7 @@ function bootGLBAssets(){
    glbBank.ready=!!(glbBank.weapons||glbBank.characters)
   }
  }catch(e){console.warn('Embedded GLB init skipped:',e)}
- if(typeof location!=='undefined'&&(location.protocol==='http:'||location.protocol==='https:')&&typeof fetch==='function'){
+ if((!glbBank.weapons||!glbBank.characters)&&typeof location!=='undefined'&&(location.protocol==='http:'||location.protocol==='https:')&&typeof fetch==='function'){
   Promise.all([
    fetch('assets/models/riptide_weapons.glb').then(r=>r.ok?r.arrayBuffer():null).catch(()=>null),
    fetch('assets/models/riptide_characters.glb').then(r=>r.ok?r.arrayBuffer():null).catch(()=>null)

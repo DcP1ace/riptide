@@ -76,7 +76,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('url'),path=requi
     assert(st.boost2);
     await wait('p.skillAnim?.fired===true&&cam.fov>77');
    }else if(op===3){
-    assert.equal(st.armor,60);
+    assert.equal(st.armor,45);
     await wait('p.skillAnim?.fired===true&&p.shieldFlash>0');
    }
    await wait('p.skillAnim===null&&!skillGroup.visible');

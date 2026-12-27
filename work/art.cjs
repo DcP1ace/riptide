@@ -6,7 +6,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('url'),path=requi
  t.on('pageerror',e=>errors.push(e));t.setDefaultTimeout(7500);
  const snap=name=>t.screenshot({path:'work/'+name+'.jpg',quality:95});
  await t.goto(pathToFileURL(path.resolve('Riptide.html')).href);
- await t.locator('.kit').click();await t.getByText('物资图鉴').click();assert.equal(await t.locator('#shelf .renderArt').count(),23);
+ await t.locator('.kit').click();await t.getByText('物资图鉴').click();assert.equal(await t.locator('#shelf .renderArt').count(),31);assert.equal(await t.locator('#shelf button').count(),37);
  await t.locator('#itemQuery').fill('皇冠');await t.locator('#shelf button').click();await snap('crown');
  await t.getByText('下一件',{exact:true}).click();assert.equal(await t.locator('.specs h2').innerText(),'龙脊密钥');
  await t.getByText('返回图鉴',{exact:true}).click();assert.equal(await t.locator('#itemQuery').inputValue(),'皇冠');

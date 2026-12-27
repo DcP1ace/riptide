@@ -18,6 +18,7 @@ if(!wb.isEmpty()){wb.applyMatrix4(inv);sightY=trit?(wb.min.y+wb.max.y)*.5:Math.m
 const fSock=typeof findGLBChild==='function'?findGLBChild(glbWpn,'Socket_Flash'):null;
 if(fSock){fSock.getWorldPosition(flashPos);flashPos.applyMatrix4(inv)}
 }
+if(!customWpn)stampGun(g,idx);
 if(!display){
 const arms=typeof cloneGLBAsset==='function'?cloneGLBAsset('weapons',pistol?'FPS_Arms_Pistol':'FPS_Arms_Rifle',false):null;
 if(arms)g.add(arms);
@@ -247,7 +248,7 @@ soldierBase=soldier();eliteBase=soldier(true);buildMissionProps();
 bagsBase=['Prop_SupplyCase','Prop_CoreSafe','Prop_LootDrop'].map((propName,i)=>{
 const glbProp=typeof cloneGLBAsset==='function'?cloneGLBAsset('characters',propName):null;
 if(glbProp){
-let g=new T.Group();g.add(glbProp);
+let g=new T.Group();g.add(glbProp);if(i===0)caseStencil(g);
 shade(g,0,0,i===2?1.55:2.1,i===2?1.15:1.42);return g
 }
 let color=[0x4b6050,0xb0702c,0x443b34][i],g=new T.Group();cube(g,color,0,.283,0,1.24,.53,.73);
@@ -268,16 +269,17 @@ else{src.type=type;src.frequency.setValueAtTime(f,at);src.frequency.exponentialR
 p.pan.value=clamp(pan,-1,1);v.gain.setValueAtTime(gain,at);v.gain.exponentialRampToValueAtTime(.0001,at+len);v.connect(p);p.connect(master);if(type==='noise'){src.loop=true;src.start(at,Math.random()*.65)}else src.start(at);src.stop(at+len+.02)}
 function ding(){sound(900,.12,.1);sound(1270,.18,.09,'sine',1270,.09)}
 function puff(x,y,z,color,size=1.5,time=.48,up=1.25){
-let mesh=new T.Sprite(new T.SpriteMaterial({map:smokeTex,color,transparent:true,depthWrite:false}));mesh.position.set(x,y,z);fxGroup.add(mesh);effects.push({mesh,size,time,life:time,up,smoke:true})}
+let mesh=new T.Sprite(new T.SpriteMaterial({map:mistTex||smokeTex,color,rotation:Math.random()*6.28,transparent:true,depthWrite:false}));mesh.position.set(x,y,z);fxGroup.add(mesh);effects.push({mesh,size,time,life:time,up,smoke:true})}
 function line(a,b,color,time=.06){
 let m=new T.Line(new T.BufferGeometry().setFromPoints([a,b]),new T.LineBasicMaterial({color,transparent:true}));fxGroup.add(m);effects.push({mesh:m,time,life:time,line:true})}
-function sparks(pos,n=6,power=3){
-for(let i=0;i<n;i++){let mesh=new T.Mesh(bulletGeo,i%2?flashMat:sparkMat);mesh.position.copy(pos);mesh.scale.set(.019,.035,.018);fxGroup.add(mesh);effects.push({mesh,vel:new V((Math.random()-.5)*power,Math.random()*power,(Math.random()-.5)*power),life:.12+Math.random()*.23})}}
-function clearFx(e){e.mesh.removeFromParent();if(e.line||e.smoke||e.ring)e.mesh.material.dispose();if(e.line||e.ring)e.mesh.geometry.dispose()}
+function sparks(pos,n=6,power=3){fragments(pos,n,power)}
+function clearFx(e){e.mesh.removeFromParent();if(e.line||e.smoke||e.ring||e.kind==="burst")e.mesh.material.dispose();if(e.line||e.ring)e.mesh.geometry.dispose()}
 function tickFX(d){
+flameLight.intensity*=Math.exp(-d*30);blastLight.intensity*=Math.exp(-d*8);
 if(Math.floor(elapsed*6)!==Math.floor((elapsed-d)*6))for(let e of exits)puff(e.x-2.7,.35,e.z,0x20e994,4,4,2.05);
 for(let j=effects.length-1;j>=0;j--){let e=effects[j],m=e.mesh;e.life-=d;
 if(e.life<=0){clearFx(e);effects.splice(j,1);continue}
+if(e.kind){animateImpact(e,d);continue}
 if(e.smoke){let k=e.life/e.time;m.position.y+=d*e.up;m.position.x+=d*.44;m.scale.setScalar(e.size*(1.25-k));m.material.opacity=.72*k}
 else if(e.ring){let k=1-e.life/e.time,r=1+k*e.maxR;m.scale.set(r,r,1);m.material.opacity=(1-k)*.78}
 else if(e.line)m.material.opacity=e.life/e.time;

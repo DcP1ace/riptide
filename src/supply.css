@@ -1,0 +1,82 @@
+.bulletGrade,.equipGun .bulletGrade{color:var(--tint);position:static;font-size:inherit}
+.readyRow{grid-template-columns:repeat(4,minmax(0,1fr))}
+.readyTile{min-width:0}
+.readyTile svg{flex-shrink:0}
+.slotBadge{position:absolute;top:.22rem;right:.34rem;text-decoration:none;font:700 .71rem/1.25 Consolas,"Microsoft YaHei";color:#f4f9fc;background:#061017d4;border:1px solid color-mix(in srgb,var(--tint) 46%,#243844);padding:.05rem .28rem;border-radius:2px;z-index:2;pointer-events:none}
+button.slot:hover .slotBadge{opacity:0}
+.trayHead{display:flex;align-items:center;justify-content:space-between;gap:.65rem;flex-wrap:wrap;margin:1.15rem 0 .55rem}
+.trayHead h3{margin:0}
+.trayHead h3 span{color:#9fc0ce;font:700 .86rem Consolas,"Microsoft YaHei"}
+.trayActions{display:flex;gap:.45rem;flex-wrap:wrap}
+.trayActions button{padding:.42rem .78rem;font-size:.83rem}
+.trayActions .repairQuick{color:var(--g);border-color:#65ffcc55}
+.loadoutTray{max-height:24vh;overflow:auto;margin:.35rem 0 .65rem}
+.trayEmpty{font-size:.86rem;color:#93aebc;padding:.55rem .75rem;background:#0712198a;border:var(--border)}
+.supplyExchange{grid-template-columns:1.25fr 1fr;gap:1.6rem}
+.supplyMenu{display:flex;flex-direction:column;gap:.46rem;min-width:0}
+.supplyTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.28rem;padding-bottom:.2rem}
+.supplyTabs button{min-width:0;background:#263640;padding:.62rem .25rem;font-weight:700;font-size:.88rem;color:#afc0ca;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.supplyTabs .active{background:#e1ebed;color:#112029}
+.supplyRow{flex:1;min-height:3.6rem;min-width:0;position:relative;display:grid;grid-template-columns:11% 22% minmax(0,1fr) auto;padding:.22rem .95rem .22rem .45rem;align-items:center;text-align:left;background:linear-gradient(100deg,color-mix(in srgb,var(--tint) 14%,#0b171f),#0b171f 76%);border:1px solid #ffffff17;border-left:3px solid var(--tint)}
+.repairMenu .supplyRow{flex:0 0 auto;min-height:4.9rem}
+.supplyRow:hover,.supplyRow[aria-pressed=true]{outline:1px solid var(--tint);outline-offset:-1px;background:linear-gradient(100deg,color-mix(in srgb,var(--tint) 30%,#0b171f),#152733);color:white}
+.supplyRow .itemArt{width:88%;height:clamp(38px,6.8vh,5.2rem);filter:drop-shadow(0 .35rem .3rem #03080999);margin:0}
+.rankNo,.supplyExchange .saleArt b{font:italic 900 1.55rem Consolas;color:var(--tint);text-align:center}
+.supplyRow div{min-width:0}
+.supplyRow b{color:var(--tint);font-size:1.02rem;display:flex;align-items:center;gap:.38rem;flex-wrap:wrap}
+.supplyRow small{display:block;margin-top:.24rem;color:#bfd0db;font-size:.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chamberPill{font-style:normal;font:700 .66rem/1.2 Consolas,"Microsoft YaHei";color:#0f1b20;background:var(--g);padding:.08rem .34rem;border-radius:2px}
+.rankPrice{font:700 1.04rem Consolas;color:#ffce89;white-space:nowrap;padding-left:.4rem}
+.rankPrice small{display:inline;font-size:.76rem;color:#a9c0cb;margin-left:.1rem}
+.rankPrice em{font:700 .88rem "Microsoft YaHei";color:var(--g);font-style:normal}
+.supplyMenu p{color:#a6bdc8;font-size:.85rem;margin-top:auto}
+.supplyExchange .deal{min-width:0;gap:.44rem}
+.supplyExchange .saleArt{margin:0;height:min(13vh,8.8rem)}
+.supplyExchange .saleArt svg{height:86%}
+.supplyExchange .saleArt b{position:absolute;left:.85rem;top:.6rem;font-size:1.12rem}
+.supplyExchange h2{font-size:1.32rem;color:var(--tint);margin:.05rem 0}
+.plateReadout{display:flex;justify-content:space-between;color:#adc3ce;font-size:.85rem}
+.plateBars{display:flex;gap:.32rem;background:#060e146e;padding:.42rem}
+.plateBars div{display:flex;flex:1;flex-direction:column-reverse;text-align:center;gap:.2rem;font-size:.8rem;color:var(--tint);min-width:0}
+.plateBars i{height:2.05rem;display:flex;align-items:end;background:#eefaff08}
+.plateBars em{width:100%;background:linear-gradient(var(--tint),color-mix(in srgb,var(--tint) 32%,#0c161d))}
+.plateBars strong{font:700 .94rem Consolas;color:white}
+.roundPicker{display:grid;gap:.38rem;background:#0610179c;border:var(--border);padding:.52rem .6rem}
+.roundPresets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.3rem}
+.roundPresets button{padding:.34rem .2rem;border:var(--border);background:#ffffff07;font:700 .78rem Consolas,"Microsoft YaHei";color:#b8cbd5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.roundPresets button:hover{border-color:var(--o);color:#fff}
+.roundPresets .activeQty{background:var(--o);border-color:var(--o);color:#10191e}
+.roundStep{display:flex;align-items:center;gap:.34rem;flex-wrap:wrap}
+.stepBtn{padding:.36rem .65rem;border:var(--border);background:#162630;font:700 .88rem Consolas;color:#e6f1f6}
+.stepBtn:hover{border-color:var(--o)}
+#roundQty{flex:1;min-width:4.2rem;background:#0b161e;border:var(--border);color:#fff;font:700 .98rem Consolas;text-align:center;padding:.34rem .4rem;user-select:text}
+.firstTierBtn{padding:.36rem .6rem;font-size:.78rem;color:var(--g);border-color:#65ffcc4d;white-space:nowrap}
+.ammoQuote{font-size:.78rem;color:#9fc0ce;line-height:1.38}
+.repairSpecs{display:grid;gap:.3rem;background:#0610179c;border:var(--border);padding:.55rem .68rem;font-size:.84rem}
+.repairSpecs>div{display:flex;justify-content:space-between;gap:.5rem;color:#9db5c2}
+.repairSpecs b{color:#eef6fa;font-family:Consolas,"Microsoft YaHei"}
+.repairNowBtn{padding:.5rem .65rem;font-size:.83rem;color:var(--g);border-color:#65ffcc59;text-align:center}
+.supplyExchange .payment{gap:.35rem;padding-top:.46rem;font-size:.86rem;color:#aec5ce;flex-wrap:wrap}
+.supplyExchange .payment b{font-size:1.18rem}
+.dialog:has(.supplyExchange) .actions{margin-top:.85rem}
+@media(max-width:720px){
+ .readyRow{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .marketNav{flex-wrap:wrap;gap:.42rem}
+ .marketNav button{padding:0 .26rem .48rem}
+ .marketNav span{margin-left:auto}
+ .supplyExchange{grid-template-columns:1fr;gap:.6rem}
+ .supplyTabs button{font-size:.75rem;padding:.48rem .12rem}
+ .supplyRow{grid-template-columns:9% 20% minmax(0,1fr) auto;padding:.22rem .5rem;min-height:3.1rem}
+ .repairMenu .supplyRow{min-height:3.8rem}
+ .supplyRow .itemArt{height:2.85rem}
+ .supplyRow b{font-size:.9rem}
+ .supplyRow small{font-size:.73rem}
+ .rankPrice{font-size:.9rem}
+ .supplyMenu{gap:.34rem}
+ .supplyExchange .saleArt{display:none}
+ .supplyExchange .deal{gap:.36rem}
+ .dialog:has(.supplyExchange)>h2{margin-bottom:.5rem}
+ .supplyMenu p{margin:0;font-size:.78rem}
+ .plateBars i{height:1.65rem}
+ .roundPresets button{font-size:.72rem;padding:.3rem .1rem}
+}

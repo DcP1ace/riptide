@@ -11,7 +11,7 @@ if(b.contents)return;
 let entry=dist(b,start)<4;
 let count=b.kind===2?2+Math.floor(Math.random()*2):b.rich?5+Math.floor(Math.random()*3):entry?4:3+Math.floor(Math.random()*3);
 b.contents=Array.from({length:count},(_,i)=>dropItem(b.rich||b.kind===1,entry&&i<2?i+1:0));
-if(entry||b.kind===2||Math.random()<.4){let idx=entry?2:count-1;b.contents[idx]={...gearDefs[entry?0:Math.floor(Math.random()*3)]};if(save.difficulty)b.contents[idx].v=Math.round(b.contents[idx].v*1.8)}
+if(entry||b.kind===2||Math.random()<.4){let idx=entry?2:count-1;b.contents[idx]=entry&&b.kind===0?{...gearDefs[0]}:supplyDrop(b);if(save.difficulty)b.contents[idx].v=Math.round(b.contents[idx].v*1.8)}
 if(b.kind===1)b.contents[0]={name:'加密黑匣',r:4,v:0,core:true,id:'case'};
 b.durations=b.contents.map(it=>it.core?1.25:[0,.62,.81,1.04,1.49,2.04][it.r]+.045*(area(it)-1));
 b.found=0;b.progress=0;b.extra=false}
@@ -41,7 +41,7 @@ let status=b.found===n?'搜索完成':'搜索中 '+(b.found+1)+' / '+n;
 if($('scanLabel').textContent!==status)$('scanLabel').textContent=status;
 let count=b.found<n?Math.floor(100*b.progress/b.durations[b.found])+'%':'剩余 '+countLeft(b)+' 件';if($('scanNumber').textContent!==count)$('scanNumber').textContent=count;
 $('takeAll').disabled=b.found!==n||!countLeft(b);
-let armor='护甲 '+Math.ceil(p.armor);if($('armorLabel').textContent!==armor){$('armorLabel').textContent=armor;let body=document.querySelector('[data-equip=body] b');if(body&&p.gear.body)body.textContent=gearText(p.gear.body)}
+let armor=armorLabel();if($('armorLabel').textContent!==armor){$('armorLabel').textContent=armor;let body=document.querySelector('[data-equip=body] b');if(body&&p.gear.body)body.textContent=gearText(p.gear.body)}
 
 let k=b.found<n?(b.found+b.progress/b.durations[b.found])/n:1;
 $('scanProgress').style.width=100*k+'%';
@@ -55,6 +55,6 @@ function rewardPickup(b,it){
  notice('中控警报　两名精锐正在赶来','#ff9761');}
  if(!b.extra){
  b.extra=true;
- if(b.kind===2){p.reserve[0]+=20;if(p.gear.body){p.armor=Math.min(100,p.armor+12);p.gear.body.dur=p.armor}notice('主武器弹药 +20')}
+ if(b.kind===2){p.reserve[0]+=20;if(p.gear.body){p.armor=Math.min(armorCap(p.gear.body),p.armor+12);p.gear.body.dur=p.armor}notice(p.pen+'级主武器弹药 +20',tiers[p.pen][2])}
  else if(!b.kind&&Math.random()<.36){p.heals++;notice('附加补给　医疗包 +1')}
  }}

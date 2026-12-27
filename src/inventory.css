@@ -29,6 +29,7 @@
 .cargo b,.cargo small,.wear span,.wear b,.equipGun span,.equipGun b{position:absolute;left:.38rem;text-align:left;white-space:nowrap;line-height:1.14;text-shadow:0 1px 3px #000;pointer-events:none}
 .cargo b{bottom:4px;max-width:96%;font-size:clamp(10px,calc(var(--cell)*.167),15px);color:#edf5fa;left:5%;overflow:hidden;text-overflow:ellipsis}
 .cargo small{top:3px;font:bold clamp(9px,calc(var(--cell)*.147),13px) Consolas;left:5%}
+.cargo .tileMeta{position:absolute;right:3px;bottom:clamp(17px,calc(var(--cell)*.25),22px);padding:0 4px;border-radius:2px;background:#061017d8;border:1px solid color-mix(in srgb,var(--tint,#91acc0) 55%,transparent);font:700 clamp(9px,calc(var(--cell)*.15),12.5px)/1.35 Consolas,"Microsoft YaHei";color:#f4fbff;font-style:normal;pointer-events:none;z-index:2;text-shadow:0 1px 2px #000}
 .cargo:hover,.cargo.selected,.wear[data-zone]:hover,.equipGun:hover,.utilities button:hover{outline:1px solid #fff;outline-offset:-2px;filter:brightness(1.2);z-index:2}
 .cargo.grade4,.cargo.grade5{box-shadow:inset 0 0 23px color-mix(in srgb,var(--tint) 20%,transparent)}
 .lifting{opacity:.25}
@@ -54,9 +55,9 @@
 .equipGun.live{border-color:#ef935785;box-shadow:inset 3px 0 var(--o)}
 .equipGun svg{width:85%;height:54%;margin:0}
 .equipGun kbd{font-size:.72rem;padding:.06rem .26rem}
-.utilities{gap:.44rem}
-.utilities button{background:#1f3039a8;flex:1;display:flex;gap:.3rem;align-items:center;justify-content:center;height:calc(var(--cell)*.68);font-size:.8rem;border:var(--border)}
-.utilities svg{width:28%;height:73%;margin:0}
+.utilities{gap:.36rem}
+.utilities button{background:#1f3039a8;flex:1;min-width:0;padding:0 .22rem;white-space:nowrap;display:flex;gap:.22rem;align-items:center;justify-content:center;height:calc(var(--cell)*.68);font-size:.77rem;border:var(--border)}
+.utilities svg{width:24%;height:68%;margin:0;flex:none}
 .previewItem{height:calc(var(--cell)*2.7);background:radial-gradient(#38525d66,transparent 70%),#0b151a78;display:grid;place-items:center;border:var(--border)}
 .previewItem>div{width:80%;height:80%;min-height:0;display:grid;place-items:center}
 .previewItem svg{margin:0;max-width:90%;height:calc(var(--cell)*2.25)}
@@ -88,6 +89,7 @@
 .wear .itemArt,.equipGun svg{height:52%}
 .cargo.thin b{font-size:8px;left:2px;max-width:calc(100% - 3px)}
 .cargo small{font-size:8px;left:2px;top:1px}
+.cargo .tileMeta{font-size:8px;right:2px;bottom:13px;padding:0 2px}
 .cargo .drawing{inset:16% 4% 21%}
 .lockCopy b,.lockCopy span,.lockCopy p,.slotActions button,#facts>div,.utilities button{font-size:.76rem}
 .slotActions button{padding:.4rem .48rem}.invFoot .primary{padding:0 .75rem;gap:.4rem}
@@ -113,6 +115,8 @@
 .slot .renderArt{width:87%;height:62%;margin:auto 0}
 .drawing .renderArt{height:98%;width:98%}
 .thin:not(.short):not(.rotated) .drawing .art-radio,.thin:not(.short):not(.rotated) .drawing .art-vial{transform:none}
+.thin:not(.short):not(.rotated)[aria-label^="便携护甲"] .drawing .itemArt{transform:scale(1.22)}
+.rotated[aria-label^="便携护甲"] .drawing .itemArt{transform:rotate(90deg) scale(1.22)}
 .rotated .drawing .art-vial,.rotated .drawing .art-radio{transform:rotate(90deg) scale(1.27)}
 .heroLoot{display:grid;grid-template-columns:1.35fr 1fr;gap:1.55rem;align-items:center}
 .displayPedestal{height:min(45vh,23rem);isolation:isolate;position:relative;display:grid;place-items:center;background:radial-gradient(ellipse,color-mix(in srgb,var(--tint) 19%,#101b22),#0a1219 80%);border:var(--border);border-bottom:2px solid var(--tint)}

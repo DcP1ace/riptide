@@ -1,9 +1,9 @@
-let studio,turn=-1.23,tilt=.13;
+let studio,turn=-1.30,tilt=.067;
 const thumbs=new Map();
 function getStudio(){
  if(studio)return studio;
  const render=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true});
- render.outputEncoding=T.sRGBEncoding;render.toneMapping=T.ACESFilmicToneMapping;render.toneMappingExposure=1.12;
+ render.outputEncoding=T.sRGBEncoding;render.toneMapping=T.ACESFilmicToneMapping;render.toneMappingExposure=.92;
  const stage=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.01,10);
  if(typeof buildEnvIBL==='function')stage.environment=buildEnvIBL(render,0xdcf0ff,0x6fa9cc,0x152028,0xffad66);
  camera.position.set(0,0,4);const pivot=group(stage);
@@ -56,7 +56,7 @@ function previewGun(i,fit){
  canvas.onpointermove=e=>{if(e.pointerId!==dragId)return;
  turn+=(e.clientX-px)*.012;tilt=clamp(tilt+(e.clientY-py)*.012,-1.2,1.2);px=e.clientX;py=e.clientY;paint()};
  canvas.onlostpointercapture=()=>dragId=null;
- canvas.ondblclick=()=>{turn=-1.23;tilt=.13;studio.camera.zoom=1;studio.camera.updateProjectionMatrix();paint()};
+ canvas.ondblclick=()=>{turn=-1.30;tilt=.067;studio.camera.zoom=1;studio.camera.updateProjectionMatrix();paint()};
  studio.observer?.disconnect();studio.observer=new ResizeObserver(paint);studio.observer.observe(host)
  }catch{host.innerHTML=rifle(i)}
 }

@@ -78,7 +78,7 @@ for(let z of [-38,-18,22,40]){
 for(let s of [-1,1])rod(world,steel,s*31,3.8,z,.32,7.6,.32);
 cube(world,steel,0,7.4,z,62.4,.28,.32);
 for(let x of [-26,-12,12,26]){
-cube(world,0x1d2730,x,6.85,z,.55,.85,.38);
+lampGlow(x,6.85,z+.34,3.5,x*z>0?0x4dffb5:0xff4622,.97);cube(world,0x1d2730,x,6.85,z,.55,.85,.38);
 cube(world,bmat(x*z>0?0x4dffb5:0xff5542),x,6.85,z+.22,.24,.24,.08)}}
 for(let k of [-1,1])for(let i=0;i<22;i++){
 let x=k*(66+rand()*24),z=rand()*170-85,h=5+rand()*11;

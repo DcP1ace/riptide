@@ -18,7 +18,7 @@
 .presetBtn.activePreset small{color:var(--g)}
 .workArea{display:grid;grid-template-columns:minmax(0,3fr) minmax(14.4rem,1fr);gap:1.1rem}
 .gLeft{display:flex;flex-direction:column;gap:.58rem}
-.rig{position:relative;isolation:isolate;overflow:hidden;flex:1;min-height:23.5vh;background:radial-gradient(ellipse at 50% 36%,#395260,#182a35 46%,#081218 90%);border:1px solid #8bd6f530;box-shadow:inset 0 0 2.4rem #030a0f99;transition:border-color .18s,box-shadow .18s}
+.rig{position:relative;isolation:isolate;overflow:hidden;flex:1;min-height:clamp(12rem,30vh,24rem);background:radial-gradient(ellipse at 50% 36%,#395260,#182a35 46%,#081218 90%);border:1px solid #8bd6f530;box-shadow:inset 0 0 2.4rem #030a0f99;transition:border-color .18s,box-shadow .18s}
 .rig:before{position:absolute;content:'';inset:0;pointer-events:none;background:linear-gradient(90deg,#bcecff0b 1px,transparent 1px),linear-gradient(#bcecff0b 1px,transparent 1px),linear-gradient(90deg,#bcecff16 1px,transparent 1px),linear-gradient(#bcecff16 1px,transparent 1px);background-size:1.6rem 1.6rem,1.6rem 1.6rem,8rem 8rem,8rem 8rem}
 .rig:after{position:absolute;inset:auto 8% 4% 8%;height:14%;pointer-events:none;background:radial-gradient(ellipse,#65ffcc1c,#01040898 48%,transparent 72%);content:'';z-index:-1}
 .rigCorners{position:absolute;inset:.55rem;pointer-events:none;z-index:2}

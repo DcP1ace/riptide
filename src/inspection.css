@@ -1,0 +1,23 @@
+#inspection{position:fixed;inset:0;background:linear-gradient(90deg,#061019ee,#07131ddd 22%,#09141e25 58%,transparent 73%),linear-gradient(#03101775,transparent 20%,transparent 72%,#020b12b0);cursor:grab;touch-action:none}
+#inspection:active{cursor:grabbing}
+.exHead,.exHelp{position:absolute;display:flex;align-items:center;font:700 1rem Consolas;letter-spacing:.08em}
+.exHead{top:4.5%;left:5%;right:5%;gap:.65rem}
+.exHead b,.exCode{color:var(--o)}
+.exHead button{margin-left:auto;background:#0b1921aa;padding:.75rem 1.32rem;border:var(--border)}
+.exBody{position:absolute;left:5%;width:min(31vw,32rem);top:50%;transform:translateY(-48%);max-height:76%;overflow:auto;overflow-x:hidden;scrollbar-width:thin;touch-action:pan-y}
+.exCode{font:700 1.16rem Consolas;letter-spacing:.19em}
+.exBody h1{width:auto;font-size:clamp(29px,4vw,76px);line-height:1.2;margin:.7rem 0 1.6rem;letter-spacing:.05em}
+.exBody h4{font-size:1rem;letter-spacing:.13em;color:#d5e4ea;margin:1.6rem 0 .65rem}
+.exOptions,.exDemo{display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem}
+.exOptions:has([data-idx]),.exDemo{grid-template-columns:repeat(2,1fr)}
+.exOptions button,.exDemo button{padding:.8rem .12rem;color:#d7e1e9;border:var(--border);background:#10232cc9;font-weight:bold}
+.exOptions .lit,.exOptions button:hover{border-color:var(--o);color:#ff9358;background:#eb70241a}
+.exDemo{margin-top:2rem}
+.exDemo button{padding:1.04rem 0}
+.exDemo button:last-child{color:#121516;background:var(--o)}
+.exDemo button:hover,.exHead button:hover{filter:brightness(1.22)}
+.exHelp{bottom:4%;left:65.7%;transform:translateX(-50%);white-space:nowrap;font-size:.91rem;text-shadow:0 1px 5px black}
+nav button{min-width:6.2em}
+@media(max-width:900px){nav button{min-width:5em}nav{margin:0;gap:.25vw}header{gap:1rem}}
+@media(max-width:650px){nav button{min-width:4.1em}header{gap:.4rem}header #brand,header .money{display:none}.exBody{width:39vw;left:2%}.exOptions button{font-size:.84rem}.exHelp{font-size:.7rem}}
+@media(max-width:460px){nav{overflow:auto}nav button{min-width:4.6em}.exOptions{grid-template-columns:repeat(2,1fr)}.exBody{top:51%}}

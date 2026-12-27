@@ -31,24 +31,36 @@ server:'<path fill="#94a0a6" d="M19 15 40 4h38L61 15Z"/><path fill="#4f535f" d="
 case:'<path fill="#37454b" stroke="#d7b970" stroke-width="3" d="M12 19h72v38H12zm22 0V9h28v10"/><path stroke="#bca56d" d="M12 36h72M23 19v38m50-38v38"/><rect x="39" y="30" width="18" height="12" fill="#ffae48"/>'
 };
 function itemArt(it){
-let id=it.id||catalog.find(m=>m.name===it.name)?.id||'case';if(sprites[id])return sprite(id);
-return '<svg class="itemArt" viewBox="0 0 96 68" aria-hidden="true"><g stroke="#101b21" stroke-width="1.65" stroke-linejoin="round" transform="rotate(-9 48 34)">'+artPaths[id]+'</g></svg>'}
+let id=it.id||catalog.find(m=>m.name===it.name)?.id||'case';
+if(id==='rounds')return roundArt(it.r);
+if((id==='repairKit'||id==='repairHeavy'||it.gear==='repair')&&typeof repairArt==='function')return repairArt(it);
+if(sprites[id])return sprite(id);
+return '<svg class="itemArt" viewBox="0 0 96 68" aria-hidden="true"><g stroke="#101b21" stroke-width="1.65" stroke-linejoin="round" transform="rotate(-9 48 34)">'+(artPaths[id]||artPaths.case)+'</g></svg>'}
+function itemBadgeText(it){
+if(it.id==='rounds'&&it.count)return '×'+it.count+'发';
+if(it.gear==='repair'&&it.pts!=null)return Math.ceil(it.pts)+'/'+(it.maxPts||Math.ceil(it.pts));
+if(it.gear==='body'&&it.dur!=null&&typeof armorCap==='function')return Math.ceil(it.dur)+'/'+armorCap(it);
+return ''}
 function itemCard(it,command='',hint='',extra=''){
-let tag=command?'button':'div',r=it.core?4:it.r;
-return '<'+tag+' class="slot grade'+r+' '+extra+'" '+(command?'onclick="'+command+'"':'')+' title="'+it.name+' · '+sizes(it).join('×')+' 格 · '+(it.core?'任务物品':tiers[r][1])+' '+hint+'"><small>'+(it.core?'委托':tiers[r][0])+' · '+sizes(it).join('×')+'</small>'+itemArt(it)+'<strong>'+it.name+'</strong><span>'+(it.core?'奖金 +'+fmt(bounty()):'ⓒ '+fmt(it.v))+'</span>'+(hint?'<em>'+hint+'</em>':'')+'</'+tag+'>'}
+let tag=command?'button':'div',r=it.core?4:it.r,badge=itemBadgeText(it);
+return '<'+tag+' class="slot grade'+r+' '+extra+'" '+(command?'onclick="'+command+'"':'')+' title="'+it.name+' · '+sizes(it).join('×')+' 格 · '+(it.core?'任务物品':tiers[r][1])+(badge?' · '+badge:'')+' '+hint+'"><small>'+(it.core?'委托':tiers[r][0])+' · '+sizes(it).join('×')+'</small>'+(badge?'<u class="slotBadge">'+badge+'</u>':'')+itemArt(it)+'<strong>'+it.name+'</strong><span>'+(it.core?'奖金 +'+fmt(bounty()):'ⓒ '+fmt(it.v))+'</span>'+(hint?'<em>'+hint+'</em>':'')+'</'+tag+'>'}
 function grades(){
 return tiers.slice(1).map(([s,k],i)=>'<span class="grade'+(i+1)+'">◆ '+s+' · '+k+'</span>').join('')}
 function items(arr,store=false,readonly=false){
 if(!arr.length)return '<p>暂无物资</p>';
-return '<div class="itemGrid depot">'+arr.map((it,i)=>itemCard(it,readonly?'':store?(it.gear?'chooseGear('+i+')':'sell('+i+')'):'',readonly?'':store?(it.gear?'出战 / 出售':'出售'):'')).join('')+'</div>'}
+return '<div class="itemGrid depot">'+arr.map((it,i)=>{
+ const isPackSupply=it.gear==='ammo'||it.gear==='repair';
+ const cmd=readonly?'':store?(isPackSupply?'inspectStashSupply('+i+')':it.gear?'chooseGear('+i+')':'sell('+i+')'):'';
+ const hint=readonly?'':store?(it.gear==='repair'?'修甲 / 入包':it.gear==='ammo'?'入包 / 出售':it.gear?'出战 / 出售':'出售'):'';
+ return itemCard(it,cmd,hint)
+}).join('')+'</div>'}
 
 function showcase(store=false){
-
  dialog(store?'仓库物资':'物资图鉴',store?'STORAGE　 /　 ⓒ '+fmt(value(save.stash)):'FIELD INDEX　 /　 常规行动估价',
  '<div class="findBar"><input id="itemQuery" placeholder="搜索物品名称" autocomplete="off" oninput="filterGoods()"><select id="tierFilter" aria-label="物品品质" onchange="filterGoods()"><option value="0">全部品质</option>'+tiers.slice(1).map(([s,k],i)=>'<option value="'+(i+1)+'">'+s+' · '+k+'</option>').join('')+'</select></div><div id="shelf" class="itemGrid depot" data-store="'+Number(store)+'"></div>',
  btn('返回战备库','armory()','primary'));filterGoods()}
 function filterGoods(){
 let q=$('itemQuery').value.trim(),r=Number($('tierFilter').value),store=$('shelf').dataset.store==='1';
-let list=(store?save.stash:catalog.concat(gearDefs)).map((it,i)=>({it,i})).filter(({it})=>(!r||it.r===r)&&it.name.includes(q)).sort((a,b)=>b.it.v-a.it.v);
+let list=(store?save.stash:fieldItems).map((it,i)=>({it,i})).filter(({it})=>(!r||it.r===r)&&it.name.includes(q)).sort((a,b)=>b.it.v-a.it.v);
 $('shelf').innerHTML=list.map(({it,i})=>itemCard(it,store?'sellMatch('+i+')':'zoomItem('+i+')',store?'出售':'放大查看')).join('')||'<p style="grid-column:1/-1">没有匹配的物品</p>'}
 function sellMatch(i){let [it]=save.stash.splice(i,1);if(!it)return;save.money+=it.v;persist();homeUI();filterGoods();document.querySelector('.dialog .eyebrow').innerHTML='STORAGE　 /　 ⓒ '+fmt(value(save.stash));toast('已出售 '+it.name+'　+'+fmt(it.v))}

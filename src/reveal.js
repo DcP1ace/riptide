@@ -26,7 +26,7 @@ function rareEffect(it,tile){
  setTimeout(()=>el.remove(),red?2150:1650)
 }
 function previewRare(i){
- let it=catalog[i];if(!it||it.r<4)return;
+ let it=fieldItems[i];if(!it||it.r<4)return;
  audioOn();discoverySound(it.r);rareEffect(it,document.querySelector('.displayPedestal'))
 }
 function positionScan(){
