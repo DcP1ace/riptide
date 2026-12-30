@@ -70,7 +70,7 @@ function buildAirlift(){
  blur.rotation.x=Math.PI/2;rotor.add(blur);
  const lamp=new T.Sprite(new T.SpriteMaterial({map:haloTex,color:0xff3b16,blending:T.AdditiveBlending,depthWrite:false}));
  lamp.position.set(0,2.72,7);ship.add(lamp);
- const camera=new T.PerspectiveCamera(46,1,.12,420);
+ const camera=new T.PerspectiveCamera(46,1,.12,580);
  return {root,ship,rotor,tail,lamp,camera}
 }
 

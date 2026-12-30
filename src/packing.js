@@ -1,5 +1,5 @@
 // Positions are top-left cells. Validate a whole move (including exchanges) before changing ownership.
-const footprints={rounds:[1,1],repairKit:[1,2],repairHeavy:[2,2],keycard0:[1,1],keycard1:[1,1],keycard2:[1,1],keycard3:[1,1],coil:[2,1],wrench:[3,1],battery:[2,1],radio:[1,2],optic:[2,1],camera:[2,1],scope:[2,1],tablet:[2,2],vial:[1,2],gpu:[3,1],bar:[2,1],compass:[2,2],crown:[2,2],key:[2,1],server:[3,2],case:[2,2],helmet:[2,2],vest:[3,2],phones:[2,1]};
+const footprints={rounds:[1,1],repairKit:[1,2],repairHeavy:[2,2],keycard0:[1,1],keycard1:[1,1],keycard2:[1,1],keycard3:[1,1],bandage:[1,1],parcelbox:[2,1],medkit:[2,2],ssd:[1,1],surgkit:[2,2],dogtag:[1,1],aed:[2,2],biocore:[2,2],coil:[2,1],wrench:[3,1],battery:[2,1],radio:[1,2],optic:[2,1],camera:[2,1],scope:[2,1],tablet:[2,2],vial:[1,2],gpu:[3,1],bar:[2,1],compass:[2,2],crown:[2,2],key:[2,1],server:[3,2],case:[2,2],helmet:[2,2],vest:[3,2],phones:[2,1]};
 const sizes=(it,rot=it.rot)=>{let [w,h]=footprints[it.id||catalog.find(i=>i.name===it.name)?.id]||[1,1];return rot?[h,w]:[w,h]};
 const area=it=>sizes(it).reduce((a,b)=>a*b),usedCells=a=>a.reduce((n,o)=>n+(o?area(o):0),0);
 const gearDefs=[
@@ -207,7 +207,7 @@ function commitMove(plan,silent=false){
  return true
 }
 function finishMove(text){
- if(opened&&!countLeft(opened)){opened.used=true;opened.mesh.scale.y=.29;opened.mesh.children.forEach(o=>{if(o.material?.isMeshBasicMaterial&&!o.material.map)o.visible=false});near=null;notice(text,green);ding();resume();return}
+ if(opened&&!countLeft(opened)){opened.used=true;if(!opened.hasArticulatedOpen)opened.mesh.scale.y=.29;opened.mesh.traverse(o=>{if(o.material?.isMeshBasicMaterial&&!o.material.map)o.visible=false});near=null;notice(text,green);ding();resume();return}
  sound(680,.12,.125,'triangle',380);renderLoadout();feedback(text)
 }
 function transfer(it,from,to){

@@ -39,7 +39,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('url'),path=requi
    const info=await ev('({loadedMap,mapId:p.mapId,solids:solids.length,spawns:spawns.length,exits:exits.length,fog:scene.fog.color.getHexString(),foes:foes.length})');
    assert.equal(info.loadedMap,m);
    assert.equal(info.mapId,m);
-   assert(info.solids>40&&info.spawns===22&&info.exits===2&&info.foes>=14);
+   assert(info.solids>40&&info.spawns===32&&info.exits===2&&info.foes===10);
    fogColors.add(info.fog);
    await ev('finish(false,"演练");leave()');
   }

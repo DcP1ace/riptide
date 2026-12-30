@@ -87,7 +87,6 @@ function configureLoadoutMode(search){
  if(r.mode!==search){
   r.mode=search;
   loadoutDom.classList.toggle('isSearch',search);
-  r.eyebrow.textContent=search?'FIELD SEARCH':'INVENTORY';
   r.backKey.textContent=search?'F':'Tab';
   if(search){
    r.inspectRail.replaceChildren(r.searchHead,r.searchMeter,r.crateScroll,r.facts,r.slotActions);
@@ -100,7 +99,10 @@ function configureLoadoutMode(search){
   }
  }
  r.lastStatus=r.lastCount=r.lastPick=r.lastArmor=r.lastDanger='';r.lastAlert=null;
- r.title.textContent=search&&opened?containerName(opened):'战术背包';
+ const meta=search&&opened&&typeof containerMeta==='function'?containerMeta(opened):null;
+ r.eyebrow.textContent=search?(meta?.code||'FIELD SEARCH'):'INVENTORY';
+ if(r.eyebrow.parentNode)r.eyebrow.parentNode.style.color=meta?.color||'';
+ r.title.textContent=meta?(meta.name.startsWith(meta.icon)?meta.name:meta.icon+' '+meta.name):search&&opened?containerName(opened):'战术背包';
  r.hint.textContent='拖拽移动 · R / 右键旋转 · '+(search?'点击转移 · 长按空格快速搜取':'点击选中物品');
  if(search){crateScrollTop=0;r.crateScroll.scrollTop=0;r.crateTotal.textContent=''}
 }

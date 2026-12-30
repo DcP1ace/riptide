@@ -33,7 +33,7 @@ function roadShader(sh){weatherShader(sh,`
  vec2 xz=yardPos.xz;
  vec4 coarse=texture2D(erosion,xz*.073);
  vec4 grit=texture2D(erosion,xz*.31);
- float cavity=texture2D(contact,xz/vec2(114.,-122.)+.5).r;
+ float cavity=texture2D(contact,xz/vec2(184.,-196.)+.5).r;
  float depth=coarse.r*.71+grit.r*.23+grit.g*.06;
  float pool=smoothstep(.53,.594,depth)*wet;
  vec3 E=normalize(eyeWS-yardPos);
@@ -63,7 +63,7 @@ function wallShader(sh){weatherShader(sh,`
 function contactBake(){
  if(contactMap)contactMap.dispose();
  contactMap=climate.contact.value=tex(1024,1024,c=>{
- c.fillStyle='white';c.fillRect(0,0,1024,1024);c.translate(512,512);c.scale(1024/114,1024/122);
+ c.fillStyle='white';c.fillRect(0,0,1024,1024);c.translate(512,512);c.scale(1024/184,1024/196);
  for(let b of solids)if(!b.lo){
   for(let i=1;i<=9;i++){let r=i*i*.024;c.fillStyle='rgba(0,0,0,'+(.19-.018*i)+')';c.fillRect(b.l-r,b.t-r,b.w+r*2,b.d+r*2)}
  }

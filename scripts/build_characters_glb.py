@@ -23,6 +23,8 @@ Coordinate Contract (glTF 2.0 export_yup=True):
 """
 
 import os
+import json
+import struct
 import math
 import numpy as np
 import bpy
@@ -260,6 +262,76 @@ def build_procedural_textures():
     hud = np.stack([inten, inten, inten], axis=-1)
     tex['hud_bc'] = pack_np_rgba("tex_hud_bc_256", hud, non_color=False)
 
+    # -------------------------------------------------------------------------
+    # F. 256x256 4-Quadrant Container Decal Atlas (Med Cross | Waybill | Terminal | Cardboard)
+    #    TL (u<0.5, v>=0.5): White/Crimson Medical Cross Emblem
+    #    TR (u>=0.5, v>=0.5): Express Shipping Barcode Waybill & FRAGILE Banner
+    #    BL (u<0.5, v<0.5): Encrypted Workstation Cyan Telemetry HUD Screen
+    #    BR (u>=0.5, v<0.5): Corrugated Kraft Cardboard Fiber & Fluting Grain
+    # -------------------------------------------------------------------------
+    dec = np.zeros((H, H, 3), dtype=np.float32)
+    du = hx / float(H)
+    dv = hy / float(H)
+    fine_n = np_fbm(du * 2.0, dv * 2.0, base_cells=16, octaves=3, seed=509)
+
+    # Quadrant TL: u in [0, 0.5), v in [0.5, 1.0) -> Medical Cross
+    q_tl = (du < 0.5) & (dv >= 0.5)
+    lu_tl = du * 2.0
+    lv_tl = (dv - 0.5) * 2.0
+    cx_d = np.abs(lu_tl - 0.5)
+    cy_d = np.abs(lv_tl - 0.5)
+    in_cross = ((cx_d < 0.145) & (cy_d < 0.37)) | ((cx_d < 0.37) & (cy_d < 0.145))
+    in_ring = (np.abs(np.maximum(cx_d, cy_d) - 0.44) < 0.025)
+    tl_w = 0.72 + 0.07 * fine_n
+    dec[:, :, 0] = np.where(q_tl, np.where(in_cross | in_ring, 0.56, tl_w), dec[:, :, 0])
+    dec[:, :, 1] = np.where(q_tl, np.where(in_cross | in_ring, 0.026, tl_w * 1.01), dec[:, :, 1])
+    dec[:, :, 2] = np.where(q_tl, np.where(in_cross | in_ring, 0.028, tl_w * 1.02), dec[:, :, 2])
+
+    # Quadrant TR: u in [0.5, 1.0), v in [0.5, 1.0) -> Barcode Waybill Sticker
+    q_tr = (du >= 0.5) & (dv >= 0.5)
+    lu_tr = (du - 0.5) * 2.0
+    lv_tr = (dv - 0.5) * 2.0
+    paper = 0.76 + 0.05 * fine_n
+    frag_hdr = (lv_tr > 0.76) & (lv_tr < 0.93) & (lu_tr > 0.07) & (lu_tr < 0.93)
+    b_col = np.floor(lu_tr * 54.0).astype(np.int32)
+    b_pat = (((b_col * 17 + 5) % 7) < 3) | (((b_col * 7 + 3) % 5) == 0)
+    in_bar = (lv_tr > 0.36) & (lv_tr < 0.70) & (lu_tr > 0.10) & (lu_tr < 0.90) & b_pat
+    in_txt1 = (np.abs(lv_tr - 0.25) < 0.024) & (lu_tr > 0.10) & (lu_tr < 0.76)
+    in_txt2 = (np.abs(lv_tr - 0.16) < 0.020) & (lu_tr > 0.10) & (lu_tr < 0.58)
+    in_box_bdr = (np.abs(lu_tr - 0.5) > 0.45) | (np.abs(lv_tr - 0.5) > 0.45)
+    ink = in_bar | in_txt1 | in_txt2 | in_box_bdr
+    tr_r = np.where(frag_hdr, 0.64, np.where(ink, 0.028, paper))
+    tr_g = np.where(frag_hdr, 0.035, np.where(ink, 0.030, paper))
+    tr_b = np.where(frag_hdr, 0.032, np.where(ink, 0.034, paper * 0.98))
+    dec[:, :, 0] = np.where(q_tr, tr_r, dec[:, :, 0])
+    dec[:, :, 1] = np.where(q_tr, tr_g, dec[:, :, 1])
+    dec[:, :, 2] = np.where(q_tr, tr_b, dec[:, :, 2])
+
+    # Quadrant BL: u in [0, 0.5), v in [0, 0.5) -> Cyan Encrypted Workstation Telemetry HUD
+    q_bl = (du < 0.5) & (dv < 0.5)
+    lu_bl = du * 2.0
+    lv_bl = dv * 2.0
+    scr_grid = ((np.abs((lu_bl * 10.0) % 1.0) < 0.06) | (np.abs((lv_bl * 8.0) % 1.0) < 0.06)).astype(np.float32) * 0.18
+    wave_y = 0.54 + 0.14 * np.sin(lu_bl * 16.0) * np.cos(lu_bl * 5.5)
+    scr_wave = np.exp(-((lv_bl - wave_y) ** 2) * 900.0)
+    scr_hdr = ((lv_bl > 0.84) & (lv_bl < 0.92) & (lu_bl > 0.06) & (lu_bl < 0.94)).astype(np.float32) * 0.65
+    scr_bars = ((lv_bl > 0.10) & (lv_bl < 0.30) & (((lu_bl * 18.0) % 1.0) < 0.62) & (lu_bl > 0.08) & (lu_bl < 0.88)).astype(np.float32) * 0.52
+    scr_sig = np.clip(scr_grid + scr_wave + scr_hdr + scr_bars, 0.0, 1.0)
+    dec[:, :, 0] = np.where(q_bl, 0.012 + 0.09 * scr_sig, dec[:, :, 0])
+    dec[:, :, 1] = np.where(q_bl, 0.026 + 0.66 * scr_sig, dec[:, :, 1])
+    dec[:, :, 2] = np.where(q_bl, 0.042 + 0.84 * scr_sig, dec[:, :, 2])
+
+    # Quadrant BR: u in [0.5, 1.0), v in [0, 0.5) -> Kraft Corrugated Cardboard Grain
+    q_br = (du >= 0.5) & (dv < 0.5)
+    flute = 0.5 + 0.5 * np.sin(hx * (math.pi * 0.65))
+    kraft_n = np_fbm(du * 3.0, dv * 3.0, base_cells=14, octaves=3, seed=613)
+    k_lum = np.clip(0.86 + 0.10 * kraft_n + 0.06 * flute, 0.72, 1.02)
+    dec[:, :, 0] = np.where(q_br, 0.50 * k_lum, dec[:, :, 0])
+    dec[:, :, 1] = np.where(q_br, 0.34 * k_lum, dec[:, :, 1])
+    dec[:, :, 2] = np.where(q_br, 0.18 * k_lum, dec[:, :, 2])
+
+    tex['decal_bc'] = pack_np_rgba("tex_container_decal_bc_256", dec, non_color=False)
+
     return tex
 
 
@@ -492,6 +564,62 @@ def build_materials(tex):
         "MAT_BEACON_RED", (1.0, 0.20, 0.14, 1.0), 0.25, 0.12,
         emission=(1.0, 0.18, 0.12), emission_strength=4.4
     )
+
+    # v3.1 World Searchable Loot Container Specialized PBR Materials
+    m['med_white'] = make_pbr_mat(
+        "MAT_MED_POLY_WHITE", srgb_hex("#dce3e6"), 0.10, 0.38,
+        bc_img=tex['poly_bc'], nm_img=tex['poly_nm'], nm_scale=0.35, orm_img=tex['poly_orm']
+    )
+    m['med_tarp'] = make_pbr_mat(
+        "MAT_MED_FIELD_TARP", srgb_hex("#2a475e"), 0.04, 0.76,
+        bc_img=tex['ripstop_bc'], nm_img=tex['ripstop_nm'], nm_scale=0.82, orm_img=tex['ripstop_orm']
+    )
+    m['med_red'] = make_pbr_mat(
+        "MAT_MED_TRAUMA_RED", srgb_hex("#b62220"), 0.08, 0.56,
+        bc_img=tex['kevlar_bc'], nm_img=tex['kevlar_nm'], nm_scale=0.68, orm_img=tex['kevlar_orm']
+    )
+    m['bio_green'] = make_pbr_mat(
+        "MAT_MED_BIO_LED", srgb_hex("#2eff82"), 0.22, 0.10,
+        emission=(0.14, 1.0, 0.42), emission_strength=4.0
+    )
+    m['cardboard'] = make_pbr_mat(
+        "MAT_KRAFT_CARDBOARD", (1.0, 1.0, 1.0, 1.0), 0.02, 0.86,
+        bc_img=tex['decal_bc'], nm_img=tex['ripstop_nm'], nm_scale=0.32
+    )
+    m['pack_tape'] = make_pbr_mat(
+        "MAT_PACKING_TAPE", srgb_hex("#c7a265"), 0.06, 0.22,
+        nm_img=tex['poly_nm'], nm_scale=0.16
+    )
+    m['fragile_red'] = make_pbr_mat(
+        "MAT_FRAGILE_TAB", srgb_hex("#cf261f"), 0.08, 0.42
+    )
+    m['ind_yellow'] = make_pbr_mat(
+        "MAT_IND_YELLOW_METAL", srgb_hex("#d69a28"), 0.58, 0.36,
+        bc_img=tex['metal_bc'], nm_img=tex['metal_nm'], nm_scale=0.58, orm_img=tex['metal_orm']
+    )
+    m['locker_slate'] = make_pbr_mat(
+        "MAT_LOCKER_SLATE_STEEL", srgb_hex("#454f59"), 0.82, 0.38,
+        bc_img=tex['metal_bc'], nm_img=tex['metal_nm'], nm_scale=0.62, orm_img=tex['metal_orm']
+    )
+    m['pc_aluminum'] = make_pbr_mat(
+        "MAT_PC_ALUMINUM", srgb_hex("#58616b"), 0.90, 0.28,
+        bc_img=tex['metal_bc'], nm_img=tex['metal_nm'], nm_scale=0.45, orm_img=tex['metal_orm']
+    )
+    m['pc_glass'] = make_pbr_mat(
+        "MAT_PC_TEMPERED_GLASS", srgb_hex("#162029"), 0.86, 0.12
+    )
+    m['pc_cyan'] = make_pbr_mat(
+        "MAT_PC_CYAN_FAN", srgb_hex("#2ee8ff"), 0.30, 0.10,
+        emission=(0.14, 0.88, 1.0), emission_strength=4.2
+    )
+    m['decal_mat'] = make_pbr_mat(
+        "MAT_CONTAINER_DECAL", (1.0, 1.0, 1.0, 1.0), 0.05, 0.44,
+        bc_img=tex['decal_bc']
+    )
+    m['decal_screen'] = make_pbr_mat(
+        "MAT_WORKSTATION_SCREEN", (1.0, 1.0, 1.0, 1.0), 0.18, 0.16,
+        bc_img=tex['decal_bc'], emission=(0.10, 0.62, 0.78), emission_strength=2.1
+    )
     return m
 
 
@@ -535,6 +663,40 @@ def plate_face_uv(obj):
             u = 0.02 + 0.96 * ((co.x - x0) / dx)
             w = 0.02 + 0.96 * ((co.z - z0) / dz)
             uv_layer[li].uv = (u, w)
+
+
+def uv_rect(obj, u0, u1, v0, v1, plane='XY'):
+    """Projects local mesh bounds or box faces cleanly into an atlas sub-rectangle [u0..u1, v0..v1]."""
+    mesh = obj.data
+    if not mesh.uv_layers:
+        mesh.uv_layers.new(name="UVMap")
+    uv_layer = mesh.uv_layers.active.data
+    xs = [v.co.x for v in mesh.vertices]
+    ys = [v.co.y for v in mesh.vertices]
+    zs = [v.co.z for v in mesh.vertices]
+    x0, dx = min(xs), max(1e-4, max(xs) - min(xs))
+    y0, dy = min(ys), max(1e-4, max(ys) - min(ys))
+    z0, dz = min(zs), max(1e-4, max(zs) - min(zs))
+    for poly in mesh.polygons:
+        n = poly.normal
+        for li in poly.loop_indices:
+            co = mesh.vertices[mesh.loops[li].vertex_index].co
+            if plane == 'BOX':
+                ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
+                if ax >= ay and ax >= az:
+                    s, t = (co.y - y0) / dy, (co.z - z0) / dz
+                elif ay >= ax and ay >= az:
+                    s, t = (co.x - x0) / dx, (co.z - z0) / dz
+                else:
+                    s, t = (co.x - x0) / dx, (co.y - y0) / dy
+            elif plane == 'XZ':
+                s, t = (co.x - x0) / dx, (co.z - z0) / dz
+            elif plane == 'YZ':
+                s, t = (co.y - y0) / dy, (co.z - z0) / dz
+            else:
+                s, t = (co.x - x0) / dx, (co.y - y0) / dy
+            uv_layer[li].uv = (u0 + (u1 - u0) * s, v0 + (v1 - v0) * t)
+    return obj
 
 
 def add_bevel(obj, width=0.005, segments=2, smooth=True):
@@ -1126,6 +1288,69 @@ def join_static_parts(root_name, parts):
 
     final_obj = bpy.data.objects.new(root_name, final_mesh)
     bpy.context.collection.objects.link(final_obj)
+    return final_obj
+
+
+def join_static_parts_pivoted(obj_name, parts, parent_obj=None, pivot=(0.0, 0.0, 0.0), clamp_floor=False):
+    """Merges static sub-parts relative to an exact hinge/root pivot so Three.js Lid/Door rotations articulate cleanly."""
+    piv = Vector(pivot)
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    combined_bm = bmesh.new()
+    uv_layer = combined_bm.loops.layers.uv.new("UVMap")
+    mat_list = []
+    mat_map = {}
+
+    for obj in parts:
+        eval_obj = obj.evaluated_get(depsgraph)
+        tm = bpy.data.meshes.new_from_object(eval_obj)
+        tm.transform(obj.matrix_world)
+
+        local_map = {}
+        for idx, m in enumerate(tm.materials):
+            if m is None:
+                continue
+            if m.name not in mat_map:
+                mat_map[m.name] = len(mat_list)
+                mat_list.append(m)
+            local_map[idx] = mat_map[m.name]
+
+        off = len(combined_bm.verts)
+        for v in tm.vertices:
+            wz = max(0.0, v.co.z) if clamp_floor else v.co.z
+            combined_bm.verts.new(Vector((v.co.x, v.co.y, wz)) - piv)
+        combined_bm.verts.ensure_lookup_table()
+
+        src_uv = tm.uv_layers.active.data if tm.uv_layers.active else None
+        for poly in tm.polygons:
+            p_verts = [combined_bm.verts[off + vi] for vi in poly.vertices]
+            try:
+                f = combined_bm.faces.new(p_verts)
+                f.smooth = poly.use_smooth
+                f.material_index = local_map.get(poly.material_index, 0)
+                if src_uv:
+                    for li, loop in enumerate(f.loops):
+                        sc = src_uv[poly.loop_indices[li]].uv
+                        loop[uv_layer].uv = (sc.x, sc.y)
+            except ValueError:
+                pass
+        bpy.data.meshes.remove(tm)
+
+    for obj in parts:
+        bpy.data.objects.remove(obj, do_unlink=True)
+
+    bmesh.ops.triangulate(combined_bm, faces=combined_bm.faces[:])
+    final_mesh = bpy.data.meshes.new(obj_name + "_mesh")
+    combined_bm.normal_update()
+    combined_bm.to_mesh(final_mesh)
+    combined_bm.free()
+    for m in mat_list:
+        final_mesh.materials.append(m)
+
+    final_obj = bpy.data.objects.new(obj_name, final_mesh)
+    bpy.context.collection.objects.link(final_obj)
+    final_obj.location = piv
+    if parent_obj is not None:
+        final_obj.parent = parent_obj
     return final_obj
 
 
@@ -2184,32 +2409,634 @@ def build_mesh_boss(arm_obj, mats):
 
 
 # =============================================================================
-# 6. FIVE STATIC PBR INTERACTIVE WORLD PROPS (`z_blender = 0` -> `y_three = 0`)
+# 6. SCULPTED PBR INTERACTIVE WORLD PROPS & 9 ARTICULATED LOOT CONTAINERS
+#    (`z_blender = 0` -> `y_three = 0`, Front = `-Y_blender` -> `+Z_three`)
+#    - Top-opening crates expose child `Lid` (hinged at rear `+Y_blender` so
+#      `Lid.rotation.x = -1.12` in Three.js tilts open 64 deg upward!)
+#    - Front/side cabinets expose child `Door` (hinged on vertical edge so
+#      `Door.rotation.y = -1.25` in Three.js swings open 72 deg outward!)
 # =============================================================================
-def build_prop_supply_case(mats):
-    parts = []
+def make_prop_root(name):
+    root = bpy.data.objects.new(name, None)
+    bpy.context.collection.objects.link(root)
+    return root
+
+
+def build_prop_med_cache(mats):
+    """1. Prop_MedCache (战地医疗堆): White & olive trauma Pelican case w/ crimson cross on blue/slate tarp, IFAK pouch, surgical tray & green bio-LED."""
+    root = make_prop_root("Prop_MedCache")
+    tarp = mats['med_tarp']
+    mw = mats['med_white']
     ol = mats['pelican_olive']
+    mr = mats['med_red']
     tb = mats['tac_black']
     st = mats['steel_bright']
+    bio = mats['bio_green']
+    dec = mats['decal_mat']
+
+    body = []
+    # Folded blue/slate waterproof field tarp base (flush at z=0)
+    body.append(p_box("MC_TarpBase", (0.98, 0.76, 0.024), (0.0, 0.0, 0.012), tarp, bevel=0.008, seg=2))
+    body.append(p_box("MC_TarpFoldL", (0.34, 0.66, 0.020), (-0.30, 0.03, 0.026), tarp, rot=(0, math.radians(2), math.radians(4)), bevel=0.007))
+    body.append(p_box("MC_TarpCorner", (0.28, 0.24, 0.018), (0.33, 0.22, 0.025), tarp, rot=(0, 0, math.radians(-11)), bevel=0.006))
+
+    # Olive-drab & white waterproof Pelican trauma case lower tub (centered at x=-0.05, y=0.03)
+    cx, cy = -0.05, 0.03
+    # Hollow 4-wall tub + recessed interior tray so opening Lid reveals medical supplies!
+    body.append(p_box("MC_TubFloor", (0.64, 0.44, 0.14), (cx, cy, 0.095), ol, bevel=0.016, seg=2))
+    body.append(p_box("MC_WallF", (0.64, 0.045, 0.14), (cx, cy - 0.198, 0.22), ol, bevel=0.008))
+    body.append(p_box("MC_WallB", (0.64, 0.045, 0.14), (cx, cy + 0.198, 0.22), ol, bevel=0.008))
+    body.append(p_box("MC_WallL", (0.045, 0.40, 0.14), (cx - 0.298, cy, 0.22), ol, bevel=0.008))
+    body.append(p_box("MC_WallR", (0.045, 0.40, 0.14), (cx + 0.298, cy, 0.22), ol, bevel=0.008))
+    body.append(p_box("MC_Gasket", (0.66, 0.46, 0.022), (cx, cy, 0.284), tb, bevel=0.004))
+
+    # Interior foam liner, sterile gauze packs, steel kidney dish & glowing green bio-vials
+    body.append(p_box("MC_InFoam", (0.56, 0.35, 0.025), (cx, cy, 0.175), tb, bevel=0.004))
+    body.append(p_box("MC_InGauzeA", (0.16, 0.14, 0.055), (cx - 0.16, cy + 0.04, 0.21), mw, bevel=0.008))
+    body.append(p_box("MC_InGauzeB", (0.14, 0.12, 0.050), (cx - 0.16, cy - 0.09, 0.205), mr, bevel=0.008))
+    body.append(p_box("MC_InTray", (0.20, 0.24, 0.028), (cx + 0.13, cy + 0.02, 0.20), st, bevel=0.006))
+    for vx in [-0.04, 0.01, 0.06]:
+        body.append(p_cyl(f"MC_BioVial_{vx}", 0.018, 0.018, 0.085, (cx + vx, cy - 0.06, 0.225), bio, verts=12))
+
+    # Front carry handle, bumper ribs & glowing green bio-LED status bar (facing -Y_blender = +Z_three)
+    body.append(p_box("MC_FrontHandle", (0.22, 0.055, 0.036), (cx, cy - 0.248, 0.18), tb, bevel=0.007))
+    for rx in [-0.22, 0.22]:
+        body.append(p_box(f"MC_Rib_{rx}", (0.048, 0.475, 0.24), (cx + rx, cy, 0.155), tb, bevel=0.006))
+    body.append(p_box("MC_BioBezel", (0.19, 0.024, 0.046), (cx, cy - 0.230, 0.235), tb, bevel=0.003))
+    body.append(p_box("MC_BioLED", (0.15, 0.016, 0.026), (cx, cy - 0.236, 0.235), bio, bevel=0.002))
+
+    # Flanking crimson trauma first-aid pouch (right) & stainless surgical tray (front-left)
+    body.append(p_box("MC_IFAKPouch", (0.20, 0.24, 0.22), (0.37, -0.04, 0.13), mr, rot=(0, 0, math.radians(-12)), bevel=0.024, seg=2))
+    body.append(p_box("MC_IFAKStrap", (0.21, 0.045, 0.23), (0.37, -0.04, 0.13), tb, rot=(0, 0, math.radians(-12)), bevel=0.004))
+    body.append(p_box("MC_IFAKCrossH", (0.085, 0.024, 0.026), (0.35, -0.155, 0.14), mw, rot=(0, 0, math.radians(-12)), bevel=0.002))
+    body.append(p_box("MC_IFAKCrossV", (0.026, 0.024, 0.085), (0.35, -0.155, 0.14), mw, rot=(0, 0, math.radians(-12)), bevel=0.002))
+
+    body.append(p_box("MC_SurgTray", (0.26, 0.18, 0.028), (-0.31, -0.25, 0.038), st, rot=(0, 0, math.radians(9)), bevel=0.006))
+    body.append(p_cyl("MC_ScalpelA", 0.007, 0.005, 0.15, (-0.33, -0.25, 0.056), st, verts=8, rot=(0, math.pi / 2, math.radians(14)), bevel=0))
+    body.append(p_cyl("MC_ExtAmpoule", 0.016, 0.016, 0.075, (-0.25, -0.24, 0.062), bio, verts=10, rot=(math.pi / 2, 0, math.radians(24))))
+
+    join_static_parts_pivoted("Prop_MedCache_Body", body, parent_obj=root, pivot=(0.0, 0.0, 0.0), clamp_floor=True)
+
+    # Hinged ceramic-white top Lid w/ crimson medical cross decal & sculpted cross relief
+    lid_piv = (cx, cy + 0.225, 0.290)
+    lid = []
+    lid.append(p_box("MC_LidShell", (0.65, 0.45, 0.088), (cx, cy, 0.336), mw, bevel=0.018, seg=2))
+    for rx in [-0.22, 0.22]:
+        lid.append(p_box(f"MC_LidRib_{rx}", (0.046, 0.465, 0.094), (cx + rx, cy, 0.338), ol, bevel=0.006))
+    for lx in [-0.15, 0.15]:
+        lid.append(p_box(f"MC_Latch_{lx}", (0.062, 0.028, 0.096), (cx + lx, cy - 0.232, 0.302), st, bevel=0.004))
+    emblem = p_box("MC_MedDecal", (0.28, 0.28, 0.010), (cx, cy, 0.382), dec, bevel=0.002)
+    uv_rect(emblem, 0.02, 0.48, 0.52, 0.98, plane='XY')
+    lid.append(emblem)
+    lid.append(p_box("MC_CrossRelH", (0.19, 0.062, 0.014), (cx, cy, 0.386), mr, bevel=0.003))
+    lid.append(p_box("MC_CrossRelV", (0.062, 0.19, 0.014), (cx, cy, 0.386), mr, bevel=0.003))
+
+    join_static_parts_pivoted("Lid__MedCache", lid, parent_obj=root, pivot=lid_piv)
+    return root
+
+
+def build_prop_safe_box(mats):
+    """2. Prop_SafeBox (电子保险箱): Heavy gunmetal armored floor safe (~0.84x0.96x0.76m) w/ brass trim, keypad, LEDs & chrome 3-spoke wheel on hinged Door."""
+    root = make_prop_root("Prop_SafeBox")
+    gm = mats['gunmetal']
+    bp = mats['boss_plate']
+    tb = mats['tac_black']
+    br = mats['brass']
+    gd = mats['boss_gold']
+    st = mats['steel_bright']
+    bio = mats['bio_green']
+    amb = mats['beacon_amber']
+    cr = mats['boss_crimson']
+
+    body = []
+    # Heavy bolted steel plinth base (0.84 x 0.76 footprint, flush at z=0)
+    body.append(p_box("SB_BasePlinth", (0.86, 0.78, 0.075), (0.0, 0.0, 0.0375), tb, bevel=0.010))
+    for bx in [-0.38, 0.38]:
+        for by in [-0.34, 0.34]:
+            body.append(p_cyl(f"SB_AnchorBolt_{bx}_{by}", 0.022, 0.022, 0.030, (bx, by, 0.082), br, verts=8))
+
+    # Hollow armored vault walls (recessed interior opens toward -Y_blender = +Z_three!)
+    body.append(p_box("SB_FloorSlab", (0.84, 0.74, 0.085), (0.0, 0.01, 0.115), bp, bevel=0.012, plate_uv=True))
+    body.append(p_box("SB_RoofSlab", (0.84, 0.74, 0.085), (0.0, 0.01, 0.915), bp, bevel=0.014, seg=2, plate_uv=True))
+    body.append(p_box("SB_BackWall", (0.84, 0.095, 0.74), (0.0, 0.332, 0.515), bp, bevel=0.012, plate_uv=True))
+    body.append(p_box("SB_LeftWall", (0.085, 0.68, 0.74), (-0.378, 0.02, 0.515), bp, bevel=0.012, plate_uv=True))
+    body.append(p_box("SB_RightWall", (0.085, 0.68, 0.74), (0.378, 0.02, 0.515), bp, bevel=0.012, plate_uv=True))
+
+    # Brass/gold perimeter bevel trim rails (framing dark-gunmetal roof & front vault mouth)
+    for sy in [-0.355, 0.355]:
+        body.append(p_box(f"SB_CrownTrimY_{sy}", (0.855, 0.032, 0.026), (0.0, 0.01 + sy, 0.950), br, bevel=0.004))
+    for sx in [-0.412, 0.412]:
+        body.append(p_box(f"SB_CrownTrimX_{sx}", (0.032, 0.74, 0.026), (sx, 0.01, 0.950), br, bevel=0.004))
+    body.append(p_box("SB_FrameTop", (0.76, 0.030, 0.028), (0.0, -0.326, 0.875), br, bevel=0.004))
+    body.append(p_box("SB_FrameBot", (0.76, 0.030, 0.028), (0.0, -0.326, 0.155), br, bevel=0.004))
+
+    # Recessed dark vault interior: steel shelf + gleaming gold bullion bars + classified dossier
+    body.append(p_box("SB_InnerLining", (0.66, 0.54, 0.018), (0.0, 0.02, 0.162), tb, bevel=0.002))
+    body.append(p_box("SB_MidShelf", (0.66, 0.50, 0.026), (0.0, 0.03, 0.515), gm, bevel=0.004))
+    for gx in [-0.15, -0.02, 0.11]:
+        body.append(p_box(f"SB_GoldBar_{gx}", (0.088, 0.19, 0.044), (gx, -0.04, 0.55), gd, rot=(0, 0, math.radians(6)), bevel=0.008))
+    body.append(p_box("SB_Dossier", (0.24, 0.30, 0.036), (-0.14, 0.0, 0.19), cr, rot=(0, 0, math.radians(-8)), bevel=0.004))
+    body.append(p_box("SB_CashBox", (0.22, 0.24, 0.11), (0.16, 0.02, 0.225), gm, bevel=0.008))
+
+    # External left hinge mounts
+    for hz in [0.28, 0.74]:
+        body.append(p_cyl(f"SB_HingeMount_{hz}", 0.028, 0.028, 0.09, (-0.372, -0.352, hz), st, verts=12, bevel=0.003))
+
+    join_static_parts_pivoted("Prop_SafeBox_Body", body, parent_obj=root, pivot=(0.0, 0.0, 0.0), clamp_floor=True)
+
+    # Hinged armored front Door (pivoted at front-left vertical hinge so Door.rotation.y = -1.25 swings 72 deg OUTWARD!)
+    door_piv = (-0.368, -0.352, 0.515)
+    door = []
+    door.append(p_box("SB_DoorSlab", (0.69, 0.068, 0.70), (0.0, -0.342, 0.515), gm, bevel=0.014, seg=2, plate_uv=True))
+    for dz_t in [-0.305, 0.305]:
+        door.append(p_box(f"SB_DoorTrimH_{dz_t}", (0.62, 0.014, 0.020), (0.0, -0.376, 0.515 + dz_t), br, bevel=0.003))
+    for dx_t in [-0.30, 0.30]:
+        door.append(p_box(f"SB_DoorTrimV_{dx_t}", (0.020, 0.014, 0.62), (dx_t, -0.376, 0.515), br, bevel=0.003))
+    for hz in [0.28, 0.74]:
+        door.append(p_cyl(f"SB_DoorBarrel_{hz}", 0.024, 0.024, 0.06, (-0.368, -0.352, hz), br, verts=12))
+    # 3 thick chrome locking bolts on inner right edge
+    for bz in [0.30, 0.515, 0.73]:
+        door.append(p_cyl(f"SB_LockBolt_{bz}", 0.020, 0.020, 0.075, (0.335, -0.328, bz), st, verts=12, rot=(0, math.pi / 2, 0)))
+
+    # Chrome 3-spoke combination wheel (left-center of door)
+    wx, wy, wz = -0.13, -0.396, 0.515
+    door.append(p_cyl("SB_WheelEscutcheon", 0.078, 0.088, 0.026, (wx, wy + 0.012, wz), br, verts=18, rot=(math.pi / 2, 0, 0), bevel=0.003))
+    door.append(p_cyl("SB_WheelHub", 0.036, 0.032, 0.052, (wx, wy - 0.014, wz), st, verts=16, rot=(math.pi / 2, 0, 0), bevel=0.003))
+    for si in range(3):
+        ang = math.radians(si * 120.0 + 18.0)
+        p1 = Vector((wx + math.cos(ang) * 0.135, wy - 0.028, wz + math.sin(ang) * 0.135))
+        door.append(p_cyl_between(f"SB_Spoke_{si}", Vector((wx, wy - 0.022, wz)), p1, 0.012, 0.010, st, verts=10))
+        door.append(p_sphere(f"SB_SpokeKnob_{si}", 0.018, p1, br, u_seg=10, v_seg=8))
+
+    # Digital keypad + glowing emerald & amber status LEDs (right-center of door)
+    kx, wz_k = 0.16, 0.555
+    door.append(p_box("SB_KeypadHousing", (0.19, 0.032, 0.25), (kx, -0.388, wz_k), tb, bevel=0.006))
+    door.append(p_box("SB_KeypadScreen", (0.14, 0.012, 0.048), (kx, -0.402, wz_k + 0.072), bio, bevel=0.002))
+    door.append(p_box("SB_AmberLED", (0.036, 0.012, 0.018), (kx + 0.05, -0.402, wz_k + 0.018), amb, bevel=0.002))
+    door.append(p_box("SB_GreenLED", (0.036, 0.012, 0.018), (kx - 0.05, -0.402, wz_k + 0.018), bio, bevel=0.002))
+    for r_i in range(3):
+        for c_i in range(3):
+            door.append(p_box(
+                f"SB_Key_{r_i}_{c_i}", (0.032, 0.012, 0.026),
+                (kx + (c_i - 1) * 0.044, -0.402, wz_k - 0.030 - r_i * 0.036), st, bevel=0.002
+            ))
+
+    join_static_parts_pivoted("Door__SafeBox", door, parent_obj=root, pivot=door_piv)
+    return root
+
+
+def build_prop_courier_box(mats):
+    """3. Prop_CourierBox (特快快递盒): Kraft-cardboard express parcels (0.68x0.48x0.54m + side parcel + bubble mailer) w/ tape, barcode waybill & FRAGILE tab."""
+    root = make_prop_root("Prop_CourierBox")
+    cb = mats['cardboard']
+    tp = mats['pack_tape']
+    fr = mats['fragile_red']
+    mw = mats['med_white']
+    tb = mats['tac_black']
+    dec = mats['decal_mat']
+
+    def kraft_box(name, size, loc, rot=(0, 0, 0), bevel=0.008):
+        o = p_box(name, size, loc, cb, rot=rot, bevel=bevel, seg=2)
+        return uv_rect(o, 0.54, 0.96, 0.04, 0.46, plane='BOX')
+
+    body = []
+    # Main hollow kraft parcel (0.68m X x 0.54m Y_depth x 0.46m Z_height, centered at x=-0.11, y=0.02)
+    mx, my = -0.11, 0.02
+    body.append(kraft_box("CB_MainFloor", (0.68, 0.54, 0.14), (mx, my, 0.07), bevel=0.010))
+    body.append(kraft_box("CB_WallF", (0.68, 0.032, 0.33), (mx, my - 0.254, 0.295), bevel=0.006))
+    body.append(kraft_box("CB_WallB", (0.68, 0.032, 0.33), (mx, my + 0.254, 0.295), bevel=0.006))
+    body.append(kraft_box("CB_WallL", (0.032, 0.48, 0.33), (mx - 0.324, my, 0.295), bevel=0.006))
+    body.append(kraft_box("CB_WallR", (0.032, 0.48, 0.33), (mx + 0.324, my, 0.295), bevel=0.006))
+
+    # Interior protective white EPE foam cushions & inner tech box visible when flaps lift!
+    body.append(p_box("CB_FoamL", (0.11, 0.42, 0.18), (mx - 0.23, my, 0.24), mw, bevel=0.008))
+    body.append(p_box("CB_FoamR", (0.11, 0.42, 0.18), (mx + 0.23, my, 0.24), mw, bevel=0.008))
+    body.append(p_box("CB_InnerTechBox", (0.32, 0.34, 0.16), (mx, my, 0.23), tb, bevel=0.010))
+
+    # Glossy tan BOPP packing tape bands + red FRAGILE corner tab + front barcode waybill decal
+    body.append(p_box("CB_SideTapeV", (0.70, 0.058, 0.28), (mx, my, 0.18), tp, bevel=0.003))
+    body.append(p_box("CB_FrontTape", (0.058, 0.012, 0.34), (mx, my - 0.268, 0.26), tp, bevel=0.002))
+    body.append(p_box("CB_FragileTabF", (0.13, 0.046, 0.075), (mx - 0.285, my - 0.252, 0.415), fr, bevel=0.004))
+    wb_f = p_box("CB_FrontWaybill", (0.23, 0.008, 0.17), (mx + 0.16, my - 0.270, 0.31), dec, bevel=0.001)
+    uv_rect(wb_f, 0.52, 0.98, 0.52, 0.98, plane='XZ')
+    body.append(wb_f)
+
+    # Smaller secondary side parcel (right) + leaning white/kraft padded bubble mailer (front-right)
+    sx, sy = 0.39, 0.06
+    s_rot = (0, 0, math.radians(-9))
+    body.append(kraft_box("CB_SideParcel", (0.32, 0.30, 0.25), (sx, sy, 0.125), rot=s_rot, bevel=0.010))
+    body.append(p_box("CB_SideParcelTape", (0.33, 0.048, 0.26), (sx, sy, 0.128), tp, rot=s_rot, bevel=0.003))
+    wb_s = p_box("CB_SideWaybill", (0.15, 0.12, 0.008), (sx + 0.02, sy, 0.253), dec, rot=s_rot, bevel=0.001)
+    uv_rect(wb_s, 0.52, 0.98, 0.52, 0.98, plane='XY')
+    body.append(wb_s)
+
+    m_rot = (math.radians(20), 0, math.radians(-12))
+    body.append(p_box("CB_BubbleMailer", (0.28, 0.038, 0.23), (0.35, -0.18, 0.115), mw, rot=m_rot, bevel=0.014, seg=2))
+    body.append(p_box("CB_MailerSeal", (0.27, 0.042, 0.032), (0.35, -0.145, 0.21), fr, rot=m_rot, bevel=0.003))
+
+    join_static_parts_pivoted("Prop_CourierBox_Body", body, parent_obj=root, pivot=(0.0, 0.0, 0.0), clamp_floor=True)
+
+    # Top cardboard flaps grouped under hinged Lid (pivoted at rear top carton crease)
+    lid_piv = (mx, my + 0.265, 0.460)
+    lid = []
+    lid.append(kraft_box("CB_FlapL", (0.334, 0.535, 0.022), (mx - 0.170, my, 0.470), bevel=0.005))
+    lid.append(kraft_box("CB_FlapR", (0.334, 0.535, 0.022), (mx + 0.170, my, 0.470), bevel=0.005))
+    lid.append(p_box("CB_TopSeamTape", (0.064, 0.542, 0.026), (mx, my, 0.471), tp, bevel=0.002))
+    lid.append(p_box("CB_TopCrossTape", (0.684, 0.058, 0.025), (mx, my, 0.471), tp, bevel=0.002))
+    wb_top = p_box("CB_TopWaybill", (0.22, 0.17, 0.008), (mx - 0.16, my - 0.08, 0.483), dec, bevel=0.001)
+    uv_rect(wb_top, 0.52, 0.98, 0.52, 0.98, plane='XY')
+    lid.append(wb_top)
+    lid.append(p_box("CB_TopFragile", (0.12, 0.075, 0.008), (mx + 0.19, my - 0.15, 0.483), fr, bevel=0.001))
+
+    join_static_parts_pivoted("Lid__CourierBox", lid, parent_obj=root, pivot=lid_piv)
+    return root
+
+
+def build_prop_weapon_case(mats):
+    """4. Prop_WeaponCase (重型武器箱): Long olive-drab & gunmetal ribbed Pelican rifle case (~1.46x0.42x0.68m) w/ 4 steel latches, orange tag & foam insert."""
+    root = make_prop_root("Prop_WeaponCase")
+    ol = mats['pelican_olive']
+    gm = mats['gunmetal']
+    tb = mats['tac_black']
+    st = mats['steel_bright']
+    vo = mats['vault_orange']
+    br = mats['brass']
+
+    body = []
+    # Lower Pelican rifle tub (~1.46 x 0.68m footprint, z=0..0.28m)
+    body.append(p_box("WC_LowerTub", (1.42, 0.64, 0.21), (0.0, 0.0, 0.105), ol, bevel=0.020, seg=2))
+    body.append(p_box("WC_WallF", (1.42, 0.048, 0.075), (0.0, -0.296, 0.24), ol, bevel=0.008))
+    body.append(p_box("WC_WallB", (1.42, 0.048, 0.075), (0.0, 0.296, 0.24), ol, bevel=0.008))
+    body.append(p_box("WC_WallL", (0.055, 0.58, 0.075), (-0.682, 0.0, 0.24), ol, bevel=0.008))
+    body.append(p_box("WC_WallR", (0.055, 0.58, 0.075), (0.682, 0.0, 0.24), ol, bevel=0.008))
+    body.append(p_box("WC_SealLip", (1.45, 0.67, 0.024), (0.0, 0.0, 0.278), tb, bevel=0.004))
+
+    # Structural lower ribs & corner guards
+    for rx in [-0.56, -0.34, -0.11, 0.11, 0.34, 0.56]:
+        body.append(p_box(f"WC_LowRib_{rx}", (0.058, 0.68, 0.265), (rx, 0.0, 0.135), gm if abs(rx) > 0.45 else ol, bevel=0.007))
+    for sx in [-0.70, 0.70]:
+        for sy in [-0.31, 0.31]:
+            body.append(p_box(f"WC_Corner_{sx}_{sy}", (0.075, 0.075, 0.28), (sx, sy, 0.14), gm, bevel=0.009))
+        body.append(p_box(f"WC_EndHandle_{sx}", (0.048, 0.24, 0.048), (sx * 1.035, 0.0, 0.19), tb, bevel=0.008))
+
+    # Front fold-out carry handle & orange ordnance hazard tag
+    body.append(p_box("WC_FrontHandle", (0.28, 0.062, 0.042), (0.0, -0.352, 0.18), tb, bevel=0.008))
+    body.append(p_box("WC_OrangeTag", (0.14, 0.018, 0.068), (-0.45, -0.342, 0.20), vo, bevel=0.003))
+
+    # Charcoal die-cut foam insert + dark carbine silhouette & brass rounds inside!
+    body.append(p_box("WC_CharcoalFoam", (1.30, 0.54, 0.036), (0.0, 0.0, 0.225), tb, bevel=0.006))
+    body.append(p_box("WC_InRifleBody", (0.58, 0.13, 0.038), (-0.06, 0.02, 0.252), gm, bevel=0.006))
+    body.append(p_cyl("WC_InRifleBarrel", 0.018, 0.016, 0.44, (0.38, 0.04, 0.254), st, verts=12, rot=(0, math.pi / 2, 0)))
+    body.append(p_box("WC_InOptic", (0.16, 0.055, 0.045), (-0.08, 0.10, 0.256), gm, bevel=0.005))
+    for mx in [-0.46, -0.34]:
+        body.append(p_box(f"WC_InMag_{mx}", (0.075, 0.17, 0.032), (mx, -0.10, 0.250), br, rot=(0, 0, math.radians(10)), bevel=0.004))
+
+    join_static_parts_pivoted("Prop_WeaponCase_Body", body, parent_obj=root, pivot=(0.0, 0.0, 0.0), clamp_floor=True)
+
+    # Hinged ribbed top Lid w/ 4 brushed-steel latches & upper charcoal foam
+    lid_piv = (0.0, 0.335, 0.284)
+    lid = []
+    lid.append(p_box("WC_LidShell", (1.42, 0.64, 0.122), (0.0, 0.0, 0.350), ol, bevel=0.020, seg=2))
+    lid.append(p_box("WC_LidUpperFoam", (1.28, 0.52, 0.022), (0.0, 0.0, 0.292), tb, bevel=0.004))
+    for rx in [-0.56, -0.34, -0.11, 0.11, 0.34, 0.56]:
+        lid.append(p_box(f"WC_TopRib_{rx}", (0.058, 0.68, 0.132), (rx, 0.0, 0.354), gm if abs(rx) > 0.45 else ol, bevel=0.007))
+    # 4 steel front latches
+    for lx in [-0.48, -0.19, 0.19, 0.48]:
+        lid.append(p_box(f"WC_Latch_{lx}", (0.068, 0.032, 0.118), (lx, -0.338, 0.292), st, bevel=0.005))
+    lid.append(p_box("WC_TopSpecPlate", (0.34, 0.18, 0.012), (0.0, -0.04, 0.416), gm, bevel=0.003, plate_uv=True))
+    lid.append(p_box("WC_TopOrangeStripe", (0.22, 0.045, 0.014), (0.44, -0.18, 0.416), vo, bevel=0.002))
+
+    join_static_parts_pivoted("Lid__WeaponCase", lid, parent_obj=root, pivot=lid_piv)
+    return root
+
+
+def build_prop_workstation_pc(mats):
+    """5. Prop_WorkstationPC (加密机箱电脑): Field desk + ruggedized aluminum full-tower PC (~0.95x0.92x0.68m) w/ cyan fan rings, dual monitors, keyboard & hinged Door."""
+    root = make_prop_root("Prop_WorkstationPC")
+    al = mats['pc_aluminum']
+    gm = mats['gunmetal']
+    tb = mats['tac_black']
+    st = mats['steel_bright']
+    gl = mats['pc_glass']
+    cy = mats['pc_cyan']
+    scr = mats['decal_screen']
+    vo = mats['vault_orange']
+
+    body = []
+    # Tactical field desk frame on left/center (x in [-0.47..+0.14], z=0..0.54m)
+    dx = -0.165
+    for lx in [-0.44, 0.11]:
+        for ly in [-0.28, 0.26]:
+            body.append(p_box(f"PC_DeskLeg_{lx}_{ly}", (0.048, 0.048, 0.52), (lx, ly, 0.26), gm, bevel=0.005))
+            body.append(p_box(f"PC_LegFoot_{lx}_{ly}", (0.072, 0.072, 0.024), (lx, ly, 0.012), tb, bevel=0.004))
+        body.append(p_box(f"PC_SideBrace_{lx}", (0.036, 0.52, 0.042), (lx, -0.01, 0.14), tb, bevel=0.004))
+    body.append(p_box("PC_DeskTop", (0.64, 0.64, 0.044), (dx, -0.01, 0.535), gm, bevel=0.008, plate_uv=True))
+    body.append(p_box("PC_DeskBumper", (0.66, 0.028, 0.048), (dx, -0.33, 0.535), vo, bevel=0.004))
+
+    # Dual angled ruggedized monitors w/ glowing cyan telemetry HUD screens (facing -Y_blender = +Z_three)
+    body.append(p_cyl("PC_DualStandPole", 0.026, 0.030, 0.26, (dx, 0.16, 0.67), tb, verts=12))
+    body.append(p_box("PC_StandBase", (0.22, 0.16, 0.022), (dx, 0.15, 0.562), tb, bevel=0.004))
+    for side, mx, yaw_deg in [("L", dx - 0.155, -14.0), ("R", dx + 0.155, 14.0)]:
+        m_rot = (math.radians(-6), 0.0, math.radians(yaw_deg))
+        body.append(p_box(f"PC_MonFrame_{side}", (0.30, 0.036, 0.22), (mx, 0.09, 0.78), tb, rot=m_rot, bevel=0.007))
+        body.append(p_box(f"PC_MonHood_{side}", (0.31, 0.065, 0.016), (mx, 0.07, 0.892), gm, rot=m_rot, bevel=0.003))
+        m_scr = p_box(f"PC_MonScreen_{side}", (0.268, 0.008, 0.184), (mx, 0.070, 0.78), scr, rot=m_rot, bevel=0.001)
+        uv_rect(m_scr, 0.02, 0.48, 0.02, 0.48, plane='XZ')
+        body.append(m_scr)
+
+    # Backlit tactical tenkeyless keyboard deck & rugged mouse
+    kb_rot = (math.radians(5), 0, 0)
+    body.append(p_box("PC_KeyboardBase", (0.34, 0.15, 0.022), (dx - 0.04, -0.15, 0.566), tb, rot=kb_rot, bevel=0.004))
+    body.append(p_box("PC_KeyboardGlow", (0.31, 0.11, 0.010), (dx - 0.04, -0.15, 0.578), cy, rot=kb_rot, bevel=0.002))
+    body.append(p_box("PC_Keycaps", (0.30, 0.105, 0.012), (dx - 0.04, -0.15, 0.581), gm, rot=kb_rot, bevel=0.003))
+    body.append(p_box("PC_MousePad", (0.16, 0.18, 0.008), (dx + 0.21, -0.15, 0.560), tb, bevel=0.002))
+    body.append(p_box("PC_Mouse", (0.062, 0.105, 0.032), (dx + 0.21, -0.15, 0.574), gm, bevel=0.010, seg=2))
+
+    # Ruggedized brushed-aluminum Full-Tower Workstation PC on right (x in [+0.15..+0.47], z=0..0.66m)
+    px = 0.31
+    body.append(p_box("PC_TowerSkid", (0.33, 0.60, 0.045), (px, 0.0, 0.0225), tb, bevel=0.006))
+    body.append(p_box("PC_TowerFloor", (0.31, 0.58, 0.055), (px, 0.0, 0.065), al, bevel=0.008, plate_uv=True))
+    body.append(p_box("PC_TowerTop", (0.31, 0.58, 0.065), (px, 0.0, 0.615), al, bevel=0.010, seg=2, plate_uv=True))
+    body.append(p_box("PC_TowerLeftWall", (0.042, 0.56, 0.52), (px - 0.134, 0.0, 0.34), al, bevel=0.006, plate_uv=True))
+    body.append(p_box("PC_TowerRearWall", (0.31, 0.055, 0.52), (px, 0.262, 0.34), gm, bevel=0.006))
+    body.append(p_box("PC_TowerFrontFascia", (0.31, 0.065, 0.56), (px, -0.262, 0.34), tb, bevel=0.010, seg=2))
+    for hx in [px - 0.11, px + 0.11]:
+        body.append(p_box(f"PC_TopCarryHandle_{hx}", (0.032, 0.42, 0.045), (hx, 0.0, 0.665), gm, bevel=0.006))
+
+    # 2 glowing cyan front cooling fan rings (facing -Y_blender = +Z_three)
+    for fz in [0.22, 0.45]:
+        body.append(p_cyl(f"PC_FanGlow_{fz}", 0.096, 0.096, 0.018, (px, -0.292, fz), cy, verts=20, rot=(math.pi / 2, 0, 0), bevel=0.002))
+        body.append(p_cyl(f"PC_FanInnerDark_{fz}", 0.072, 0.072, 0.022, (px, -0.294, fz), tb, verts=18, rot=(math.pi / 2, 0, 0)))
+        body.append(p_cyl(f"PC_FanHub_{fz}", 0.026, 0.026, 0.026, (px, -0.296, fz), st, verts=12, rot=(math.pi / 2, 0, 0)))
+
+    # Internal motherboard, GPU shroud & glowing cyan RAM modules visible when side Door swings open!
+    body.append(p_box("PC_MoboTray", (0.022, 0.44, 0.44), (px - 0.08, 0.0, 0.34), tb, bevel=0.003))
+    body.append(p_box("PC_GPUCard", (0.14, 0.32, 0.068), (px + 0.01, 0.02, 0.28), al, bevel=0.006))
+    body.append(p_box("PC_GPUGlowBar", (0.018, 0.26, 0.016), (px + 0.082, 0.02, 0.295), cy, bevel=0.002))
+    body.append(p_cyl("PC_CPUCooler", 0.055, 0.055, 0.075, (px - 0.02, -0.04, 0.44), cy, verts=14, rot=(0, math.pi / 2, 0)))
+    for ry in [-0.14, -0.115]:
+        body.append(p_box(f"PC_RAMStick_{ry}", (0.045, 0.012, 0.11), (px - 0.03, ry, 0.44), cy, bevel=0.002))
+
+    join_static_parts_pivoted("Prop_WorkstationPC_Body", body, parent_obj=root, pivot=(0.0, 0.0, 0.0), clamp_floor=True)
+
+    # Hinged tempered-glass & aluminum side-panel Door on right exterior face (+X),
+    # pivoted at FRONT vertical edge (+0.462, -0.24, 0.34) extending back to +0.24 (dz_three < 0)
+    # so Door.rotation.y = -1.25 swings 72 deg OUTWARD to +X without touching the desk!
+    door_piv = (px + 0.152, -0.235, 0.34)
+    door = []
+    door.append(p_box("PC_PanelFrameT", (0.024, 0.49, 0.046), (px + 0.152, 0.005, 0.562), al, bevel=0.004))
+    door.append(p_box("PC_PanelFrameB", (0.024, 0.49, 0.046), (px + 0.152, 0.005, 0.118), al, bevel=0.004))
+    door.append(p_box("PC_PanelFrameF", (0.024, 0.048, 0.48), (px + 0.152, -0.216, 0.34), al, bevel=0.004))
+    door.append(p_box("PC_PanelFrameR", (0.024, 0.048, 0.48), (px + 0.152, 0.226, 0.34), al, bevel=0.004))
+    door.append(p_box("PC_TemperedWindow", (0.014, 0.40, 0.40), (px + 0.150, 0.005, 0.34), gl, bevel=0.002))
+    door.append(p_box("PC_PanelLatch", (0.028, 0.042, 0.11), (px + 0.162, 0.21, 0.34), st, bevel=0.004))
+
+    join_static_parts_pivoted("Door__WorkstationPC", door, parent_obj=root, pivot=door_piv)
+    return root
+
+
+def build_prop_tac_locker(mats):
+    """6. Prop_TacLocker (战术储物柜): Tall slate-steel industrial locker (~0.82x1.78x0.62m) w/ louvered vents, ID card holder, jacket hem inside & hinged Door."""
+    root = make_prop_root("Prop_TacLocker")
+    sl = mats['locker_slate']
+    gm = mats['gunmetal']
+    tb = mats['tac_black']
+    st = mats['steel_bright']
+    bdu = mats['guard_bdu']
+    vest = mats['guard_vest']
+    mw = mats['med_white']
+    hz = mats['hazard']
+
+    body = []
+    # Plinth legs & hollow 0.82 x 0.62 x 1.78m slate-steel locker cabinet
+    for lx in [-0.36, 0.36]:
+        for ly in [-0.26, 0.26]:
+            body.append(p_box(f"TL_Foot_{lx}_{ly}", (0.085, 0.085, 0.065), (lx, ly, 0.0325), tb, bevel=0.006))
+    body.append(p_box("TL_Floor", (0.82, 0.60, 0.055), (0.0, 0.01, 0.085), sl, bevel=0.008, plate_uv=True))
+    body.append(p_box("TL_Roof", (0.84, 0.62, 0.065), (0.0, 0.0, 1.747), sl, bevel=0.010, seg=2, plate_uv=True))
+    body.append(p_box("TL_BackWall", (0.82, 0.048, 0.64 + 1.00), (0.0, 0.286, 0.915), sl, bevel=0.008, plate_uv=True))
+    body.append(p_box("TL_LeftWall", (0.048, 0.58, 1.64), (-0.386, 0.01, 0.915), sl, bevel=0.008, plate_uv=True))
+    body.append(p_box("TL_RightWall", (0.048, 0.58, 1.64), (0.386, 0.01, 0.915), sl, bevel=0.008, plate_uv=True))
+    body.append(p_box("TL_HeaderTrim", (0.82, 0.045, 0.075), (0.0, -0.285, 1.69), gm, bevel=0.005))
+    body.append(p_box("TL_BaseHazard", (0.82, 0.035, 0.055), (0.0, -0.292, 0.085), hz, bevel=0.003))
+
+    # Interior shelf, hanging olive tactical field jacket torso/hem & coyote MOLLE ammo pouch!
+    body.append(p_box("TL_UpperShelf", (0.72, 0.50, 0.026), (0.0, 0.02, 1.38), gm, bevel=0.004))
+    body.append(p_sphere("TL_ShelfHelm", 0.135, (-0.15, 0.0, 1.48), mats['guard_helm'], scale=(0.95, 1.08, 0.82), u_seg=14, v_seg=10))
+    body.append(p_box("TL_ShelfAmmoTin", (0.20, 0.26, 0.14), (0.16, 0.02, 1.46), mats['pelican_olive'], bevel=0.008))
+    body.append(p_cyl("TL_CoatRod", 0.012, 0.012, 0.70, (0.0, 0.02, 1.32), st, verts=10, rot=(0, math.pi / 2, 0)))
+
+    # Hanging olive tactical jacket & lower pouch visible when door swings open
+    body.append(p_box("TL_JacketShoulders", (0.42, 0.16, 0.22), (-0.06, 0.02, 1.15), bdu, rot=(0, 0, math.radians(5)), bevel=0.032, seg=2))
+    body.append(p_box("TL_JacketHem", (0.38, 0.18, 0.44), (-0.06, 0.02, 0.86), bdu, rot=(0, 0, math.radians(4)), bevel=0.030, seg=2))
+    body.append(p_box("TL_JacketPocket", (0.14, 0.045, 0.15), (-0.12, -0.07, 0.82), vest, bevel=0.012))
+    body.append(p_box("TL_FloorMolleBag", (0.32, 0.26, 0.22), (0.14, -0.02, 0.22), vest, rot=(0, 0, math.radians(-10)), bevel=0.024, seg=2))
+
+    join_static_parts_pivoted("Prop_TacLocker_Body", body, parent_obj=root, pivot=(0.0, 0.0, 0.0), clamp_floor=True)
+
+    # Hinged front slate-steel Door (pivoted at front-left vertical seam so Door.rotation.y = -1.25 swings 72 deg OUTWARD!)
+    door_piv = (-0.365, -0.292, 0.90)
+    door = []
+    door.append(p_box("TL_DoorPanel", (0.72, 0.032, 1.54), (0.0, -0.288, 0.89), sl, bevel=0.008, plate_uv=True))
+    door.append(p_box("TL_DoorStiffener", (0.58, 0.014, 1.42), (0.0, -0.272, 0.89), gm, bevel=0.004))
+
+    # Upper & lower stacks of sculpted louvered air vents
+    for vz_base in [1.44, 0.36]:
+        for vi in range(5):
+            door.append(p_box(
+                f"TL_Louver_{vz_base}_{vi}", (0.44, 0.022, 0.022),
+                (0.0, -0.306, vz_base + vi * 0.036), gm, rot=(math.radians(28), 0, 0), bevel=0.003
+            ))
+
+    # ID card holder & personnel badge + recessed chrome handle
+    door.append(p_box("TL_IDFrame", (0.18, 0.016, 0.11), (0.0, -0.306, 1.24), st, bevel=0.003))
+    door.append(p_box("TL_IDCard", (0.15, 0.010, 0.082), (0.0, -0.312, 1.24), mw, bevel=0.001))
+    door.append(p_box("TL_LatchRecess", (0.068, 0.024, 0.22), (0.285, -0.302, 0.92), tb, bevel=0.004))
+    door.append(p_box("TL_ChromeHandle", (0.026, 0.036, 0.14), (0.285, -0.316, 0.92), st, bevel=0.004))
+
+    join_static_parts_pivoted("Door__TacLocker", door, parent_obj=root, pivot=door_piv)
+    return root
+
+
+def build_prop_airdrop_pod(mats):
+    """7. Prop_AirdropPod (战略空投舱): Octagonal high-vis orange & gunmetal drop pod (~1.24x1.32x1.24m) w/ hazard stripes, nylon straps, amber beacon & pop-up Lid."""
+    root = make_prop_root("Prop_AirdropPod")
+    vo = mats['vault_orange']
+    gm = mats['gunmetal']
+    tb = mats['tac_black']
+    st = mats['steel_bright']
+    hz = mats['hazard']
+    ol = mats['pelican_olive']
+    amb = mats['beacon_amber']
     led = mats['led_teal']
 
-    parts.append(p_box("SC_Tub", (1.20, 0.70, 0.38), (0, 0, 0.195), ol, bevel=0.022, seg=2))
-    parts.append(p_box("SC_Gasket", (1.23, 0.73, 0.036), (0, 0, 0.395), tb, bevel=0.006))
-    parts.append(p_box("SC_Lid", (1.20, 0.70, 0.135), (0, 0, 0.475), ol, bevel=0.022, seg=2))
+    oct_rot = (0.0, 0.0, math.pi / 8.0)
+    body = []
+    # Heavy octagonal shock-absorbing landing base (~1.24 x 1.24m footprint, z=0..0.15m)
+    body.append(p_cyl("AP_ShockBase", 0.62, 0.58, 0.14, (0.0, 0.0, 0.07), gm, verts=8, rot=oct_rot, bevel=0.012))
+    # 4 yellow/black hazard-striped corner outrigger bumpers
+    for bi in range(4):
+        ang = math.radians(bi * 90.0 + 45.0)
+        bx, by = math.cos(ang) * 0.52, math.sin(ang) * 0.52
+        body.append(p_box(f"AP_Outrigger_{bi}", (0.24, 0.18, 0.15), (bx, by, 0.075), hz, rot=(0, 0, ang), bevel=0.010))
 
-    for sx in [-0.46, -0.16, 0.16, 0.46]:
-        parts.append(p_box(f"SC_Rib_{sx}", (0.065, 0.74, 0.535), (sx, 0, 0.2675), tb if abs(sx) > 0.3 else ol, bevel=0.008))
-    for sx in [-0.56, 0.56]:
-        parts.append(p_box(f"SC_SideHandle_{sx}", (0.055, 0.26, 0.055), (sx * 1.06, 0, 0.30), tb, bevel=0.008))
+    # High-visibility strategic orange octagonal armored cargo hull (z=0.14..1.00m)
+    body.append(p_cyl("AP_OrangeHull", 0.54, 0.52, 0.78, (0.0, 0.0, 0.53), vo, verts=8, rot=oct_rot, bevel=0.016))
+    body.append(p_cyl("AP_MidArmorBand", 0.555, 0.555, 0.11, (0.0, 0.0, 0.54), gm, verts=8, rot=oct_rot, bevel=0.008))
+    body.append(p_cyl("AP_UpperCollar", 0.55, 0.53, 0.10, (0.0, 0.0, 0.96), gm, verts=8, rot=oct_rot, bevel=0.010))
 
-    parts.append(p_box("SC_TopPlate", (0.54, 0.32, 0.016), (0, 0, 0.542), st, bevel=0.004, plate_uv=True))
+    # Interior cargo bay shelf visible at z=0.98..1.02m when Lid pops up (+0.18y) OR hinges open (-1.12rx)!
+    body.append(p_cyl("AP_CargoBayWell", 0.44, 0.44, 0.05, (0.0, 0.0, 1.00), tb, verts=8, rot=oct_rot, bevel=0.004))
+    body.append(p_box("AP_CargoPackA", (0.34, 0.24, 0.09), (-0.12, -0.06, 1.02), ol, bevel=0.010))
+    body.append(p_box("AP_CargoPackB", (0.24, 0.28, 0.085), (0.16, 0.06, 1.02), gm, bevel=0.010))
+    body.append(p_box("AP_CargoTealCore", (0.14, 0.14, 0.035), (0.02, -0.16, 1.035), led, bevel=0.004))
+
+    # 4 heavy vertical black nylon harness straps + steel parachute D-ring shackles
+    for si in range(4):
+        ang = math.radians(si * 90.0)
+        sx, sy = math.cos(ang) * 0.515, math.sin(ang) * 0.515
+        body.append(p_box(f"AP_NylonStrap_{si}", (0.085, 0.034, 0.82), (sx, sy, 0.55), tb, rot=(0, 0, ang + math.pi / 2), bevel=0.004))
+        body.append(p_box(f"AP_Buckle_{si}", (0.10, 0.048, 0.065), (sx, sy, 0.94), st, rot=(0, 0, ang + math.pi / 2), bevel=0.004))
+    body.append(p_box("AP_FrontLED", (0.26, 0.024, 0.048), (0.0, -0.525, 0.54), amb, bevel=0.003))
+
+    join_static_parts_pivoted("Prop_AirdropPod_Body", body, parent_obj=root, pivot=(0.0, 0.0, 0.0), clamp_floor=True)
+
+    # Pop-up / Rear-hinged octagonal top Lid crowned w/ roll-cage & glowing amber beacon (z_top ~ 1.32m)
+    lid_piv = (0.0, 0.48, 1.02)
+    lid = []
+    lid.append(p_cyl("AP_LidInnerLiner", 0.51, 0.51, 0.024, (0.0, 0.0, 1.024), gm, verts=8, rot=oct_rot, bevel=0.004))
+    lid.append(p_cyl("AP_LidHazardRim", 0.555, 0.545, 0.048, (0.0, 0.0, 1.048), hz, verts=8, rot=oct_rot, bevel=0.006))
+    lid.append(p_cyl("AP_LidDome", 0.53, 0.36, 0.13, (0.0, 0.0, 1.13), vo, verts=8, rot=oct_rot, bevel=0.014))
+    lid.append(p_cyl("AP_BeaconBase", 0.16, 0.14, 0.048, (0.0, 0.0, 1.21), gm, verts=12, bevel=0.005))
+    lid.append(p_sphere("AP_AmberBeacon", 0.082, (0.0, 0.0, 1.255), amb, u_seg=16, v_seg=12))
+    for ci in range(2):
+        lid.append(p_box(f"AP_BeaconGuard_{ci}", (0.24, 0.024, 0.11), (0.0, 0.0, 1.265), st, rot=(0, 0, ci * math.pi / 2), bevel=0.004))
+
+    join_static_parts_pivoted("Lid__AirdropPod", lid, parent_obj=root, pivot=lid_piv)
+    return root
+
+
+def build_prop_supply_case(mats):
+    """8. Prop_SupplyCase (工业物资箱): Upgraded yellow/gunmetal port mechanics crate (1.24x0.55x0.74m, z_top~0.548m for caseStencil) w/ hazard stripes & hinged Lid."""
+    root = make_prop_root("Prop_SupplyCase")
+    yw = mats['ind_yellow']
+    gm = mats['gunmetal']
+    tb = mats['tac_black']
+    st = mats['steel_bright']
+    hz = mats['hazard']
+    led = mats['led_teal']
+
+    body = []
+    # Heavy industrial yellow & gunmetal lower crate tub (1.24 x 0.74m footprint, z=0..0.40m)
+    body.append(p_box("SC_SkidRails", (1.22, 0.72, 0.055), (0.0, 0.0, 0.0275), gm, bevel=0.008))
+    body.append(p_box("SC_LowerTub", (1.18, 0.68, 0.27), (0.0, 0.0, 0.185), yw, bevel=0.020, seg=2, plate_uv=True))
+    body.append(p_box("SC_WallF", (1.18, 0.052, 0.085), (0.0, -0.314, 0.35), yw, bevel=0.008))
+    body.append(p_box("SC_WallB", (1.18, 0.052, 0.085), (0.0, 0.314, 0.35), yw, bevel=0.008))
+    body.append(p_box("SC_WallL", (0.055, 0.60, 0.085), (-0.562, 0.0, 0.35), yw, bevel=0.008))
+    body.append(p_box("SC_WallR", (0.055, 0.60, 0.085), (0.562, 0.0, 0.35), yw, bevel=0.008))
+    body.append(p_box("SC_Gasket", (1.22, 0.72, 0.028), (0.0, 0.0, 0.394), tb, bevel=0.005))
+
+    # Hazard stripe side bands, 4 reinforced corner bumpers & side handles
+    for sx in [-0.44, 0.44]:
+        body.append(p_box(f"SC_HazardBand_{sx}", (0.11, 0.71, 0.35), (sx, 0.0, 0.21), hz, bevel=0.006))
+    for rx in [-0.16, 0.16]:
+        body.append(p_box(f"SC_MidRib_{rx}", (0.062, 0.72, 0.37), (rx, 0.0, 0.205), gm, bevel=0.007))
+    for sx in [-0.58, 0.58]:
+        for sy in [-0.33, 0.33]:
+            body.append(p_box(f"SC_CornerBumper_{sx}_{sy}", (0.085, 0.085, 0.40), (sx, sy, 0.20), tb, bevel=0.010))
+        body.append(p_box(f"SC_SideHandle_{sx}", (0.055, 0.26, 0.055), (sx * 1.03, 0.0, 0.28), tb, bevel=0.008))
+
+    # Recessed mechanics tool-tray interior + teal LED status bars
+    body.append(p_box("SC_InToolTray", (1.04, 0.54, 0.028), (0.0, 0.0, 0.325), tb, bevel=0.004))
+    body.append(p_box("SC_InPartsBox", (0.34, 0.28, 0.052), (-0.26, 0.02, 0.355), gm, bevel=0.006))
+    body.append(p_cyl("SC_InTorqueBar", 0.018, 0.018, 0.42, (0.20, -0.06, 0.352), st, verts=10, rot=(0, math.pi / 2, math.radians(12))))
+    body.append(p_box("SC_InPowerCell", (0.18, 0.16, 0.042), (0.24, 0.10, 0.352), led, bevel=0.004))
     for sy in [-1, 1]:
-        for lx in [-0.31, 0.31]:
-            parts.append(p_box(f"SC_Latch_{sy}_{lx}", (0.088, 0.034, 0.135), (lx, sy * 0.365, 0.385), st, bevel=0.005))
-        parts.append(p_box(f"SC_LEDFrame_{sy}", (0.36, 0.026, 0.068), (0, sy * 0.366, 0.42), tb, bevel=0.004))
-        parts.append(p_box(f"SC_LEDBar_{sy}", (0.31, 0.018, 0.040), (0, sy * 0.372, 0.42), led, bevel=0.002))
+        body.append(p_box(f"SC_LEDFrame_{sy}", (0.34, 0.026, 0.058), (0.0, sy * 0.356, 0.35), tb, bevel=0.004))
+        body.append(p_box(f"SC_LEDBar_{sy}", (0.29, 0.018, 0.032), (0.0, sy * 0.362, 0.35), led, bevel=0.002))
 
-    return join_static_parts("Prop_SupplyCase", parts)
+    join_static_parts_pivoted("Prop_SupplyCase_Body", body, parent_obj=root, pivot=(0.0, 0.0, 0.0), clamp_floor=True)
+
+    # Hinged yellow/gunmetal upper Lid (z_top = 0.548m so coast.js caseStencil at y=0.551 sits flush!)
+    lid_piv = (0.0, 0.35, 0.402)
+    lid = []
+    lid.append(p_box("SC_LidShell", (1.18, 0.68, 0.128), (0.0, 0.0, 0.472), yw, bevel=0.020, seg=2, plate_uv=True))
+    for rx in [-0.44, -0.16, 0.16, 0.44]:
+        lid.append(p_box(f"SC_LidRib_{rx}", (0.065, 0.72, 0.136), (rx, 0.0, 0.474), gm, bevel=0.007))
+    for sx in [-0.58, 0.58]:
+        for sy in [-0.33, 0.33]:
+            lid.append(p_box(f"SC_LidCorner_{sx}_{sy}", (0.085, 0.085, 0.140), (sx, sy, 0.474), tb, bevel=0.009))
+    lid.append(p_box("SC_TopPlate", (0.56, 0.34, 0.014), (0.0, 0.0, 0.541), gm, bevel=0.004, plate_uv=True))
+    for sy in [-1, 1]:
+        for lx in [-0.30, 0.30]:
+            lid.append(p_box(f"SC_Latch_{sy}_{lx}", (0.084, 0.032, 0.124), (lx, sy * 0.362, 0.405), st, bevel=0.005))
+
+    join_static_parts_pivoted("Lid__SupplyCase", lid, parent_obj=root, pivot=lid_piv)
+    return root
+
+
+def build_prop_boss_crate(mats):
+    """9. Prop_BossCrate (首领重装战利品): Exclusive black-gunmetal, crimson & gold armored Boss war-chest (~1.32x0.56x0.82m) w/ skull/star gold clasps & hinged Lid."""
+    root = make_prop_root("Prop_BossCrate")
+    bp = mats['boss_plate']
+    cr = mats['boss_crimson']
+    gd = mats['boss_gold']
+    tb = mats['tac_black']
+    vg = mats['boss_visor_glow']
+
+    body = []
+    # Armored black-gunmetal & crimson war-chest hull (~1.32 x 0.82m footprint, z=0..0.40m)
+    body.append(p_box("BC_ArmoredSkid", (1.30, 0.80, 0.062), (0.0, 0.0, 0.031), tb, bevel=0.010))
+    body.append(p_box("BC_HullCore", (1.24, 0.74, 0.27), (0.0, 0.0, 0.195), bp, bevel=0.022, seg=2, plate_uv=True))
+    body.append(p_box("BC_WallF", (1.24, 0.058, 0.085), (0.0, -0.341, 0.358), bp, bevel=0.008))
+    body.append(p_box("BC_WallB", (1.24, 0.058, 0.085), (0.0, 0.341, 0.358), bp, bevel=0.008))
+    body.append(p_box("BC_WallL", (0.058, 0.64, 0.085), (-0.591, 0.0, 0.358), bp, bevel=0.008))
+    body.append(p_box("BC_WallR", (0.058, 0.64, 0.085), (0.591, 0.0, 0.358), bp, bevel=0.008))
+    body.append(p_box("BC_GoldBeltTrim", (1.27, 0.77, 0.026), (0.0, 0.0, 0.398), gd, bevel=0.004))
+
+    # Crimson ballistic armor flank shields, 4 heavy bastion corners & gold carry handles
+    for sy in [-1, 1]:
+        body.append(p_box(f"BC_CrimsonShield_{sy}", (0.76, 0.028, 0.24), (0.0, sy * 0.376, 0.21), cr, bevel=0.008, plate_uv=True))
+        body.append(p_box(f"BC_VisorGlow_{sy}", (0.28, 0.016, 0.024), (0.0, sy * 0.390, 0.33), vg, bevel=0.002))
+    for sx in [-0.61, 0.61]:
+        for sy in [-0.36, 0.36]:
+            body.append(p_box(f"BC_CornerBastion_{sx}_{sy}", (0.10, 0.10, 0.40), (sx, sy, 0.205), cr, bevel=0.012))
+            body.append(p_box(f"BC_CornerGoldCap_{sx}_{sy}", (0.108, 0.108, 0.036), (sx, sy, 0.055), gd, bevel=0.005))
+        body.append(p_box(f"BC_GoldHandle_{sx}", (0.055, 0.28, 0.052), (sx * 1.05, 0.0, 0.26), gd, bevel=0.008))
+
+    # Interior crimson velvet vault tray w/ gold bullion ingots, brass LMG belt & glowing Boss core!
+    body.append(p_box("BC_InVaultTray", (1.10, 0.60, 0.030), (0.0, 0.0, 0.33), cr, bevel=0.004))
+    for gx in [-0.36, -0.22, -0.08]:
+        body.append(p_box(f"BC_InBullion_{gx}", (0.095, 0.24, 0.048), (gx, -0.04, 0.362), gd, rot=(0, 0, math.radians(5)), bevel=0.008))
+    body.append(p_box("BC_InAmmoBox", (0.30, 0.26, 0.065), (0.28, 0.04, 0.368), bp, bevel=0.008))
+    body.append(p_box("BC_InBossCore", (0.16, 0.16, 0.038), (0.05, 0.14, 0.362), vg, bevel=0.004))
+
+    join_static_parts_pivoted("Prop_BossCrate_Body", body, parent_obj=root, pivot=(0.0, 0.0, 0.0), clamp_floor=True)
+
+    # Hinged armored Boss war-chest Lid w/ crimson SAPI crest, sculpted gold skull/star clasps & visor glow
+    lid_piv = (0.0, 0.38, 0.406)
+    lid = []
+    lid.append(p_box("BC_LidArmor", (1.24, 0.74, 0.132), (0.0, 0.0, 0.478), bp, bevel=0.022, seg=2, plate_uv=True))
+    lid.append(p_sapi_plate("BC_TopCrimsonCrest", 0.72, 0.028, 0.48, (0.0, 0.0, 0.548), cr, rot=(math.pi / 2, 0, 0), bow_y=0.012))
+    for rx in [-0.44, 0.44]:
+        lid.append(p_box(f"BC_LidGoldStrut_{rx}", (0.058, 0.77, 0.142), (rx, 0.0, 0.480), gd, bevel=0.006))
+
+    # Top sculpted gold Boss Star & Skull medallion
+    for ang_d in [0.0, 45.0]:
+        lid.append(p_box(f"BC_TopStar_{ang_d}", (0.19, 0.19, 0.018), (0.0, 0.0, 0.560), gd, rot=(0, 0, math.radians(ang_d)), bevel=0.003))
+    lid.append(p_sphere("BC_TopSkullDome", 0.056, (0.0, 0.02, 0.566), gd, scale=(0.92, 1.12, 0.48), u_seg=14, v_seg=10))
+
+    # Front heavy gold skull/star locking clasps (facing -Y_blender = +Z_three)
+    for lx in [-0.34, 0.34]:
+        lid.append(p_box(f"BC_GoldClasp_{lx}", (0.095, 0.038, 0.138), (lx, -0.384, 0.415), gd, bevel=0.006))
+        lid.append(p_box(f"BC_ClaspStar_{lx}", (0.052, 0.016, 0.052), (lx, -0.404, 0.415), cr, rot=(0, math.radians(45), 0), bevel=0.002))
+    lid.append(p_box("BC_CenterCrestEscutcheon", (0.16, 0.036, 0.15), (0.0, -0.384, 0.425), gd, bevel=0.006))
+    lid.append(p_sphere("BC_FrontSkull", 0.044, (0.0, -0.404, 0.438), bp, scale=(0.88, 0.55, 1.05), u_seg=12, v_seg=10))
+    lid.append(p_box("BC_FrontSkullJaw", (0.044, 0.022, 0.032), (0.0, -0.406, 0.398), gd, bevel=0.003))
+    lid.append(p_box("BC_FrontSkullEyes", (0.054, 0.014, 0.014), (0.0, -0.420, 0.442), vg, bevel=0.002))
+
+    join_static_parts_pivoted("Lid__BossCrate", lid, parent_obj=root, pivot=lid_piv)
+    return root
 
 
 def build_prop_core_safe(mats):
@@ -2698,11 +3525,49 @@ def author_all_animations(arm_obj, ref_mesh_obj=None):
 # =============================================================================
 # 8. MAIN BUILD & GLTF 2.0 EXPORT
 # =============================================================================
+def normalize_glb_hinge_names(glb_path):
+    """Renames Blender-unique 'Lid__*' -> 'Lid' and 'Door__*' -> 'Door' inside the GLB JSON chunk."""
+    with open(glb_path, "rb") as fh:
+        raw = fh.read()
+    magic, ver, _total = struct.unpack_from("<III", raw, 0)
+    if magic != 0x46546C67:
+        raise RuntimeError("Invalid GLB header magic")
+    j_len, j_type = struct.unpack_from("<II", raw, 12)
+    j_bytes = raw[20:20 + j_len]
+    rest = raw[20 + j_len:]
+    gltf = json.loads(j_bytes.decode("utf-8"))
+    renamed = 0
+    for nd in gltf.get("nodes", []):
+        nm = nd.get("name", "")
+        if nm.startswith("Lid__"):
+            nd["name"] = "Lid"
+            renamed += 1
+        elif nm.startswith("Door__"):
+            nd["name"] = "Door"
+            renamed += 1
+    new_j = json.dumps(gltf, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    pad = (4 - (len(new_j) % 4)) % 4
+    if pad:
+        new_j += b" " * pad
+    total_len = 12 + 8 + len(new_j) + len(rest)
+    out = struct.pack("<III", magic, ver, total_len) + struct.pack("<II", len(new_j), j_type) + new_j + rest
+    with open(glb_path, "wb") as fh:
+        fh.write(out)
+    return renamed
+
+
+def count_tree_verts(root_obj):
+    tot = len(root_obj.data.vertices) if getattr(root_obj, "data", None) and hasattr(root_obj.data, "vertices") else 0
+    for ch in root_obj.children:
+        tot += count_tree_verts(ch)
+    return tot
+
+
 def main():
     os.makedirs(os.path.dirname(OUT_GLB), exist_ok=True)
     reset_scene()
 
-    print("[1/5] Baking 512x512 weathered Cordura, Ripstop Camo, Kevlar, Armor Edge-Wear & ORM/Normal PBR textures...")
+    print("[1/5] Baking 512x512 weathered Cordura, Ripstop Camo, Kevlar, Armor Edge-Wear & 256px Container Decal PBR textures...")
     tex = build_procedural_textures()
     mats = build_materials(tex)
 
@@ -2717,13 +3582,26 @@ def main():
         zs = [v.co.z for v in m_obj.data.vertices]
         print(f"      - {m_obj.name}: {len(m_obj.data.vertices):,} verts, {len(m_obj.data.polygons):,} tris | Z=[{min(zs):.3f}..{max(zs):.3f}m]")
 
-    print("[4/5] Constructing 5 static PBR interactive world props...")
-    p_supply = build_prop_supply_case(mats)
+    print("[4/5] Constructing 9 articulated PBR searchable loot containers + mission world props...")
+    containers = [
+        build_prop_med_cache(mats),
+        build_prop_safe_box(mats),
+        build_prop_courier_box(mats),
+        build_prop_weapon_case(mats),
+        build_prop_workstation_pc(mats),
+        build_prop_tac_locker(mats),
+        build_prop_airdrop_pod(mats),
+        build_prop_supply_case(mats),
+        build_prop_boss_crate(mats),
+    ]
+    for c_obj in containers:
+        hinges = [ch.name.split("__")[0] for ch in c_obj.children if "__" in ch.name]
+        print(f"      - {c_obj.name}: {count_tree_verts(c_obj):,} verts | hinge={hinges}")
     p_core = build_prop_core_safe(mats)
     p_loot = build_prop_loot_drop(mats)
     p_relay = build_prop_relay(mats)
     p_bomb = build_prop_bomb(mats)
-    for p_obj in (p_supply, p_core, p_loot):
+    for p_obj in (p_core, p_loot):
         print(f"      - {p_obj.name}: {len(p_obj.data.vertices):,} verts")
     print(f"      - {p_relay.name} & {p_bomb.name} assembled with beacon sub-nodes")
 
@@ -2749,9 +3627,10 @@ def main():
         export_optimize_animation_size=True,
         export_draco_mesh_compression_enable=False,
     )
+    renamed_hinges = normalize_glb_hinge_names(OUT_GLB)
     sz = os.path.getsize(OUT_GLB)
     mb = sz / (1024 * 1024)
-    print(f"SUCCESS: Exported {OUT_GLB} ({sz:,} bytes / {mb:.2f} MB)")
+    print(f"SUCCESS: Exported {OUT_GLB} ({sz:,} bytes / {mb:.2f} MB, {renamed_hinges} articulated Lid/Door nodes normalized)")
     if mb > 6.0:
         raise RuntimeError(f"GLB size {mb:.2f} MB exceeds 6.0 MB contract budget!")
 

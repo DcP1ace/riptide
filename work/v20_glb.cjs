@@ -98,7 +98,7 @@ function headCheck(url){
     indepSkeletons:guard.mesh!==elite.mesh&&boss.mixer!==guard.mixer
    };
   })()`);
-  assert(raid3D.aces&&raid3D.env&&raid3D.mixers>=17&&raid3D.skinned>=17&&raid3D.stdWorld>=20&&raid3D.indepSkeletons);
+  assert(raid3D.aces&&raid3D.env&&raid3D.mixers>=10&&raid3D.skinned>=10&&raid3D.stdWorld>=20&&raid3D.indepSkeletons);
 
   await ev('foes.forEach(e=>e.fire=999)');
   await wait('foes.every(e=>e.mixer&&e.mixer.time>0.08)');

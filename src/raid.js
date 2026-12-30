@@ -1,9 +1,10 @@
 let p,elapsed=0,foes=[],activeMixers=[],bags=[],raidRelays=[],raidBomb=null,raidVault=null,nearNode=null,effects=[],grenades=[],held=new Set(),shoot=false,aim=false,ads=0,near=null,extract=0,alerts=[],hitTime=0,hitType='',damageTime=0,damageDir=0,smoke=0,last=0,foot=0,weapon=0,firing=0,task=null,scanAt=-100,streak=0,drag=null;
+const BOSS_TITLES=['铁潮·港务督军','赤焰·裂解重装长','夜枭·铁道装甲官','神盾·孤岛卫戍长'];
 const vaultSpecs=[
-{x:-24,z:-20,name:'港务机密金库',code:'VAULT // 01'},
-{x:-15,z:9,name:'催化剂机密室',code:'VAULT // 02'},
-{x:6,z:6,name:'装甲押运金库',code:'VAULT // 03'},
-{x:2,z:5,name:'深海原型机密室',code:'VAULT // 04'}
+{x:-26,z:-32,name:'港务机密金库',code:'VAULT // 01'},
+{x:-18,z:12,name:'催化剂机密室',code:'VAULT // 02'},
+{x:22,z:-6,name:'装甲押运金库',code:'VAULT // 03'},
+{x:20,z:-12,name:'深海原型机密室',code:'VAULT // 04'}
 ];
 const activeGun=()=>weapon?guns[3]:p.primary,hasCore=()=>p.bag.some(i=>i.core),timer=t=>String(Math.floor(Math.max(0,t)/60)).padStart(2,'0')+':'+String(Math.floor(Math.max(0,t)%60)).padStart(2,'0');
 const getMapMeta=(i=p?.mapId??save.map??0)=>typeof currentMap==='function'?currentMap(i):{id:'foghaven',num:'01',name:'雾港码头',en:'FOGHAVEN / 08:00',code:'FOGHAVEN / 08:00',start,core,exits,relays:[{x:-32,z:16,name:'A库中继站'},{x:32,z:-23,name:'B库中继站'}],sabotage:{x:0,z:-13,name:'中控军火架'},bossPos:{x:2.5,z:-9},guards:[[0,22],[19,30],[-31,12],[-28,34],[36,7],[-9,-5,1],[5,-13,1],[0,-21],[30,-21],[-29,-29],[12,-41],[40,-35],[-44,-10],[20,-14]],hardGuards:[[26,29],[-20,24],[7,8,1],[-14,-35,1],[37,16,1],[27,-30,1]],labels:[[-32,16,'A 仓库'],[32,-23,'B 仓库'],[0,-3,'中控站','#ff9149'],[-44,-40,'西岸栈桥','#65ffcc'],[42,17,'东侧闸口','#65ffcc'],[0,55,'南入口'],[0,-54,'北堆场']],footprints:[[0,-7,22,18],[-32,16,20,19],[32,-23,20,19]],theme:{mapFloor:'#24383f',mapWall:'#586f77',accent:'#ff9149'}};
@@ -21,13 +22,19 @@ case 5:return elapsed<=210&&p.kills>=2&&haul().count>=3;
 default:return hasCore()}
 }
 function notice(msg,color='#edf7fb'){alerts.unshift({msg,color,at:elapsed});alerts.length=Math.min(3,alerts.length)}
-function newBag(x,z,kind=0){
-let mesh=bagsBase[kind].clone();mesh.position.set(x,0,z);if(kind===2)mesh.scale.set(.84,.67,.81);mobGroup.add(mesh);bags.push({x,z,kind,mesh,used:false,rich:!kind&&(z<0||Math.abs(x)>30)})}
+function newBag(x,z,kind=0,ctype='supply',yaw=0){
+if(!practice)[x,z]=safeSpot(x,z,kind===2?.32:.52);
+const isBossDrop=kind===2&&ctype==='bossDrop';
+const tpl=kind===1?bagsBase[1]:isBossDrop?(containerBases?.bossDrop||bagsBase[1]):kind===2?bagsBase[2]:(containerBases?.[ctype]||bagsBase[0]);
+let mesh=tpl.clone();mesh.position.set(x,0,z);if(yaw)mesh.rotation.y=yaw;
+if(kind===2&&!isBossDrop)mesh.scale.set(.84,.67,.81);
+mobGroup.add(mesh);
+const bag={x,z,kind,ctype:kind===1?'core':isBossDrop?'bossDrop':kind===2?'drop':ctype,mesh,used:false,bossDrop:isBossDrop,rich:isBossDrop||ctype==='safe'||ctype==='airdrop'||(!kind&&(z<-18||Math.abs(x)>42))};
+bags.push(bag);return bag}
 function safeSpot(x,z,r=.42){
-if(!(p?.mapId>0))return [x,z];
 const hit=(px,pz)=>solids.some(b=>b.lo<2.8&&px>b.l-r&&px<b.r+r&&pz>b.t-r&&pz<b.b+r);
 if(!hit(x,z))return [x,z];
-for(let d=1;d<=9;d++)for(let a=0;a<8;a++){let px=clamp(x+Math.cos(a*.785)*d,-51,51),pz=clamp(z+Math.sin(a*.785)*d,-55,55);if(!hit(px,pz))return [px,pz]}
+for(let d=1;d<=11;d++)for(let a=0;a<8;a++){let px=clamp(x+Math.cos(a*.785)*d,-84,84),pz=clamp(z+Math.sin(a*.785)*d,-90,90);if(!hit(px,pz))return [px,pz]}
 return [x,z]
 }
 function buildRiggedEnemy(strong,boss){
@@ -85,7 +92,8 @@ if(rigged){mesh=rigged.mesh;mixer=rigged.mixer;actions=rigged.actions;animState=
 else{let base=boss&&hvtBase?hvtBase:strong?eliteBase:soldierBase;mesh=base.clone()}
 mesh.position.set(x,0,z);mobGroup.add(mesh);
 let hp=boss?310+save.difficulty*60:(strong?155:90)+save.difficulty*18;
-foes.push({...enemySupply(strong,boss),x,z,mesh,mixer,actions,animState,hp,max:hp,strong:strong||boss,boss,home:{x,z},yaw:Math.random()*6.28,goal:{x,z},aware:0,wait:Math.random(),fire:.87,burst:0,walk:0,flinch:0,last:{x,z},dead:0,stride:1,seen:false})
+const foe={...enemySupply(strong,boss),x,z,mesh,mixer,actions,animState,hp,max:hp,strong:strong||boss,boss,bossTitle:boss?(BOSS_TITLES[p?.mapId??save?.map??0]||BOSS_TITLES[0]):'',roamRadius:boss?4.5:5,home:{x,z},yaw:Math.random()*6.28,goal:{x,z},aware:0,wait:Math.random(),fire:.87,burst:0,walk:0,flinch:0,last:{x,z},dead:0,stride:1,seen:false};
+foes.push(foe);return foe
 }
 function setRelayActive(mesh){
 mesh.traverse(o=>{
@@ -168,8 +176,8 @@ const doorSolid=addSolid(cx,cz+2.04,1.84,.32,0,2.68);
 if(typeof grid!=='undefined')grid.length=0;
 const safes=[];
 for(const [slotIdx,sx] of [[0,-.88],[1,.88]]){
-const sm=bagsBase[1].clone();sm.position.set(cx+sx,.15,cz-.82);mobGroup.add(sm);
-const bag={x:cx+sx,z:cz-.82,kind:0,mesh:sm,used:false,rich:true,vaultLoot:true};
+const sm=(containerBases?.safe||bagsBase[1]).clone();sm.position.set(cx+sx,.15,cz-.82);mobGroup.add(sm);
+const bag={x:cx+sx,z:cz-.82,kind:0,ctype:'safe',mesh:sm,used:false,rich:true,vaultLoot:true};
 seedVaultSafe(bag,slotIdx,mapIdx);
 bags.push(bag);safes.push(bag)
 }
@@ -196,32 +204,36 @@ if(!renderer||!soldierBase){try{initWorld()}catch(err){console.error(err);return
 if(typeof buildMap==='function')buildMap(mapIdx);else if(typeof syncMapMeta==='function')syncMapMeta(mapIdx);
 clearTempVaults();
 let m=getMapMeta(mapIdx);
+if(test)Object.assign(start,{x:0,z:49});else if(typeof syncMapMeta==='function')syncMapMeta(mapIdx);
 for(const e of foes)e.mesh.traverse(o=>o.skeleton?.dispose());
 flameLight.intensity=blastLight.intensity=0;mirrorLast=lastShade=-1;
 prepareParts();practice=test;syncFieldGun(kit,g.fit);mobGroup.clear();activeMixers.length=0;effects.forEach(clearFx);effects=[];fxGroup.clear();bags=[];foes=[];grenades=[];alerts=[];raidRelays=[];raidBomb=null;raidVault=null;nearNode=null;
 if(skillGroup)skillGroup.visible=false;
 let startPen=plannedAmmoTier();
 p={...start,pen:startPen,issuedPen:startPen,freeReserve:guns[kit].cap*4,safe:true,y:0,eye:1.62,vy:0,hp:100,armor:g.armor,stamina:100,operator:save.operator,skillAt:-100,skillCooldown:0,burst:0,sideKick:0,lastShot:-2,heals:g.heal+save.meds,nades:2,bag:[],kit,yaw:0,pitch:0,primary:g,ammo:[g.cap,15],reserve:[guns[kit].cap*4,60],kills:0,eliteKills:0,bossKills:0,vaultsOpened:0,medOrRepairUsed:0,run:false,step:0,bob:0,crouch:false,swap:.34,recoil:0,fovKick:0,boltKick:0,shellClinks:0,tacSprint:0,tacPool:2.8,tacPose:0,tacPending:0,tacFromX:false,lastShiftTap:-9,inspect:0,inspectFlip:false,pumpAt:-9,barrelHeat:0,smokeNext:0,vmPos:0,vmVel:0,vmPitch:0,vmPitchVel:0,vmRoll:0,vmRollVel:0,strafeTilt:0,swayX:0,swayY:0,wasAim:false,mapId:mapIdx,taskId,uplinks:0,bossDown:false,sabotaged:false,skillAnim:null,shieldFlash:0};
-if(practice){practice.grade=3;p.gear={};p.secure=[];setupTargets()}else initGear();weapon=elapsed=extract=firing=ads=damageTime=hitTime=foot=0;near=task=null;scanAt=-100;
+if(practice){p.x=0;p.z=49;practice.grade=3;p.gear={};p.secure=[];setupTargets()}else initGear();weapon=elapsed=extract=firing=ads=damageTime=hitTime=foot=0;near=task=null;scanAt=-100;
 if(!practice){
-for(let s of spawns)newBag(s.x,s.z);newBag(core.x,core.z,taskId===0?1:0);if(taskId!==0)bags.at(-1).rich=true;
-(m.guards||[[0,22],[19,30],[-31,12],[-28,34],[36,7],[-9,-5,1],[5,-13,1],[0,-21],[30,-21],[-29,-29],[12,-41],[40,-35],[-44,-10],[20,-14]]).forEach(a=>spawn(...a));
-if(save.difficulty)(m.hardGuards||[[26,29],[-20,24],[7,8,1],[-14,-35,1],[37,16,1],[27,-30,1]]).forEach(a=>spawn(...a));
+for(let s of spawns)newBag(s.x,s.z,0,s.ctype||'supply',s.yaw||0);
+newBag(core.x,core.z,taskId===0?1:0,taskId===0?'core':'safe');if(taskId!==0)bags.at(-1).rich=true;
+(m.guards||[[-46,48],[48,46],[-36,18],[38,22],[-58,-20],[36,-26,1],[-22,-64]]).forEach(a=>spawn(...a));
+if(save.difficulty)(m.hardGuards||[[-26,40,1],[56,-8,1],[20,-64,1]]).forEach(a=>spawn(...a));
+let bp=m.bossPos||{x:2.8,z:-9};
+const bossFoe=spawn(bp.x,bp.z,true,true);
+bossFoe.bossTitle=BOSS_TITLES[mapIdx]||BOSS_TITLES[0];bossFoe.roamRadius=4.5;
+const bg1=spawn(bp.x-2.6,bp.z+1.8,true),bg2=spawn(bp.x+2.6,bp.z-1.8,true);
+bg1.coreGuard=bg2.coreGuard=true;bg1.roamRadius=bg2.roamRadius=5.2;
 if(taskId===1&&relayBase){
-for(let r of (m.relays||[{x:-32,z:16,name:'A库中继站'},{x:32,z:-23,name:'B库中继站'}])){
+for(let r of (m.relays||[{x:-54,z:24,name:'西货运中继站'},{x:54,z:-34,name:'东港区中继站'}])){
 let [rx,rz]=safeSpot(r.x,r.z,.55),mesh=relayBase.clone();mesh.position.set(rx,0,rz);mobGroup.add(mesh);
 raidRelays.push({x:rx,z:rz,name:r.name||'战术信标',done:false,mesh})
 }}
-if(taskId===2){
-let bp=m.bossPos||{x:2.5,z:-9};spawn(bp.x,bp.z,true,true);
-spawn(bp.x-2.2,bp.z+1.6,true);spawn(bp.x+2.2,bp.z-1.6,true)
-}
 if(taskId===4&&bombBase){
-let sb=m.sabotage||{x:0,z:-13,name:'中控军火架'},[bx,bz]=safeSpot(sb.x,sb.z,.65),mesh=bombBase.clone();
+let sb=m.sabotage||{x:0,z:-13.2,name:'中控军火架'},[bx,bz]=safeSpot(sb.x,sb.z,.65),mesh=bombBase.clone();
 mesh.position.set(bx,0,bz);mobGroup.add(mesh);
 raidBomb={x:bx,z:bz,name:sb.name||'敌方军火点',armed:false,blown:false,timer:0,beep:0,mesh}
 }
 buildRaidVault(mapIdx);
+for(let b of bags)if((!b.vaultLoot||raidVault?.open)&&!b.used&&dist(p,b)<3.05&&(!near||dist(p,b)<dist(p,near))&&visible(p,b,p.eye+p.y,.6))near=b;
 if(typeof warmSearchUI==='function')warmSearchUI();
 save.meds=0;save.money-=fee(kit);if(save.money<fee(kit))save.kit=0;persist()}
 $('modal').hidden=$('home').hidden=$('toast').hidden=true;view.hidden=hud.hidden=false;
@@ -343,7 +355,7 @@ if(a===p)hurt(90*(1-dis/8),q);else injure(a,270*(1-dis/8),false)}
 function boxHit(o,v,l,r,lo,hi,t,b){
 let a=(l-o.x)/(v.x||1e-9),c=(r-o.x)/(v.x||1e-9),d=(lo-o.y)/(v.y||1e-9),e=(hi-o.y)/(v.y||1e-9),f=(t-o.z)/(v.z||1e-9),g=(b-o.z)/(v.z||1e-9);
 let enter=Math.max(Math.min(a,c),Math.min(d,e),Math.min(f,g),0),out=Math.min(Math.max(a,c),Math.max(d,e),Math.max(f,g));return enter<=out?enter:Infinity}
-function wall(o,v,max=130){
+function wall(o,v,max=220){
 for(let b of solids)max=Math.min(max,boxHit(o,v,b.l,b.r,b.lo,b.h,b.t,b.b));
 if(v.y<0)max=Math.min(max,-o.y/v.y);return max}
 function visible(a,b,height=1.56,top=p.eye+p.y){
@@ -352,7 +364,7 @@ function move(a,dx,dz,r=.35){
 let x=a.x,z=a.z;
 for(let axis of ['x','z']){
 a[axis]+=axis==='x'?dx:dz;
-a[axis]=clamp(a[axis],axis==='x'?-53: -57,axis==='x'?53:57);
+a[axis]=clamp(a[axis],axis==='x'?-86.5:-92.5,axis==='x'?86.5:92.5);
 for(let b of solids)if(b.lo<2.8&&a.x>b.l-r&&a.x<b.r+r&&a.z>b.t-r&&a.z<b.b+r){a[axis]=axis==='x'?x:z;break}
 }return Math.hypot(a.x-x,a.z-z)}
 function fire(){
@@ -398,7 +410,7 @@ if(enemy){
  injure(enemy,dealt,head,true);
  volley=addHit(volley,enemy,hp,plate,head,impact)
 }
-else if(best<124){impactMark(impact,v);sparks(impact,nPellets>1?3:9,nPellets>1?4.4:5.8);puff(impact.x,impact.y,impact.z,0xd0c1a9,nPellets>1?.85:1.5,nPellets>1?.34:.48)}
+else if(best<210){impactMark(impact,v);sparks(impact,nPellets>1?3:9,nPellets>1?4.4:5.8);puff(impact.x,impact.y,impact.z,0xd0c1a9,nPellets>1?.85:1.5,nPellets>1?.34:.48)}
 }
 if(volley)confirmHit(volley);else if(practice?.volley)confirmTarget(practice.volley);
 let vScale=w.vertical??1,lScale=w.lateral??1;
@@ -426,11 +438,14 @@ if(!grouped)sound(head?1750:1120,.08,.17,'sine',440);
 if(e.hp<=0){
 p.kills++;if(e.boss)p.bossKills=(p.bossKills||0)+1;else if(e.strong)p.eliteKills=(p.eliteKills||0)+1;
 hitType='kill';hitTime=.36;
-newBag(e.x,e.z,2);bags.at(-1).enemy={grade:e.grade,pen:e.pen};
 if(e.boss){
-p.bossDown=true;let drop=bags.at(-1);drop.rich=true;drop.mesh.scale.set(1.06,.86,1.02);
-notice('★ 重装指挥官已击倒　委托目标达成！','#ffd468');discoverySound(4)
+p.bossDown=true;
+const drop=newBag(e.x,e.z,2,'bossDrop');
+drop.enemy={grade:e.grade,pen:e.pen};drop.bossDrop=true;drop.rich=true;
+const bTitle=e.bossTitle||BOSS_TITLES[p.mapId]||'重装指挥官';
+notice('★ 核心首领「'+bTitle+'」已击倒 · 掉落首领重装战利品！'+(p.taskId===2?' 委托达成！':''),'#ffd468');discoverySound(4)
 }else{
+const drop=newBag(e.x,e.z,2);drop.enemy={grade:e.grade,pen:e.pen};
 notice((head?'精准爆头':'击倒')+'　'+(e.strong?'中控精锐':'港区守卫')+'　× '+p.kills,'#ffb46c');
 if(p.taskId===4&&p.sabotaged&&p.kills===4)notice('✓ 爆破清剿击倒达标 (4/4) · 前往撤离区！',green);
 if(!grouped)sound(307,.25,.27,'triangle',82)
@@ -487,7 +502,8 @@ if(hit)hurt((e.strong?15:11)*(save.difficulty?1.18:1),e);if(mode==='end')return
 let alert=e.aware>0;
 if(e.wait<0||(!alert&&dist(e,e.goal)<.45)){
 e.wait=1+Math.random()*2.6;e.stride=Math.random()<.5?-1:1;
-e.goal={x:e.home.x+(Math.random()-.5)*10,z:e.home.z+(Math.random()-.5)*10}}
+let span=(e.roamRadius??5)*2;
+e.goal={x:e.home.x+(Math.random()-.5)*span,z:e.home.z+(Math.random()-.5)*span}}
 let goal=alert?e.last:e.goal;
 if(alert&&!sight&&dist(e,goal)>1.5){
 if(!e.route||elapsed>e.reroute){e.route=pathWaypoint(e,goal);e.reroute=elapsed+2}

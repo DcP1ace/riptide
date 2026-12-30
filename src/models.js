@@ -1,4 +1,100 @@
-let models=[],soldierBase,eliteBase,skillGroup,skillGadgets=[],hvtBase,relayBase,bombBase,vmLights=null,bulletGeo=new T.SphereGeometry(1,6,4),sparkMat=basic(0xffc462),flashMat=basic(0xffe697),smokeTex,bagsBase;
+let models=[],soldierBase,eliteBase,skillGroup,skillGadgets=[],hvtBase,relayBase,bombBase,vmLights=null,bulletGeo=new T.SphereGeometry(1,6,4),sparkMat=basic(0xffc462),flashMat=basic(0xffe697),smokeTex,bagsBase,containerBases={};
+const CONTAINER_PROP_MAP={med:'Prop_MedCache',safe:'Prop_SafeBox',parcel:'Prop_CourierBox',weapon:'Prop_WeaponCase',pc:'Prop_WorkstationPC',locker:'Prop_TacLocker',airdrop:'Prop_AirdropPod',supply:'Prop_SupplyCase',bossDrop:'Prop_BossCrate'};
+function buildProceduralContainer(ctype){
+ const g=new T.Group(),body=new T.Group();g.add(body);
+ if(ctype==='med'){
+  cube(body,0x2f434a,0,.02,0,1.28,.04,.94);
+  cube(body,0xe6ede9,0,.22,0,.92,.38,.62);
+  for(let s of [-1,1])cube(body,0x496155,s*.34,.22,0,.08,.4,.65);
+  cube(body,0xc9312b,.52,.18,.12,.24,.28,.3);
+  const lid=group(g,0,.41,-.31);lid.name='Lid';
+  cube(lid,0xf0f5f2,0,.045,.31,.94,.09,.64);
+  cube(lid,0xd62e28,0,.096,.31,.28,.018,.09);cube(lid,0xd62e28,0,.096,.31,.09,.018,.28);
+  batch(body);batch(lid);cube(g,basic(0x5dffb8),-.38,.43,.28,.07,.03,.07);
+  shade(g,0,0,1.95,1.45);return g
+ }
+ if(ctype==='safe'){
+  cube(body,0x1d262d,0,.05,0,.88,.1,.8);
+  cube(body,0x2d3840,0,.52,-.03,.82,.86,.68);
+  cube(body,0xc79a3b,0,.96,-.03,.85,.04,.72);
+  cube(body,0xf0be49,0,.32,-.02,.28,.08,.18);
+  const door=group(g,-.37,.52,.32);door.name='Door';
+  cube(door,0x394750,.37,0,0,.74,.8,.07);
+  cube(door,0x182127,.52,.12,.045,.18,.22,.025);
+  rod(door,0xd4dde2,.22,-.04,.055,.22,.04,.22,Math.PI/2);
+  batch(body);batch(door);cube(door,basic(0x5dffbe),.52,.19,.06,.11,.035,.015);
+  shade(g,0,0,1.65,1.45);return g
+ }
+ if(ctype==='parcel'){
+  cube(body,0xb88b5a,-.08,.22,0,.72,.44,.54);
+  cube(body,0xc89b68,.38,.15,.08,.36,.3,.36);
+  cube(body,0xd8be94,-.08,.22,0,.73,.06,.55);
+  cube(body,0xf0f2ee,.08,.26,.275,.24,.15,.012);cube(body,0xd4382c,-.32,.36,.275,.14,.08,.012);
+  const lid=group(g,-.08,.44,-.27);lid.name='Lid';
+  cube(lid,0xc49663,0,.02,.27,.73,.04,.55);cube(lid,0xd9bf93,0,.045,.27,.11,.015,.56);
+  batch(body);batch(lid);shade(g,0,0,1.75,1.35);return g
+ }
+ if(ctype==='weapon'){
+  cube(body,0x3d4b3c,0,.18,0,1.46,.34,.66);
+  for(let k of [-.52,-.18,.18,.52])cube(body,0x252f28,k,.18,0,.09,.36,.7);
+  for(let k of [-.42,.42])cube(body,0x9aa5a8,k,.24,.34,.08,.12,.03);
+  const lid=group(g,0,.35,-.33);lid.name='Lid';
+  cube(lid,0x465644,0,.05,.33,1.48,.1,.68);
+  for(let k of [-.52,0,.52])cube(lid,0x263029,k,.06,.33,.1,.11,.7);
+  cube(lid,0xe3782e,.56,.105,.48,.18,.015,.12);
+  batch(body);batch(lid);shade(g,0,0,2.25,1.35);return g
+ }
+ if(ctype==='pc'){
+  cube(body,0x28333b,0,.38,0,.96,.08,.68);
+  for(let s of [-1,1])cube(body,0x1f282f,s*.43,.19,0,.08,.38,.62);
+  cube(body,0x202a32,-.2,.72,-.08,.44,.32,.06,-.12,.16,0);
+  cube(body,0x1c252c,.25,.46,0,.34,.56,.54);
+  const door=group(g,.08,.46,.27);door.name='Door';
+  cube(door,0x32404a,.17,0,0,.34,.54,.04);
+  batch(body);batch(door);
+  cube(g,basic(0x52dcff),-.2,.72,-.045,.38,.25,.01,-.12,.16,0);
+  cube(g,basic(0x45e6ff),.25,.56,.295,.18,.18,.015);
+  shade(g,0,0,1.7,1.4);return g
+ }
+ if(ctype==='locker'){
+  cube(body,0x3d4b54,0,.88,-.03,.82,1.76,.56);
+  cube(body,0x242e35,0,.88,.02,.72,1.62,.46);
+  cube(body,0x495843,-.12,.92,.06,.36,.68,.24);
+  const door=group(g,-.39,.88,.26);door.name='Door';
+  cube(door,0x4b5b66,.39,0,0,.78,1.68,.05);
+  for(let k=0;k<4;k++)cube(door,0x263138,.39,.52-k*.08,.03,.46,.025,.02);
+  cube(door,0xd4dde2,.68,-.04,.04,.04,.16,.04);
+  batch(body);batch(door);shade(g,0,0,1.55,1.3);return g
+ }
+ if(ctype==='airdrop'){
+  rod(body,0x2b353c,0,.09,0,1.28,.18,1.28);
+  rod(body,0xd96b27,0,.64,0,1.16,.94,1.16);
+  for(let s of [-1,1]){cube(body,0x20282e,s*.55,.64,0,.08,.96,.38);cube(body,0x20282e,0,.64,s*.55,.38,.96,.08)}
+  rod(body,0xf2be42,0,1.06,0,1.2,.08,1.2);
+  const lid=group(g,0,1.11,0);lid.name='Lid';
+  rod(lid,0x344048,0,.08,0,1.22,.16,1.22);
+  batch(body);batch(lid);ball(lid,basic(0xff9b38),0,.22,0,.18,.16,.18);
+  shade(g,0,0,2.15,2.15);return g
+ }
+ if(ctype==='bossDrop'){
+  cube(body,0x1d2026,0,.22,0,1.32,.42,.8);
+  for(let k of [-.48,0,.48])cube(body,0x8f201d,k,.22,0,.12,.44,.84);
+  for(let k of [-.36,.36])cube(body,0xe8b548,k,.28,.41,.1,.16,.04);
+  const lid=group(g,0,.43,-.4);lid.name='Lid';
+  cube(lid,0x252a32,0,.065,.4,1.35,.13,.82);
+  cube(lid,0xe8b548,0,.135,.4,.46,.025,.28);
+  batch(body);batch(lid);cube(g,basic(0xff5438),0,.31,.425,.32,.055,.02);
+  shade(g,0,0,2.25,1.55);return g
+ }
+ // Default 'supply' logistics crate with hinged Lid
+ cube(body,0x46584c,0,.23,0,1.24,.44,.74);
+ for(let j of [-1,1]){cube(body,0x212c2c,j*.46,.23,0,.105,.46,.78);cube(body,0xe0a53f,j*.3,.31,.38,.1,.13,.032)}
+ const lid=group(g,0,.45,-.37);lid.name='Lid';
+ cube(lid,0x516457,0,.05,.37,1.27,.1,.76);
+ cube(lid,0xe0a53f,0,.106,.37,.5,.024,.28);
+ batch(body);batch(lid);cube(g,basic(0x72ffda),0,.35,.39,.34,.06,.025);
+ shade(g,0,0,2.1,1.45);return g
+}
 function rememberNodePose(node){
  if(node&&!node.userData.homePos){node.userData.homePos=node.position.clone();node.userData.homeRot=node.rotation.clone()}
  return node
@@ -268,10 +364,22 @@ if(!vmLights&&cam){
 skillGroup=group(cam);skillGroup.scale.setScalar(.34);skillGroup.visible=false;
 skillGadgets=[0,1,2,3].map(buildSkillGadget);skillGadgets.forEach(m=>skillGroup.add(m));
 soldierBase=soldier();eliteBase=soldier(true);buildMissionProps();
+containerBases={};
+const shadowSizes={med:[1.95,1.45],safe:[1.65,1.45],parcel:[1.75,1.35],weapon:[2.25,1.35],pc:[1.75,1.4],locker:[1.55,1.3],airdrop:[2.15,2.15],supply:[2.1,1.42],bossDrop:[2.25,1.55]};
+for(const [ctype,propName] of Object.entries(CONTAINER_PROP_MAP)){
+ const glbProp=typeof cloneGLBAsset==='function'?cloneGLBAsset('characters',propName):null;
+ if(glbProp){
+  const g=new T.Group();g.add(glbProp);
+  if(ctype==='supply'&&!(typeof findGLBChild==='function'&&findGLBChild(glbProp,'Lid')))caseStencil(g);
+  const [sw,sd]=shadowSizes[ctype]||[2,1.4];
+  shade(g,0,0,sw,sd);containerBases[ctype]=g
+ }else containerBases[ctype]=buildProceduralContainer(ctype)
+}
 bagsBase=['Prop_SupplyCase','Prop_CoreSafe','Prop_LootDrop'].map((propName,i)=>{
+if(i===0&&containerBases.supply)return containerBases.supply;
 const glbProp=typeof cloneGLBAsset==='function'?cloneGLBAsset('characters',propName):null;
 if(glbProp){
-let g=new T.Group();g.add(glbProp);if(i===0)caseStencil(g);
+let g=new T.Group();g.add(glbProp);
 shade(g,0,0,i===2?1.55:2.1,i===2?1.15:1.42);return g
 }
 let color=[0x4b6050,0xb0702c,0x443b34][i],g=new T.Group();cube(g,color,0,.283,0,1.24,.53,.73);

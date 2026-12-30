@@ -1,4 +1,25 @@
 const green='#65ffcc',orange='#ff9149',white='#f5faff',black='#08151bd6';
+const HUD_CTYPES={
+ med:{name:'战地医疗堆',code:'MEDICAL CACHE',short:'医疗堆',icon:'✚',color:'#68f7c8'},
+ safe:{name:'电子保险箱',code:'SECURITY SAFE',short:'保险箱',icon:'◈',color:'#ffd257'},
+ parcel:{name:'特快快递盒',code:'EXPRESS PARCEL',short:'快递盒',icon:'⬡',color:'#f2be84'},
+ weapon:{name:'重型武器箱',code:'ARSENAL CASE',short:'武器箱',icon:'▰',color:'#a4e098'},
+ pc:{name:'加密机箱电脑',code:'WORKSTATION PC',short:'机箱电脑',icon:'▣',color:'#6fd6ff'},
+ locker:{name:'战术储物柜',code:'TACTICAL LOCKER',short:'储物柜',icon:'▤',color:'#ccb8ff'},
+ airdrop:{name:'战略空投舱',code:'STRATEGIC AIRDROP',short:'战略空投',icon:'✦',color:'#ff8e47'},
+ supply:{name:'工业物资箱',code:'LOGISTICS SUPPLY',short:'物资箱',icon:'▣',color:'#cee3ea'}
+};
+function hudContainerMeta(b){
+ if(!b)return HUD_CTYPES.supply;
+ const ext=typeof containerMeta==='function'?containerMeta(b):null;
+ if(b.dropped)return {name:'地面丢弃物',short:'地面物品',icon:'▼',color:'#d6e6ee',...ext};
+ if(b.vaultLoot)return {name:'机密金库保险箱',short:'金库箱',icon:'◈',color:'#ffd257',...ext};
+ if(b.kind===1)return {name:'中控黑匣保险箱',short:'黑匣箱',icon:'◈',color:orange,...ext};
+ if(b.kind===2&&b.bossDrop)return {name:'★ 首领重装战利品',short:'首领箱',icon:'★',color:'#ff6e54',...ext};
+ if(b.kind===2)return {name:'守卫战术背囊',short:'战利品',icon:'▼',color:'#d9e7ee',...ext};
+ const fb=HUD_CTYPES[b.ctype]||HUD_CTYPES.supply;
+ return ext?{...fb,...ext}:fb
+}
 function art(){
 let el=$('miniArt');if(!el)return;
 let idx=save.map||0,m=getMapMeta(idx),th=m.theme||{},accent=th.accent||orange;
@@ -10,8 +31,8 @@ for(let i=0;i<84;i++){
 let x=Math.floor(nr()*18-10)*40+3,y=Math.floor(nr()*12-6)*40+3;
 c.fillStyle=nr()<.6?(th.mapWall||'#63797b'):'#3f5259';c.fillRect(x,y,nr()>.5?32:15,nr()*25+9)}
 c.strokeStyle='#c5d6dcaa';c.lineWidth=2.6;
-let fps=m.footprints||[[0,-7,22,18],[-32,16,20,19],[32,-23,20,19]];
-for(let [bx,bz,bw,bd] of fps){c.fillStyle='#1b2c3588';c.fillRect(bx*4.2-bw*2.1,bz*3.6-bd*1.8,bw*4.2,bd*3.6);c.strokeRect(bx*4.2-bw*2.1,bz*3.6-bd*1.8,bw*4.2,bd*3.6)}
+let fps=m.footprints||[[0,-7,22,18],[-36,18,20,19],[36,-26,20,19]];
+for(let [bx,bz,bw,bd] of fps){c.fillStyle='#1b2c3588';c.fillRect(bx*2.65-bw*1.32,bz*2.3-bd*1.15,bw*2.65,bd*2.3);c.strokeRect(bx*2.65-bw*1.32,bz*2.3-bd*1.15,bw*2.65,bd*2.3)}
 if(idx===0){c.fillStyle='#162830';c.fillRect(165,-410,270,780)}
 else if(idx===1){c.strokeStyle='#ff9a4b88';for(let r of [34,58,92]){c.beginPath();c.arc(-85,-22,r,0,7);c.stroke()}}
 else if(idx===2){c.strokeStyle='#7cb8ff55';c.lineWidth=4;for(let k=-2;k<=2;k++){c.beginPath();c.moveTo(-420,k*26);c.lineTo(360,k*26);c.stroke()}}
@@ -63,35 +84,51 @@ if(mini){c.beginPath();c.arc(0,0,75,0,7);c.clip();c.fillStyle='#0b161bea';c.fill
 else{c.fillStyle='#101e26';c.fillRect(-270,-270,540,540)}
 c.scale(scale,scale);
 if(mini)c.translate(-p.x,-p.z);
-c.fillStyle=th.mapFloor||'#24383f';c.fillRect(-54,-58,108,116);
-c.lineWidth=.2;c.strokeStyle='#ffffff16';
-for(let i=-60;i<62;i+=10){c.beginPath();c.moveTo(i,-58);c.lineTo(i,58);c.moveTo(-54,i);c.lineTo(54,i);c.stroke()}
-c.strokeStyle='#88989d';c.strokeRect(-54,-58,108,116);
+c.fillStyle=th.mapFloor||'#24383f';c.fillRect(-88,-94,176,188);
+c.lineWidth=.28;c.strokeStyle='#ffffff15';
+for(let i=-80;i<=80;i+=20){c.beginPath();c.moveTo(i,-94);c.lineTo(i,94);c.moveTo(-88,i);c.lineTo(88,i);c.stroke()}
+c.strokeStyle='#88989d';c.lineWidth=.45;c.strokeRect(-88,-94,176,188);
+const bossAlive=!playing||!p?.bossDown;
+const bossRef=playing?(foes.find(e=>e.boss&&e.hp>0)||m.bossPos||core):(m.bossPos||m.core||core);
+if(bossAlive&&bossRef){
+ c.save();
+ c.fillStyle='rgba(255,82,54,0.13)';c.beginPath();c.arc(bossRef.x,bossRef.z,17.5,0,7);c.fill();
+ c.setLineDash([2.2,1.8]);c.strokeStyle='#ff7854bb';c.lineWidth=mini?.55:.75;
+ c.beginPath();c.arc(bossRef.x,bossRef.z,17.5,0,7);c.stroke();
+ c.restore()
+}
 c.fillStyle=th.mapWall||'#586f77';
 let useLive=solids.length&&(typeof loadedMap==='undefined'||loadedMap===mapIdx);
 if(useLive){for(let b of solids)if(!b.lo)c.fillRect(b.l,b.t,b.w,b.d)}
-else{for(let [x,z,w,d] of (m.footprints||[[0,-7,22,18],[-32,16,20,19],[32,-23,20,19]]))c.fillRect(x-w/2,z-d/2,w,d)}
+else{for(let [x,z,w,d] of (m.footprints||[[0,-7,22,18],[-36,18,20,19],[36,-26,20,19]]))c.fillRect(x-w/2,z-d/2,w,d)}
 function mark(q,color,sz,shape=0){
 if(!q)return;c.fillStyle=color;c.save();c.translate(q.x,q.z);if(shape===1)c.rotate(.785);
 if(shape===2){c.beginPath();c.arc(0,0,sz,0,7);c.fill()}else c.fillRect(-sz,-sz,sz*2,sz*2);c.restore()}
 if(playing){
-for(let b of bags)if(!b.used&&!b.kind)mark(b,'#cee3eaaa',mini?.47:.68);
-for(let e of foes)if(e.hp>0&&(e.boss&&dist(p,e)<28||elapsed-scanAt<6&&dist(p,e)<scanRange()))mark(e,e.boss?'#ffd257':'#ff5c46',e.boss?1.75:1.2,2)}
-for(let e of (playing?exits:(m.exits||exits))){mark(e,'#62ffc637',4,2);mark(e,green,1.55,1)}
-if(taskId===0&&(!playing||!hasCore()))mark(playing?core:(m.core||core),orange,1.8,1);
-if(taskId===1){for(let r of (playing?raidRelays:(m.relays||[])))mark(r,r.done?green:'#67e8ff',1.65,1)}
-if(taskId===2&&(!playing||!p.bossDown)){let b=playing?foes.find(e=>e.boss&&e.hp>0):m.bossPos;mark(b||m.bossPos,'#ff5940',2,2)}
-if(taskId===4&&(!playing||!p.sabotaged))mark(playing?raidBomb:m.sabotage,'#ff7f38',1.85,1);
-if((taskId===3||taskId===5)&&!playing)mark(m.core||core,accent,1.5,1);
+for(let b of bags)if(!b.used&&(!b.vaultLoot||raidVault?.open)){
+ if(b.bossDrop)mark(b,'#ff6e54',mini?1.2:1.7,1);
+ else if(!b.kind){const cm=hudContainerMeta(b);mark(b,cm.color||'#cee3eaaa',mini?.72:1.05,b.ctype==='airdrop'||b.ctype==='safe'?1:0)}
+}
+for(let e of foes)if(e.hp>0&&!e.boss&&elapsed-scanAt<6&&dist(p,e)<scanRange())mark(e,'#ff5c46',1.55,2)}
+if(bossAlive&&bossRef){mark(bossRef,'#ff594040',4.6,2);mark(bossRef,'#ff6e54',mini?1.95:2.45,2);mark(bossRef,'#ffd257',mini?1.05:1.35,1)}
+for(let e of (playing?exits:(m.exits||exits))){mark(e,'#62ffc637',5.6,2);mark(e,green,2.2,1)}
+if(taskId===0&&(!playing||!hasCore()))mark(playing?core:(m.core||core),orange,2.4,1);
+if(taskId===1){for(let r of (playing?raidRelays:(m.relays||[])))mark(r,r.done?green:'#67e8ff',2.25,1)}
+if(taskId===4&&(!playing||!p.sabotaged))mark(playing?raidBomb:m.sabotage,'#ff7f38',2.4,1);
+if((taskId===3||taskId===5)&&!playing)mark(m.core||core,accent,2,1);
 const vSpec=playing&&typeof raidVault!=='undefined'&&raidVault?{x:raidVault.cx,z:raidVault.cz,name:raidVault.name,open:raidVault.open}:(typeof vaultSpecs!=='undefined'?vaultSpecs[mapIdx]:null);
-if(vSpec)mark(vSpec,vSpec.open?green:'#ffd257',1.65,1);
-c.save();c.translate(pt.x,pt.z);if(playing)c.rotate(p.yaw);c.fillStyle='#d2faff33';c.beginPath();c.moveTo(0,0);c.arc(0,0,11,-2.22,-.92);c.fill();
-c.fillStyle=white;c.beginPath();c.moveTo(0,-2.2);c.lineTo(1.65,1.8);c.lineTo(0,1.04);c.lineTo(-1.65,1.8);c.fill();c.restore();
+if(vSpec)mark(vSpec,vSpec.open?green:'#ffd257',2.2,1);
+c.save();c.translate(pt.x,pt.z);if(playing)c.rotate(p.yaw);c.fillStyle='#d2faff33';c.beginPath();c.moveTo(0,0);c.arc(0,0,15,-2.22,-.92);c.fill();
+c.fillStyle=white;c.beginPath();c.moveTo(0,-3.1);c.lineTo(2.3,2.5);c.lineTo(0,1.45);c.lineTo(-2.3,2.5);c.fill();c.restore();
 if(!mini){
-c.textAlign='center';c.font='bold 3.6px "Microsoft YaHei"';c.shadowColor='#000';c.shadowBlur=4;
-let lbs=m.labels||[[-32,16,'A 仓库'],[32,-23,'B 仓库'],[0,-3,'中控站',orange],[-44,-40,'西岸栈桥',green],[42,17,'东侧闸口',green],[0,55,'南入口'],[0,-54,'北堆场']];
+c.textAlign='center';c.font='bold 5.3px "Microsoft YaHei"';c.shadowColor='#000';c.shadowBlur=4;
+let lbs=m.labels||[[-36,18,'A 仓库'],[36,-26,'B 仓库'],[0,-3,'★ 中控核心区',orange],[-74,-72,'西岸栈桥',green],[72,17,'东侧闸口',green],[0,86,'南部署点']];
 for(let [x,z,s,color] of lbs){c.fillStyle=color||white;c.fillText(s,x,z)}
-if(vSpec){c.fillStyle=vSpec.open?green:'#ffd257';c.fillText((vSpec.open?'✓ ':'◆ ')+vSpec.name,vSpec.x,vSpec.z-3.3)}
+if(bossAlive&&bossRef){
+ const bTitle=(typeof BOSS_TITLES!=='undefined'&&BOSS_TITLES[mapIdx])||'核心首领';
+ c.fillStyle='#ffd257';c.fillText('★ 核心高危区 · '+bTitle,bossRef.x,bossRef.z-19.2)
+}
+if(vSpec){c.fillStyle=vSpec.open?green:'#ffd257';c.fillText((vSpec.open?'✓ ':'◆ ')+vSpec.name,vSpec.x,vSpec.z-4.4)}
 }
 c.restore();
 if(mini){c.strokeStyle='#dae8ef66';c.lineWidth=1.5;c.beginPath();c.arc(cx,cy,75,0,7);c.stroke()}
@@ -99,7 +136,8 @@ if(mini){c.strokeStyle='#dae8ef66';c.lineWidth=1.5;c.beginPath();c.arc(cx,cy,75,
 function brief(){
 let mapIdx=mode==='home'?(save.map||0):(p?.mapId??save.map??0),taskId=mode==='home'?(save.task||0):(p?.taskId||0);
 let m=getMapMeta(mapIdx),ct=getTaskMeta(taskId),pay=typeof bounty==='function'?bounty(taskId):9000;
-dialog(m.name,(m.code||m.en||'TACTICAL MAP')+'　 /　 '+(save.difficulty?'封锁行动':'常规行动'),'<canvas id="bigmap" width="540" height="540"></canvas><p><span class="mint">◆ 撤离区</span>　<span class="hot">◆ '+ct.name+'</span>　<span style="color:#ffd257">◆ 机密钥匙房</span>　▲ '+(mode==='home'?'部署点':'当前位置　 ▪ 补给箱')+'</p><p>'+(m.summary||'可直接前往任一撤离区，停留 5 秒即可撤离。')+'当前委托「'+ct.name+'」：'+ct.short+'（奖金 ⓒ '+fmt(pay)+'）。</p>',(mode==='home'&&typeof mapsDialog==='function'?btn('切换战区','mapsDialog()'):'')+btn(mode==='home'?'返回大厅':'继续行动','dismiss()','primary'));paintMap($('bigmap').getContext('2d'),270,270,4.38)}
+let bTitle=(typeof BOSS_TITLES!=='undefined'&&BOSS_TITLES[mapIdx])||'核心首领';
+dialog(m.name,(m.code||m.en||'TACTICAL MAP')+'　 /　 '+(save.difficulty?'封锁行动':'常规行动'),'<canvas id="bigmap" width="540" height="540"></canvas><p><span class="mint">◆ 撤离区</span>　<span class="hot">◆ '+ct.name+'</span>　<span style="color:#ffd257">◆ 机密钥匙房</span>　<span style="color:#ff6e54">★ 核心首领（'+bTitle+'）</span>　▲ '+(mode==='home'?'部署点':'当前位置')+'</p><p style="font-size:12.5px;opacity:.92"><span style="color:#68f7c8">✚医疗堆</span>　<span style="color:#ffd257">◈保险箱</span>　<span style="color:#f2be84">⬡快递盒</span>　<span style="color:#a4e098">▰武器箱</span>　<span style="color:#6fd6ff">▣电脑</span>　<span style="color:#ccb8ff">▤储物柜</span>　<span style="color:#ff8e47">✦战略空投</span></p><p>'+(m.summary||'可直接前往任一撤离区，停留 5 秒即可撤离。')+'当前委托「'+ct.name+'」：'+ct.short+'（奖金 ⓒ '+fmt(pay)+'）。</p>',(mode==='home'&&typeof mapsDialog==='function'?btn('切换战区','mapsDialog()'):'')+btn(mode==='home'?'返回大厅':'继续行动','dismiss()','primary'));paintMap($('bigmap').getContext('2d'),270,270,2.68)}
 function drawHUD(){
 let W=innerWidth,H=innerHeight,X=W*.5,Y=H*.5,c=ctx,scale=clamp(Math.min(W/1410,H/840),Math.min(.7,W/870,H/710),1.5);
 c.clearRect(0,0,W,H);c.save();c.scale(scale,scale);W/=scale;H/=scale;X=W/2;Y=H/2;
@@ -113,7 +151,7 @@ if(elapsed-scanAt<1.2){c.strokeStyle='#66ffe599';c.lineWidth=3;c.beginPath();c.a
 drawSkillHUD(c,W,H,X,Y);
 if(!practice){
 let m=getMapMeta(p.mapId);
-paintMap(c,113,112,3.22,true);
+paintMap(c,113,112,2.45,true);
 txt('N',113-65*Math.sin(p.yaw),116-65*Math.cos(p.yaw),13,white,'center');
 rect(39,202,148,32);txt('M　'+m.name,113,224,14,white,'center');
 let deg=(p.yaw/rad%360+360)%360;
@@ -135,16 +173,36 @@ txt((pt.ok?'◇':x<X?'◀':'▶')+' '+Math.round(d)+'m',x,y,16,col,'center');txt
 for(let e of exits)goal(e,e.name,green,0);
 if(p.taskId===0&&!hasCore())goal(core,'加密黑匣',orange,1);
 else if(p.taskId===1){raidRelays.forEach((r,idx)=>{if(!r.done)goal(r,r.name,'#67e8ff',idx+1)})}
-else if(p.taskId===2&&!p.bossDown){let b=foes.find(e=>e.boss&&e.hp>0);if(b)goal(b,'★ 重装首领','#ff5d43',1)}
 else if(p.taskId===4&&raidBomb&&!raidBomb.blown)goal(raidBomb,raidBomb.armed?'起爆 '+raidBomb.timer.toFixed(1)+'s':raidBomb.name,'#ff823d',1);
-if(typeof raidVault!=='undefined'&&raidVault&&!raidVault.open&&(findVaultKeycard(p.mapId)||dist(p,raidVault)<38))goal(raidVault,'◆ '+raidVault.name,'#ffd257',2);
-for(let b of bags)if(!b.used&&dist(b,p)<14&&visible(p,b,p.eye+p.y,.78)){let a=proj(b,1);if(a.ok)txt(b.kind===2?'▼':'▣',a.x,a.y,18,b.kind===1?orange:b.rich?'#ffce78':green,'center')}
+if(!p.bossDown){
+ let b=foes.find(e=>e.boss&&e.hp>0);
+ if(b&&(p.taskId===2||dist(p,b)<36))goal(b,'★ '+(b.bossTitle||'重装首领'),'#ff6e54',p.taskId===2?1:3)
+}
+if(typeof raidVault!=='undefined'&&raidVault&&!raidVault.open&&(findVaultKeycard(p.mapId)||dist(p,raidVault)<42))goal(raidVault,'◆ '+raidVault.name,'#ffd257',2);
+for(let b of bags)if(!b.used&&(!b.vaultLoot||raidVault?.open)&&dist(b,p)<16&&visible(p,b,p.eye+p.y,b.ctype==='locker'||b.ctype==='airdrop'?1.15:.78)){
+ let a=proj(b,b.ctype==='locker'?1.9:b.ctype==='airdrop'?1.52:1.06);
+ if(a.ok&&!(ads>.62&&Math.abs(a.x-X)<120&&Math.abs(a.y-Y)<100)){
+  const cm=hudContainerMeta(b),tag=cm.icon+' '+(cm.short||cm.name);
+  const tw=tag.length*11+18;
+  rect(a.x-tw/2,a.y-15,tw,21,'#061218cc');
+  rect(a.x-tw/2,a.y-15,2.5,21,cm.color||green);
+  txt(tag,a.x+1,a.y,12.5,cm.color||green,'center',700)
+ }
+}
 for(let e of foes)if(e.hp>0){
-let scan=elapsed-scanAt<6&&dist(e,p)<scanRange(),a=proj(e,e.boss?2.52:2.19);
-if(a.ok&&(scan||e.boss&&dist(p,e)<30&&e.seen||e.seen&&e.aware>0&&(e.hp<e.max||dist(p,e)<18))){
-txt((e.boss?'★ 首领 ':e.strong?'精锐 ':'')+(e.plate?e.grade+'级甲':'破甲')+(scan?' · '+e.pen+'级弹':''),a.x,a.y-7,e.boss?14:13,e.plate?tiers[e.grade][2]:'#ff755b','center');
-if(e.plate)bar(a.x-(e.boss?31:21),a.y+7,e.boss?62:42,3,e.plate/armorLine[e.grade-1].dur,tiers[e.grade][2]);
-bar(a.x-(e.boss?31:21),a.y,e.boss?62:42,e.boss?5:4,e.hp/e.max,e.boss?'#ffb443':'#ff6d4a')}}
+let scan=elapsed-scanAt<6&&dist(e,p)<scanRange(),a=proj(e,e.boss?2.58:2.19);
+if(a.ok&&(scan||e.boss&&dist(p,e)<36&&e.seen||e.seen&&e.aware>0&&(e.hp<e.max||dist(p,e)<20))){
+if(e.boss){
+ const bTitle=e.bossTitle||(typeof BOSS_TITLES!=='undefined'&&BOSS_TITLES[p.mapId])||'重装首领';
+ txt('★ '+bTitle,a.x,a.y-23,14.5,'#ffd257','center',800);
+ txt((e.plate?e.grade+'级甲':'已破甲')+(scan?' · '+e.pen+'级弹':''),a.x,a.y-7,12.5,e.plate?tiers[e.grade][2]:'#ff755b','center');
+ if(e.plate)bar(a.x-39,a.y+7,78,3.5,e.plate/armorLine[e.grade-1].dur,tiers[e.grade][2]);
+ bar(a.x-39,a.y,78,5.5,e.hp/e.max,'#ff9b3d')
+}else{
+ txt((e.strong?'精锐 ':'')+(e.plate?e.grade+'级甲':'破甲')+(scan?' · '+e.pen+'级弹':''),a.x,a.y-7,13,e.plate?tiers[e.grade][2]:'#ff755b','center');
+ if(e.plate)bar(a.x-21,a.y+7,42,3,e.plate/armorLine[e.grade-1].dur,tiers[e.grade][2]);
+ bar(a.x-21,a.y,42,4,e.hp/e.max,'#ff6d4a')
+}}}
 }
 let curGun=activeGun(),optic=curGun.fit?.[0]||0,dispK=curGun.disp??1;
 const curModel=typeof models!=='undefined'?models[weapon?3:p.kit]:null;
@@ -213,9 +271,12 @@ bar(X+1.5*110-51,quickY+38,102,3,active>0?active/skill.dur:1-ready/(p.skillCoold
 if(active>0){rect(X-84,121,168,29);txt(skill.skill+'　'+active.toFixed(1)+' s',X,141,14,skill.color,'center');if(p.operator!==0){let g=c.createRadialGradient(X,Y,H*.38,X,Y,W*.57);g.addColorStop(0,'transparent');g.addColorStop(1,skill.color+'40');rect(0,0,W,H,g)}}
 let promptNode=nearNode&&(!near||dist(p,nearNode.node)<=dist(p,near)+.65);
 if((promptNode||near)&&!task&&ads<.5){
-let label=promptNode?nearNode.label:near.dropped?'找回地面物品':near.contents&&near.found>0?'继续搜索':near.vaultLoot?'搜索机密金库箱':near.rich?'搜索高价值箱':['搜索补给箱','搜索中控保险箱','搜查战利品'][near.kind];
-let wBox=Math.max(228,label.length*17+56);
-rect(X-wBox/2,Y+65,wBox,39);txt('F　'+label,X,Y+91,17,promptNode?(nearNode.kind==='vault'?'#ffd257':green):near?.vaultLoot?'#ffd257':white,'center')
+const cm=near?hudContainerMeta(near):null;
+let label=promptNode?nearNode.label:(near.dropped?'找回 · ':near.contents&&near.found>0?'继续搜索 · ':'搜索 · ')+cm.name;
+let pCol=promptNode?(nearNode.kind==='vault'?'#ffd257':green):(cm?.color||white);
+let wBox=Math.max(236,label.length*16.5+60);
+rect(X-wBox/2,Y+65,wBox,39);rect(X-wBox/2,Y+65,3.5,39,pCol);
+txt('F '+label,X,Y+91,17,pCol,'center')
 }
 if(extract>0)evacuationHUD(c,X,Y+117,rect,txt);
 else if(task){

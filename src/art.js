@@ -26,8 +26,12 @@ const sprites={
  helmet:[1,4,711,376,1079],vest:[1,377,705,723,1086],phones:[1,734,701,1068,1086],case:[1,1080,728,1448,1064],
  pack:[2,62,0,790,878],med:[2,1013,132,1663,769]
 };
+function raidIconTag(id){
+ return '<img draggable="false" decoding="sync" class="itemArt renderArt art-'+id+'" style="object-fit:contain" alt="" src="'+raidIcons[id]+'">'
+}
 function sprite(id){
- if(raidIcons[id]&&(mode==='search'||mode==='bag'||mode==='play'||mode==='end'||warmingSearchUI))return '<img draggable="false" decoding="sync" class="itemArt renderArt art-'+id+'" style="object-fit:contain" alt="" src="'+raidIcons[id]+'">';
+ if(raidIcons[id]&&(mode==='search'||mode==='bag'||mode==='play'||mode==='end'||warmingSearchUI))return raidIconTag(id);
+ if(!sprites[id]&&raidIcons[id])return raidIconTag(id);
  const [page,x,y,r,b]=sprites[id],w=r-x,h=b-y;
  return '<svg class="itemArt renderArt art-'+id+'" viewBox="0 0 '+w+' '+h+'" aria-hidden="true"><svg width="'+w+'" height="'+h+'" style="width:'+w+'px;height:'+h+'px;max-width:none;overflow:hidden"><use href="#lootPage'+page+'" x="-'+x+'" y="-'+y+'"/></svg></svg>'
 }

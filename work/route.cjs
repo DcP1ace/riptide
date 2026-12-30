@@ -12,9 +12,9 @@ await t.keyboard.press('Tab');assert.equal(await ev('mode'),'bag');await t.locat
 await t.keyboard.press('q');assert.ok(await ev('scanAt>=0'));
 let result=await t.evaluate(()=>{
 let k=345;Math.random=()=>((k=Math.imul(k,16807)>>>0)/4294967296);
-let waypoints=[[0,-9],[0,15],[14,15],[16,11],[45.8,10]];
+let waypoints=[[0,-9],[0,15],[14,15],[16,11],[75.8,10]];
 let points=[],i=0;
-for(let j=0;j<5200&&mode==='play';j++){
+for(let j=0;j<7200&&mode==='play';j++){
 let a=waypoints[i];let enemy=foes.filter(e=>e.hp>0&&dist(e,p)<30&&visible(p,e,p.eye,1.6)).sort((a,b)=>dist(a,p)-dist(b,p))[0];
 held.clear();aim=shoot=!!enemy;
 if(enemy){p.yaw=Math.atan2(enemy.x-p.x,p.z-enemy.z);p.pitch=Math.atan2(1.62-p.eye,dist(p,enemy))}
@@ -30,12 +30,12 @@ tick(1/60)
 }
 return {points,mode,hp:p.hp,elapsed,kills:p.kills,stash:save.stash,length:foes.length,wins:save.wins,cash:save.money,bag:p.bag,pos:[p.x,p.z]}
 });
-console.log(result);await snap('result');assert.equal(result.wins,1);assert.equal(result.cash,14000);assert.equal(result.stash.length,1);assert.equal(result.length,16);
+console.log(result);await snap('result');assert.equal(result.wins,1);assert.equal(result.cash,14000);assert.equal(result.stash.length,1);assert.equal(result.length,12);
 await t.getByText('返回大厅',{exact:true}).click();await t.locator('.kit').click();
 await t.getByText(/全部出售/).click();assert.equal(await ev('save.stash.length'),0);
 await t.locator('.dialog').getByText('改枪台',{exact:true}).click();await t.locator('[data-gun="1"]').click();await t.locator('[data-mount="3"]').click();await t.locator('[data-choice="2"]').click();await t.locator('#install').click();
 await t.reload();await t.locator('#hard').click();await t.locator('.kit').click();await t.locator('.option').nth(1).click();await t.locator('.close').click();await t.locator('.launch').click();
-await t.waitForFunction(()=>typeof p==='object'&&!!near);assert.deepEqual(await ev('[p.kit,foes.length,p.ammo[0],save.mods[0]]'),[1,20,48,true]);
+await t.waitForFunction(()=>typeof p==='object'&&!!near);assert.deepEqual(await ev('[p.kit,foes.length,p.ammo[0],save.mods[0]]'),[1,13,48,true]);
 await t.keyboard.press('2');await t.waitForFunction(()=>p.swap===0);await t.keyboard.press('g');assert.equal(await ev('p.nades'),1);await t.keyboard.press('f');await t.waitForFunction(()=>opened?.found>0);await t.locator('#finds button').first().click();await t.keyboard.press('f');
 console.log(await ev('({weapon,grenades:p.nades,bag:p.bag})'));
 await t.evaluate(()=>{for(let j=0;j<600&&mode==='play';j++)tick(.033)});
