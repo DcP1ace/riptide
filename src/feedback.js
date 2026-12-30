@@ -98,7 +98,7 @@ function drawConfirmation(c){
 const hitQuatA=new T.Quaternion(),hitQuatB=new T.Quaternion(),hitQuatC=new T.Quaternion(),hitEuler=new T.Euler(0,0,0,'YXZ');
 function getHitRig(rig){
  if(rig.userData.hitRig)return rig.userData.hitRig;
- const order=['Spine','Chest','Neck','Head','UpperArm_L','UpperArm_R'],entries=[];
+ const order=['Spine','Chest','Neck','Head','UpperArm_L','UpperArm_R','UpperLeg_L','UpperLeg_R','LowerLeg_L','LowerLeg_R','Foot_L','Foot_R'],entries=[];
  for(const name of order){
   const bone=rig.getObjectByName(name);if(!bone)continue;
   const ancestors=[];let cur=bone;
@@ -137,7 +137,10 @@ function markReaction(e,v,point,head,w,broke=false){
  const shotgun=(w.pellets||1)>1?.34:0;
  const power=clamp(.62+w.kick*20+shotgun+(head?.26:0)+(broke?.32:0),.68,1.65)*(e.boss?.72:1);
  const flank=Math.abs(side)>Math.abs(back)*1.12?(side>0?'right':'left'):'';
- e.reaction={at:elapsed,head:!!head,broke:!!broke,side,back,front:back<0,flank,struckRight:relX>=0,twist:torqueY,power}
+ const sameShot=e.reaction?.at===elapsed;
+ const leg=point.y<.84&&!head&&(!sameShot||e.reaction.leg);
+ if(sameShot&&e.reaction.head&&!head){e.reaction.broke||=broke;return}
+ e.reaction={at:elapsed,leg,head:!!head||(sameShot&&e.reaction.head),broke:!!broke||(sameShot&&e.reaction.broke),side,back,front:back<0,flank,struckRight:relX>=0,twist:torqueY,power}
 }
 function selectDeathClip(e){
  const r=e.reaction,acts=e.actions;
@@ -155,12 +158,21 @@ function applyReaction(e){
  if(!hit||e.hp<=0)return;
  const t=Math.max(0,elapsed-hit.at);
  if(t>.38){e.reaction=null;return}
- const list=getHitRig(rig),byName=Object.fromEntries(list.map(it=>[it.name,it]));
+ const list=getHitRig(rig),byName=rig.userData.hitIndex??=Object.fromEntries(list.map(it=>[it.name,it]));
  const te=t+.018,win=clamp((.38-t)*14,0,1)*hit.power;
  const env=(1-Math.exp(-te*72))*Math.exp(-8.2*t)*Math.cos(t*14.5)*win;
  const tLag=Math.max(0,te-.02);
  const whip=(1-Math.exp(-tLag*64))*Math.exp(-7.6*Math.max(0,t-.018))*Math.cos(Math.max(0,t-.018)*13.5)*win;
- if(hit.head){
+ if(hit.leg){
+  // The struck knee gives first. Opposing shin/ankle deltas limit boot drift.
+  const side=hit.struckRight?'R':'L',bend=Math.max(0,env)*.19;
+  applyBoneModelDelta(byName['UpperLeg_'+side],bend,0,0);
+  applyBoneModelDelta(byName['LowerLeg_'+side],-2*bend,0,0);
+  applyBoneModelDelta(byName['Foot_'+side],bend,0,0);
+  applyBoneModelDelta(byName.Spine,-env*.14,hit.twist*env*.085,-hit.side*env*.13);
+  applyBoneModelDelta(byName.Chest,-env*.08,hit.twist*env*.075,-hit.side*env*.06);
+  applyBoneModelDelta(byName.Head,whip*.16,0,hit.side*whip*.08)
+ }else if(hit.head){
   applyBoneModelDelta(byName.Spine,hit.back*env*.08,hit.twist*env*.10,-hit.side*env*.07);
   applyBoneModelDelta(byName.Chest,hit.back*env*.14,hit.twist*env*.16,-hit.side*env*.12);
   applyBoneModelDelta(byName.Neck,hit.back*env*.28,hit.twist*env*.24,-hit.side*env*.22);
@@ -174,4 +186,62 @@ function applyReaction(e){
   const arm=hit.struckRight?byName.UpperArm_R:byName.UpperArm_L,s=hit.struckRight?1:-1;
   applyBoneModelDelta(arm,hit.back*env*.34,hit.twist*env*.26,-s*Math.abs(env)*.24-hit.side*env*.14)
  }
+}
+
+// Keep the torso and head on the free side of a wall. Directions are in rig space.
+const fallPaths={Death:[.08,1.12],FallHead:[.1,.94],FallFront:[-.1,-1.12],FallLeft:[-1.12,.14],FallRight:[1.12,.14]};
+function fitFall(e,preferred){
+ const sn=Math.sin(e.yaw),cs=Math.cos(e.yaw);
+ let result=preferred,best=-Infinity;
+ for(const clip of new Set([preferred,'FallLeft','FallRight','Death','FallFront'])){
+  if(!e.actions?.[clip])continue;
+  const [x,z]=fallPaths[clip],dx=x*cs-z*sn,dz=x*sn+z*cs;
+  let clearance=0;
+  for(const k of [.32,.62,.88,1]){
+   const px=e.x+dx*k,pz=e.z+dz*k;
+   if(solids.some(b=>b.lo<.65&&px>b.l-.23&&px<b.r+.23&&pz>b.t-.23&&pz<b.b+.23))break;
+   if(bags.some(b=>b.kind!==2&&Math.abs(px-b.x)<.62&&Math.abs(pz-b.z)<.62))break;
+   clearance=k
+  }
+  if(clip===preferred&&clearance===1)return clip;
+  const score=clearance+(clip===preferred?.11:0)+.05*(x*fallPaths[preferred][0]+z*fallPaths[preferred][1]);
+  if(score>best){result=clip;best=score}
+ }
+ return result
+}
+function fitBodyShadow(shadow,clip,k){
+ if(!shadow)return;
+ const base=shadow.userData.baseScale,path=fallPaths[clip];
+ if(!path||!k){shadow.position.set(0,.024,0);shadow.scale.copy(base);return}
+ const [x,z]=path;
+ shadow.position.set(x*.48*k,.024,z*.48*k);
+ shadow.scale.set(base.x+Math.abs(x)*k*1.12,base.y+Math.abs(z)*k*1.28,1)
+}
+function settleBody(e,clip,d){
+ const g=e.mesh,hit=e.reaction;
+ // Carry the last stride through the first step, braking before the torso lands.
+ if(e.dead<.38){
+  const dx=(e.strideX||0)*.105+(hit?.side||0)*.035*Math.cos(e.yaw);
+  const dz=(e.strideZ||0)*.105+(hit?.side||0)*.035*Math.sin(e.yaw);
+  const step=Math.exp(-Math.max(0,e.dead-d)*11)-Math.exp(-e.dead*11);
+  move(e,dx*step,dz*step);
+  g.position.set(e.x,0,e.z)
+ }
+ const act=e.actions[clip],u=act.time/act.getClip().duration;
+ fitBodyShadow(e.shadow,clip,clamp((u-.22)*2.1,0,1));
+ const gain=clamp(7/(dist(e,p)+1),.04,1)*(e.boss?1.14:1);
+ const pan=Math.sin(Math.atan2(e.x-p.x,p.z-e.z)-p.yaw);
+ if(!e.kneeDrop&&u>=(clip==='FallHead'?.27:clip==='FallFront'?.35:.44)){
+  e.kneeDrop=true;
+  sound(155,.12,gain*.16,'triangle',68,0,pan);sound(1150,.07,gain*.095,'noise',0,0,pan)
+ }
+ if(!e.landed&&u>=(clip==='FallHead'?.61:.675)){
+  e.landed=true;
+  const chest=g.getObjectByName('Chest')?.getWorldPosition(new V())||g.position;
+  sound(e.boss?76:98,.29,gain*.33,'triangle',35,0,pan);
+  sound(460,.23,gain*.3,'noise',0,0,pan);sound(1850,.11,gain*.13,'noise',0,.082,pan);
+  puff(chest.x,.1,chest.z,0xbdb2a0,e.boss?1.48:.98,.39,.36)
+ }
+ // A dropped pack should not pop up through the knees during the fall.
+ if(e.loot&&u>=.84){if(!e.loot.used)e.loot.mesh.visible=true;e.loot=null}
 }

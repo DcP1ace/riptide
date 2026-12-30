@@ -181,7 +181,7 @@ function searchBag(){
  if(task)return notice('请先完成当前动作');
  opened=near;let b=opened;prepareBox(b);layoutCrate(b);
  b.knownIndex=-1;b.meterIndex=-1;b.meterAt=0;
- mode='search';resetKeys();releaseView();
+ mode='search';resetKeys();releaseForSearch();
  openContainerMesh(b);
  openLoadout();sound(850,.2,.18,'noise')
 }
@@ -198,10 +198,16 @@ if(b.found<b.contents.length){
  else grid.querySelector('.scanning')?.remove();
  activeScanEl=null;
  let tile=null;
- if(it){grid.insertAdjacentHTML('beforeend',packTile(it,idx,'box'));tile=grid.lastElementChild}
+ if(it){
+  const html=packTile(it,idx,'box');
+  grid.insertAdjacentHTML('beforeend',html);tile=grid.lastElementChild;
+  grid.tileMap.set(it,{node:tile,html})
+ }
  if(b.found<b.contents.length){
-  grid.insertAdjacentHTML('beforeend',packTile(b.contents[b.found],b.found,'box',false));
-  activeScanEl=grid.lastElementChild
+  const item=b.contents[b.found],html=packTile(item,b.found,'box',false);
+  grid.insertAdjacentHTML('beforeend',html);
+  activeScanEl=grid.lastElementChild;
+  grid.tileMap.set(item,{html,node:activeScanEl})
  }
  if(it){reveal(it,idx,tile);b.sweepAt=elapsed+(it.r>=4?.32:.14)}
  positionScan()

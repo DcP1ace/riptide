@@ -52,8 +52,10 @@ if(foundVariant){
 mesh.traverse(o=>{if(variants.includes(o.name)){const show=o.name===want;o.traverse(c=>{c.visible=show})}})
 }
 dressRig(mesh,boss?2:strong?1:0);
+mesh.userData.heavyArmor=!!boss;
 const rootWrap=new T.Group();rootWrap.add(mesh);
-shade(rootWrap,0,0,boss?2.3:1.9,boss?1.8:1.48);
+const shadow=shade(rootWrap,0,0,boss?2.3:1.9,boss?1.8:1.48);
+shadow.userData.baseScale=shadow.scale.clone();
 const mixer=new T.AnimationMixer(mesh),actions={};
 for(const clip of (pack.animations||[])){
 const act=mixer.clipAction(carryClip(clip,mesh));
@@ -71,7 +73,7 @@ actions[clip.name]=act
 activeMixers.push(mixer);
 const idle=actions.Idle||Object.values(actions)[0]||null;
 if(idle){idle.play();mixer.update(((foes.length*.19)%1.1)+.01)}
-return {mesh:rootWrap,mixer,actions,animState:idle?'Idle':''}
+return {mesh:rootWrap,mixer,actions,shadow,animState:idle?'Idle':''}
 }
 function setEnemyAnim(e,name,fade=.16,rate=1){
 if(!e.mixer||!e.actions)return;
@@ -92,7 +94,7 @@ if(rigged){mesh=rigged.mesh;mixer=rigged.mixer;actions=rigged.actions;animState=
 else{let base=boss&&hvtBase?hvtBase:strong?eliteBase:soldierBase;mesh=base.clone()}
 mesh.position.set(x,0,z);mobGroup.add(mesh);
 let hp=boss?310+save.difficulty*60:(strong?155:90)+save.difficulty*18;
-const foe={...enemySupply(strong,boss),x,z,mesh,mixer,actions,animState,hp,max:hp,strong:strong||boss,boss,bossTitle:boss?(BOSS_TITLES[p?.mapId??save?.map??0]||BOSS_TITLES[0]):'',roamRadius:boss?4.5:5,home:{x,z},yaw:Math.random()*6.28,goal:{x,z},aware:0,wait:Math.random(),fire:.87,burst:0,walk:0,flinch:0,last:{x,z},dead:0,stride:1,seen:false};
+const foe={...enemySupply(strong,boss),x,z,mesh,mixer,actions,shadow:rigged?.shadow,animState,hp,max:hp,strong:strong||boss,boss,bossTitle:boss?(BOSS_TITLES[p?.mapId??save?.map??0]||BOSS_TITLES[0]):'',roamRadius:boss?4.5:5,home:{x,z},yaw:Math.random()*6.28,goal:{x,z},aware:0,wait:Math.random(),fire:.87,burst:0,walk:0,flinch:0,last:{x,z},dead:0,stride:1,seen:false};
 foes.push(foe);return foe
 }
 function setRelayActive(mesh){
@@ -189,11 +191,24 @@ if(!p)return null;
 const all=[...(p.bag||[]),...(p.secure||[])];
 return all.find(o=>o&&o.id==='key'&&!o.gear)||all.find(o=>o&&o.gear==='key'&&o.mapId===mapIdx&&(o.uses||0)>0)||null
 }
-let releasingView=false;
+// The element can change before the corresponding pointerlockchange is dispatched.
+// Serialize the two transitions so fast F taps cannot consume a stale unlock as Esc.
+let releasingView=false,requestingView=false,viewLocked=false,unlockTimer=0;
+function releaseForSearch(){
+ // A quick double press should keep the same capture. Let the panel paint first.
+ clearTimeout(unlockTimer);
+ unlockTimer=setTimeout(()=>{unlockTimer=0;if(mode==='search')releaseView()},48)
+}
 function releaseView(){
+ if(requestingView||releasingView)return;
  if(document.pointerLockElement===view){releasingView=true;document.exitPointerLock()}
 }
-function lock(){if(releasingView||document.pointerLockElement===view)return;try{view.requestPointerLock()?.catch(()=>{})}catch{}}
+function lock(){
+ clearTimeout(unlockTimer);unlockTimer=0;
+ if(requestingView||releasingView||document.pointerLockElement===view||!view.requestPointerLock)return;
+ requestingView=true;
+ try{view.requestPointerLock()?.catch(()=>{requestingView=false})}catch{requestingView=false}
+}
 function resetKeys(){held.clear();aim=shoot=false;drag=null;if(p)clearMotion()}
 function startRaid(test=null){
 if(mode!=='home'||airlift)return;
@@ -233,11 +248,11 @@ mesh.position.set(bx,0,bz);mobGroup.add(mesh);
 raidBomb={x:bx,z:bz,name:sb.name||'敌方军火点',armed:false,blown:false,timer:0,beep:0,mesh}
 }
 buildRaidVault(mapIdx);
-for(let b of bags)if((!b.vaultLoot||raidVault?.open)&&!b.used&&dist(p,b)<3.05&&(!near||dist(p,b)<dist(p,near))&&visible(p,b,p.eye+p.y,.6))near=b;
+for(let b of bags)if(b.mesh.visible&&(!b.vaultLoot||raidVault?.open)&&!b.used&&dist(p,b)<3.05&&(!near||dist(p,b)<dist(p,near))&&visible(p,b,p.eye+p.y,.6))near=b;
 if(typeof warmSearchUI==='function')warmSearchUI();
 save.meds=0;save.money-=fee(kit);if(save.money<fee(kit))save.kit=0;persist()}
 $('modal').hidden=$('home').hidden=$('toast').hidden=true;view.hidden=hud.hidden=false;
-mode='play';resetKeys();resize();lock();last=performance.now();cameraTick(0);sound(210,.23,.14,'triangle',680);
+mode='play';resetKeys();resize();lock();warmReports(kit);last=performance.now();cameraTick(0);sound(210,.23,.14,'triangle',680);
 notice((practice?'港区试射场':m.name+' · '+getTaskMeta(taskId).name)+'　·　Q '+ability().skill+'　·　M 地图','#8ef5d1')
 }
 function leave(){
@@ -362,11 +377,19 @@ function visible(a,b,height=1.56,top=p.eye+p.y){
 let orig=new V(a.x,height,a.z),v=new V(b.x,top,b.z).sub(orig),d=v.length();return wall(orig,v.normalize(),d)>=d-.04}
 function move(a,dx,dz,r=.35){
 let x=a.x,z=a.z;
-for(let axis of ['x','z']){
-a[axis]+=axis==='x'?dx:dz;
-a[axis]=clamp(a[axis],axis==='x'?-86.5:-92.5,axis==='x'?86.5:92.5);
-for(let b of solids)if(b.lo<2.8&&a.x>b.l-r&&a.x<b.r+r&&a.z>b.t-r&&a.z<b.b+r){a[axis]=axis==='x'?x:z;break}
-}return Math.hypot(a.x-x,a.z-z)}
+// Sweep one axis at a time and retain the full tangential step against a wall.
+let nx=clamp(x+dx,-86.5,86.5),nz=clamp(z+dz,-92.5,92.5);
+if(dx)for(const b of solids){
+ if(b.lo>=2.8||z<=b.t-r||z>=b.b+r)continue;
+ if(dx>0&&x<=b.l-r&&nx>b.l-r)nx=b.l-r;
+ if(dx<0&&x>=b.r+r&&nx<b.r+r)nx=b.r+r
+}
+if(dz)for(const b of solids){
+ if(b.lo>=2.8||nx<=b.l-r||nx>=b.r+r)continue;
+ if(dz>0&&z<=b.t-r&&nz>b.t-r)nz=b.t-r;
+ if(dz<0&&z>=b.b+r&&nz<b.b+r)nz=b.b+r
+}
+a.x=nx;a.z=nz;return Math.hypot(nx-x,nz-z)}
 function fire(){
 if(task||firing>0||p.swap>0||p.run||p.slide||p.carry>.16||(p.tacPose||0)>.18)return;
 p.tap=0;p.inspect=0;p.tacSprint=0;
@@ -405,7 +428,7 @@ if(enemy){
  markReaction(enemy,v,impact,head,w,broke);
  if(enemy.hp>dealt&&(broke||w.kick>=.024)){
   const push=(broke?.11:.065)*(enemy.boss?.45:1)/Math.sqrt(nPellets);
-  move(enemy,v.x*push,v.z*push)
+  enemy.pushX=(enemy.pushX||0)+v.x*push;enemy.pushZ=(enemy.pushZ||0)+v.z*push
  }
  injure(enemy,dealt,head,true);
  volley=addHit(volley,enemy,hp,plate,head,impact)
@@ -422,6 +445,9 @@ kick=Math.min(kick,1.44-p.pitch);p.pitch+=kick;p.yaw+=side;p.sideKick=side;p.rec
  const kickFov=((nPellets>1?2.35:clamp(.32+w.kick*62,.48,2.15)))*(muzzle===2?.78:1)*(1-ads*.38);
  p.fovKick=clamp((p.fovKick||0)*.42+kickFov,0,3.2);
  p.boltKick=1;
+ // Delayed counterstroke of the moving action, independent of the aim ray.
+ p.returnForce=punch*(muzzle===2?.74:1);
+ p.returnDelay=clamp(24/w.rpm,.027,.062);
  if(!weapon&&p.kit===4&&p.ammo[0]>0){p.pumpAt=elapsed;if(typeof pumpFoley==='function')pumpFoley(.55,.065)}
  p.vmPos=Math.min(.066,p.vmPos+.013*punch);
  p.vmPitch=Math.min(.098,p.vmPitch+.017*punch);
@@ -438,18 +464,19 @@ if(!grouped)sound(head?1750:1120,.08,.17,'sine',440);
 if(e.hp<=0){
 p.kills++;if(e.boss)p.bossKills=(p.bossKills||0)+1;else if(e.strong)p.eliteKills=(p.eliteKills||0)+1;
 hitType='kill';hitTime=.36;
+const drop=newBag(e.x,e.z,2,e.boss?'bossDrop':'drop');
+drop.enemy={grade:e.grade,pen:e.pen};
 if(e.boss){
 p.bossDown=true;
-const drop=newBag(e.x,e.z,2,'bossDrop');
-drop.enemy={grade:e.grade,pen:e.pen};drop.bossDrop=true;drop.rich=true;
 const bTitle=e.bossTitle||BOSS_TITLES[p.mapId]||'重装指挥官';
 notice('★ 核心首领「'+bTitle+'」已击倒 · 掉落首领重装战利品！'+(p.taskId===2?' 委托达成！':''),'#ffd468');discoverySound(4)
 }else{
-const drop=newBag(e.x,e.z,2);drop.enemy={grade:e.grade,pen:e.pen};
 notice((head?'精准爆头':'击倒')+'　'+(e.strong?'中控精锐':'港区守卫')+'　× '+p.kills,'#ffb46c');
 if(p.taskId===4&&p.sabotaged&&p.kills===4)notice('✓ 爆破清剿击倒达标 (4/4) · 前往撤离区！',green);
 if(!grouped)sound(307,.25,.27,'triangle',82)
-}}
+}
+if(e.mixer&&e.actions?.Death){e.loot=drop;drop.mesh.visible=false}
+}
 }
 function hurt(n,e){
 n*=(boosted(3)?.75:1)*(1-(p.gear.head?.guard||0));const hit=resolvePlate(n,e.pen,p.gear.body?.r,p.armor);
@@ -465,24 +492,14 @@ e.dead+=d;
 if(e.mixer&&e.actions?.Death){
  if(!e.deathClip){
   if(typeof clearReaction==='function')clearReaction(e);
-  e.deathClip=typeof selectDeathClip==='function'?selectDeathClip(e):'Death'
+  e.deathClip=fitFall(e,selectDeathClip(e));g.visible=true;g.rotation.y=-e.yaw;g.position.set(e.x,0,e.z)
  }
  const clip=e.deathClip;
- if(e.animState!==clip)setEnemyAnim(e,clip,.075,e.boss?.89:clip==='FallHead'?1.08:1);
+ if(e.animState!==clip)setEnemyAnim(e,clip,.11,(e.boss?.89:clip==='FallHead'?1.08:1)*clamp(1+((e.reaction?.power??1)-1)*.11,.94,1.08));
  if(e.dead<1.6){
   e.mixer.update(d);
-  const tAnim=e.actions[clip].time,gain=clamp(6/(dist(e,p)+1),.08,1);
-  if(!e.kneeDrop&&tAnim>=.34){
-   e.kneeDrop=true;
-   sound(168,.13,gain*.16,'triangle',66);sound(1380,.075,gain*.1,'noise')
-  }
-  if(!e.landed&&tAnim>=(clip==='FallHead'?.56:.70)){
-   e.landed=true;
-   sound(88,.3,gain*.34,'triangle',34);sound(450,.24,gain*.28,'noise');
-   sound(1950,.11,gain*.12,'noise',0,.08);
-   puff(e.x,.12,e.z,0xbdb2a0,1.25,.4,.42)
-  }
- }
+  settleBody(e,clip,d)
+ }else if(e.loot&&!e.loot.used)e.loot.mesh.visible=true
 if(e.dead>4.5)g.visible=false;
 continue
 }
@@ -514,9 +531,16 @@ let ang=Math.atan2(goal.x-e.x,e.z-goal.z);
 e.yaw+=Math.atan2(Math.sin(ang-e.yaw),Math.cos(ang-e.yaw))*Math.min(1,d*9);
 let speed=alert?(sight?(dis>17?1.65:1.02):2.35):.89;
 let heading=sight&&dis<=17?ang+1.57*e.stride:ang;
-if(e.flinch>0)speed*=.14;
+if(e.flinch>0)speed*=e.reaction?.leg ? .04 : .14;
+const prevX=e.x,prevZ=e.z;
 let moved=move(e,Math.sin(heading)*speed*d,-Math.cos(heading)*speed*d);
-if(moved<d*.12){e.wait=0;if(alert)move(e,Math.cos(heading)*1.4*d,Math.sin(heading)*1.4*d)}
+if(!e.flinch&&moved<d*.12){e.wait=0;if(alert)move(e,Math.cos(heading)*1.4*d,Math.sin(heading)*1.4*d)}
+e.strideX=(e.x-prevX)/d;e.strideZ=(e.z-prevZ)/d;
+if(e.pushX||e.pushZ){
+ const k=1-Math.exp(-22*d);
+ move(e,e.pushX*k,e.pushZ*k);e.pushX*=1-k;e.pushZ*=1-k;
+ if(Math.abs(e.pushX)+Math.abs(e.pushZ)<.001)e.pushX=e.pushZ=0
+}
 e.walk+=moved*5;
 if(e.mixer){
 g.position.set(e.x,0,e.z);g.rotation.y=-e.yaw;
@@ -551,7 +575,7 @@ let swayStab=clamp(((w.disp??1)+(w.lateral??1))*.5,.52,1.15),strafeIn=p.run||p.s
 p.strafeTilt=mix(p.strafeTilt||0,strafeIn*.038*(w.strafe??1)*(1-ads*.72),1-Math.exp(-14*d));
 p.swayX=mix(p.swayX||0,0,1-Math.exp(-15*d));p.swayY=mix(p.swayY||0,0,1-Math.exp(-15*d));
 let fovRush=(boosted(2)?4.5*(1-ads*.85):0)+tac*2.6;
-cam.fov=mix(75+(p.rush*5+fovRush)*motion,w.zoom,ads)+(p.fovKick||0)*(.35+.65*motion);cam.updateProjectionMatrix();
+cam.fov=mix(75+(p.rush*5+fovRush)*motion,w.zoom,ads)+(p.fovKick||0)*motion*(1-.46*ads);cam.updateProjectionMatrix();
 let rollMul=w.fit?.[1]===2?.22:.42*clamp(w.lateral??1,.6,1.2);
 cam.rotation.set(p.pitch,-p.yaw,motion*(Math.sin(p.step)*p.bob*.004*(1+tac*.45)*swayStab*(1-ads*.88)+p.sideKick*p.recoil*rollMul-p.strafeTilt*.14+slide*.027),'YXZ');
 cam.position.set(p.x,p.y+p.eye+motion*(Math.sin(p.step*2)*.022*(1+tac*.38)*p.bob*mix(1,swayStab*.14,ads)-landing*.076*(1-ads*.65)),p.z);sky.position.copy(cam.position);cam.updateMatrixWorld();
@@ -636,16 +660,19 @@ p.recoil*=Math.exp(-d*([18,25,12,19,14,16][index]||16));
 let autoSight=u.sightY,adsX=-(u.sightX||0);
 let adsY=autoSight!=null?-autoSight:(weapon?-.103:w.fit?.[0]===1?-.153:-.15);
 let adsZ=weapon?-.29:u.has3DReticle&&w.fit?.[0]===1?clamp(-(u.opticZ??-.08)-.285,-.31,-.195):!w.fit?.[0]&&u.isGLB?-.285:-.33;
+const cycleTime=(elapsed-p.lastShot-(p.returnDelay||0))/.081;
+const counter=cycleTime>0&&cycleTime<1&&!p.swap?
+ Math.sin(cycleTime*Math.PI)**2*(p.returnForce||0)*motion*(1-.68*ads):0;
 let bobK=swayStab*mix(1,.08,ads)*motion;
 weaponGroup.position.set(
 mix(.225,adsX,ads)+skCant*.16+rlX+inX-run*.038+tac*.052+tacSwing*.028+Math.sin(p.step)*p.bob*(.018+run*.014)*bobK+(p.swayX||0)*(1-ads*.86),
 mix(-.23,adsY,ads)-skDrop+rlY+inY+tac*.078-tacBounce*.034+Math.cos(p.step*2)*p.bob*.018*bobK+Math.sin(elapsed*1.9)*.003*swayStab*motion*(1-ads*.88)+(p.swayY||0)*(1-ads*.86)-dip*(isReload?.055:.245)-p.swap*.75-run*.065*(1-tac*.7)-slide*.032-motion*(landing*.052+p.vy*.004)*(1-ads*.86),
-mix(-.425,adsZ,ads)+rlZ+inZ+tac*.036+(p.recoil*([.055,.04,.078,.05,.088,.062][index]||.06)+(p.vmPos||0)*.38)*(1-.38*ads)
+mix(-.425,adsZ,ads)-counter*.019+rlZ+inZ+tac*.036+(p.recoil*([.055,.04,.078,.05,.088,.062][index]||.06)+(p.vmPos||0)*.38)*(1-.38*ads)
 );
 weaponGroup.scale.setScalar(.31);weaponGroup.position.multiplyScalar(.31);
 let adsSteady=1-ads*(w.fit?.[0]===1?.78:.58);
 weaponGroup.rotation.set(
-((.01+.012*(w.vertical??1)+w.kick*2.1)*p.recoil+(p.vmPitch||0)*.28)*adsSteady+rlPitch+inPitch+tac*1.16-tacBounce*.12-dip*(isReload?.14:.56)-skDrop*1.4-run*.24*(1-tac)-p.swap-motion*(landing*.083+p.vy*.006)*(1-ads*.9),
+((.01+.012*(w.vertical??1)+w.kick*2.1)*p.recoil+(p.vmPitch||0)*.28)*adsSteady-counter*.012+rlPitch+inPitch+tac*1.16-tacBounce*.12-dip*(isReload?.14:.56)-skDrop*1.4-run*.24*(1-tac)-p.swap-motion*(landing*.083+p.vy*.006)*(1-ads*.9),
 .03*(1-ads)+rlYaw+inYaw+run*.36*(1-tac*.55)+tac*.16+tacSwing*.12-skCant*.38-(p.swayX||0)*1.1*(1-ads*.85),
 .035*(1-ads)+rlRoll+inRoll+dip*.42+skCant*1.02+run*.20*(1-tac*.6)-tac*.26+slide*.25+p.sideKick*p.recoil*(w.fit?.[1]===2?1.8:2.8)-(p.strafeTilt||0)+(p.vmRoll||0)*(1-ads*.65)
 );
@@ -777,7 +804,7 @@ cameraTick(d);
 if(shoot||p.tap>0)fire();else firing=Math.max(0,firing);
 p.tap=Math.max(0,p.tap-d);
 tickBomb(d);if(mode==='end')return;ai(d);if(mode==='end')return;tickFX(d);
-near=null;for(let b of bags)if((!b.vaultLoot||raidVault?.open)&&!b.used&&dist(p,b)<3.05&&(!near||dist(p,b)<dist(p,near))&&visible(p,b,p.eye+p.y,.6))near=b;
+near=null;for(let b of bags)if(b.mesh.visible&&(!b.vaultLoot||raidVault?.open)&&!b.used&&dist(p,b)<3.05&&(!near||dist(p,b)<dist(p,near))&&visible(p,b,p.eye+p.y,.6))near=b;
 nearNode=null;
 if(p.taskId===1){for(let r of raidRelays)if(!r.done&&dist(p,r)<3.1&&(!nearNode||dist(p,r)<dist(p,nearNode.node)))nearNode={kind:'uplink',node:r,label:'架设信号 · '+r.name}}
 else if(p.taskId===4&&raidBomb&&!raidBomb.armed&&!raidBomb.blown&&dist(p,raidBomb)<3.2)nearNode={kind:'plant',node:raidBomb,label:'安放脉冲炸药 · '+raidBomb.name};
@@ -839,10 +866,9 @@ if(nearNode.kind==='uplink'){task={t:'uplink',node:nearNode.node,left:2,dur:2};s
 else{task={t:'plant',node:nearNode.node,left:1.8,dur:1.8};mechanical(.9);sound(960,.09,.14,'sine',1420,.08)}
 return
 }
-if(!task&&near&&!near.used){renderRaid();drawHUD()}
 searchBag()
 }
-function switchGun(w){if(weapon!==w){p.tap=0;p.inspect=0;p.tacSprint=0;weapon=w;task=null;p.burst=0;p.recoil=0;p.swap=.27;mechanical(.63)}}
+function switchGun(w){if(weapon!==w){p.tap=0;p.inspect=0;p.tacSprint=0;weapon=w;task=null;p.returnForce=0;p.burst=0;p.recoil=0;p.swap=.27;mechanical(.63)}}
 addEventListener('keyup',e=>held.delete(e.code));
 view.onwheel=()=>{if(!practice&&mode==='play'&&p.swap<=0)switchGun(1-weapon)};
 view.oncontextmenu=e=>e.preventDefault();
@@ -856,9 +882,14 @@ if(!document.pointerLockElement){if(!drag)return;dx=e.clientX-drag.x;dy=e.client
 let sens=.000022*save.sens*mix(1,activeGun().power?Math.max(.22,.82/activeGun().power):.54,ads);turnPlayer(dx*sens,-dy*sens);
 p.swayX=clamp((p.swayX||0)-dx*sens*.22,-.022,.022);p.swayY=clamp((p.swayY||0)+dy*sens*.22,-.02,.02)});
 document.addEventListener('pointerlockchange',()=>{
- if(document.pointerLockElement){if(mode!=='play')releaseView();return}
+ const hadLock=viewLocked;
+ viewLocked=document.pointerLockElement===view;
+ if(viewLocked){requestingView=false;if(mode!=='play'&&!unlockTimer)releaseView();return}
  if(releasingView){releasingView=false;if(mode==='play')lock();return}
- if(mode==='play')pause()
+ if(hadLock&&mode==='play')pause()
+});
+document.addEventListener('pointerlockerror',()=>{
+ requestingView=false
 });
 addEventListener('blur',()=>{if(mode==='play'||mode==='search')pause()});
 requestAnimationFrame(frame);

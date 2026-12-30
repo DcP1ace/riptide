@@ -1,10 +1,13 @@
 // Bake the run and its adjoining grip poses once. All offsets use model bind space (Y up, -Z forward).
 // A single rigid transform drives both wrists and the original weapon socket.
 const runCache=new WeakMap();
-const fallCaches={back:new WeakMap(),front:new WeakMap(),left:new WeakMap(),right:new WeakMap(),head:new WeakMap()};
+const fallCache=()=>({back:new WeakMap(),front:new WeakMap(),left:new WeakMap(),right:new WeakMap(),head:new WeakMap()});
+const fallCaches=fallCache(),heavyFalls=fallCache();
 function carryClip(source,rig,fallMode=source.name==='Death'?'back':''){
  const modeKey=fallMode===1?'back':fallMode===-1?'front':fallMode||'';
- const cache=modeKey?fallCaches[modeKey]:runCache;
+ // Account for the deep plate carrier before solving arms and feet against the floor.
+ const heavy=rig.userData.heavyArmor;
+ const cache=modeKey?(heavy?heavyFalls:fallCaches)[modeKey]:runCache;
  const running=source.name==='Run',aiming=source.name==='Aim',walking=source.name==='Walk';
  if(!modeKey&&!running&&!aiming&&!walking&&source.name!=='Idle')return source;
  if(cache.has(source))return cache.get(source);
@@ -45,7 +48,7 @@ function carryClip(source,rig,fallMode=source.name==='Death'?'back':''){
     // Shot from front: right foot staggers back to catch balance, left knee buckles, upper back whips onto deck.
     const stepBack=smooth((t-.02)/.24),fold=smooth((t-.11)/.42),drop=smooth((t-.34)/.36),fall=smooth((t-.18)/.55);
     const shock=Math.sin(Math.PI*clamp(t/.20,0,1)),settle=Math.sin(Math.PI*clamp((t-.69)/.18,0,1));
-    hip=new V(.065*fold,.94-.28*fold-.44*drop+.026*settle,.15*stepBack+.25*drop);
+    hip=new V(.065*fold,.94-.28*fold-(heavy?.337:.44)*drop+.026*settle,.15*stepBack+.25*drop);
     pelvis=q(1.46*fall+.08*shock,.17*fall,.06*fold);
     spineQ=q(1.49*fall+.15*shock-.04*settle,.20*fall,.08*fold);
     chest=q(1.53*fall+.25*shock-.09*settle-.12*(fold-drop),.24*fall+.11*shock,.11*fold);
@@ -72,7 +75,7 @@ function carryClip(source,rig,fallMode=source.name==='Death'?'back':''){
     // Shot from behind: spine arches, knees drop to asphalt first (t~0.38), torso pitches face-down with head turned aside.
     const knee=smooth((t-.04)/.33),drop=smooth((t-.33)/.38),fall=smooth((t-.14)/.56);
     const shock=Math.sin(Math.PI*clamp(t/.19,0,1)),settle=Math.sin(Math.PI*clamp((t-.68)/.18,0,1));
-    hip=new V(-.05*fall,.94-.42*knee-.295*drop+.022*settle,-.18*knee-.26*drop);
+    hip=new V(-.05*fall,.94-.42*knee-(heavy?.263:.295)*drop+.022*settle,-.18*knee-.26*drop);
     pelvis=q(-1.44*fall-.07*shock,-.12*fall,-.05*knee);
     spineQ=q(-1.47*fall-.16*shock+.05*settle,-.15*fall,-.07*knee);
     chest=q(-1.50*fall-.24*shock+.09*settle+.16*(knee-drop),-.18*fall-.08*shock,-.09*knee);
@@ -91,7 +94,7 @@ function carryClip(source,rig,fallMode=source.name==='Death'?'back':''){
      const shoulder=rest[arm].p.clone().sub(rest.Chest.p).applyQuaternion(chest).add(socket('Chest'));
      const reach=smooth((t-.10+s*.04)/.54);
      const palm=shoulder.clone().add(new V(-.09,-.16,-(s>0?.32:.48)).applyQuaternion(chest));
-     palm.lerp(new V(s*(s>0?.52:.42),s>0?.135:.125,-(s>0?.92:.68)),reach);
+     palm.lerp(new V(s*(s>0?.52:.42),s>0?(heavy?.198:.171):.125,-(s>0?.92:.68)),reach);
      solve(arm,'LowerArm_'+side,'Hand_'+side,shoulder,palm,new V(s*.88,.45,.32),chest,q(-.18*reach,.22-s*reach*1.25,.12*reach))
     }
    }else if(modeKey==='left'||modeKey==='right'){
@@ -99,7 +102,7 @@ function carryClip(source,rig,fallMode=source.name==='Death'?'back':''){
     const dir=modeKey==='right'?1:-1;
     const twist=smooth((t-.02)/.30),fold=smooth((t-.06)/.40),drop=smooth((t-.30)/.38),fall=smooth((t-.14)/.55);
     const shock=Math.sin(Math.PI*clamp(t/.20,0,1)),settle=Math.sin(Math.PI*clamp((t-.68)/.18,0,1));
-    hip=new V(dir*(.16*fold+.32*drop),.94-.31*fold-.405*drop+.022*settle,.08*drop);
+    hip=new V(dir*(.16*fold+.32*drop),.94-.31*fold-(heavy?.294:.405)*drop+.022*settle,.08*drop);
     pelvis=q(.22*fall,-dir*.28*fall,-dir*(1.41*fall+.08*shock));
     spineQ=q(.24*fall,-dir*(.34*twist+.08*fall),-dir*(1.44*fall+.14*shock-.05*settle));
     chest=q(.26*fall+.08*shock,-dir*(.42*twist+.06*fall),-dir*(1.47*fall+.22*shock-.085*settle));
@@ -118,14 +121,14 @@ function carryClip(source,rig,fallMode=source.name==='Death'?'back':''){
      const shoulder=rest[arm].p.clone().sub(rest.Chest.p).applyQuaternion(chest).add(socket('Chest'));
      const reach=smooth((t-.10+(nearSide?0:.07))/.55);
      const palm=shoulder.clone().add(new V(-.09,-.16,-(s>0?.32:.48)).applyQuaternion(chest));
-     palm.lerp(new V(dir*(nearSide?.72:.34),nearSide?.13:.165,nearSide?-.26:-.54),reach);
+     palm.lerp(new V(dir*(nearSide?.72:.34),nearSide?(heavy&&s>0?.157:.13):.165,nearSide?-.26:-.54),reach);
      solve(arm,'LowerArm_'+side,'Hand_'+side,shoulder,palm,new V(s*.85,.42,-.25),chest,q(.08*reach,-dir*.75*reach,.16*reach))
     }
    }else{
     // FallHead: instant lights-out headshot! Violent helmet snap + immediate vertical dual-knee fold & slump.
     const snap=Math.sin(Math.PI*clamp(t/.17,0,1)),buckle=smooth(t/.30),slump=smooth((t-.22)/.44);
     const settle=Math.sin(Math.PI*clamp((t-.62)/.18,0,1));
-    hip=new V(.13*slump,.94-.46*buckle-.255*slump+.02*settle,-.04*buckle+.24*slump);
+    hip=new V(.13*slump,.94-.46*buckle-(heavy?.171:.255)*slump+.02*settle,-.04*buckle+.24*slump);
     pelvis=q(1.36*slump+.06*buckle,-.22*slump,-.28*slump);
     spineQ=q(1.41*slump+.12*snap,-.25*slump,-.31*slump);
     chest=q(1.46*slump+.24*snap-.08*settle,-.28*slump,-.34*slump);

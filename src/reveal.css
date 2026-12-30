@@ -42,3 +42,9 @@
 @media(max-width:850px){#finds .thin small{display:none}.crateReadout{gap:.4rem}}
 
 #modal.searchModal,#modal.loadoutModal{backdrop-filter:none;background:#030e17d4}
+
+.cratePreview{height:4rem;width:6rem;overflow:hidden;contain:strict;pointer-events:none}
+.cratePreview img{display:block;width:1600%;height:100%;max-width:none;transform:translateX(-93.75%)}
+@media(max-width:900px),(max-height:690px){.cratePreview{display:none}}
+#finds .cargo,.pickupGhost{contain:layout paint}
+#scanNumber{width:5.2em;text-align:right;font-variant-numeric:tabular-nums}

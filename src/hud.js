@@ -105,7 +105,7 @@ function mark(q,color,sz,shape=0){
 if(!q)return;c.fillStyle=color;c.save();c.translate(q.x,q.z);if(shape===1)c.rotate(.785);
 if(shape===2){c.beginPath();c.arc(0,0,sz,0,7);c.fill()}else c.fillRect(-sz,-sz,sz*2,sz*2);c.restore()}
 if(playing){
-for(let b of bags)if(!b.used&&(!b.vaultLoot||raidVault?.open)){
+for(let b of bags)if(b.mesh.visible&&!b.used&&(!b.vaultLoot||raidVault?.open)){
  if(b.bossDrop)mark(b,'#ff6e54',mini?1.2:1.7,1);
  else if(!b.kind){const cm=hudContainerMeta(b);mark(b,cm.color||'#cee3eaaa',mini?.72:1.05,b.ctype==='airdrop'||b.ctype==='safe'?1:0)}
 }
@@ -179,7 +179,7 @@ if(!p.bossDown){
  if(b&&(p.taskId===2||dist(p,b)<36))goal(b,'★ '+(b.bossTitle||'重装首领'),'#ff6e54',p.taskId===2?1:3)
 }
 if(typeof raidVault!=='undefined'&&raidVault&&!raidVault.open&&(findVaultKeycard(p.mapId)||dist(p,raidVault)<42))goal(raidVault,'◆ '+raidVault.name,'#ffd257',2);
-for(let b of bags)if(!b.used&&(!b.vaultLoot||raidVault?.open)&&dist(b,p)<16&&visible(p,b,p.eye+p.y,b.ctype==='locker'||b.ctype==='airdrop'?1.15:.78)){
+for(let b of bags)if(b.mesh.visible&&!b.used&&(!b.vaultLoot||raidVault?.open)&&dist(b,p)<16&&visible(p,b,p.eye+p.y,b.ctype==='locker'||b.ctype==='airdrop'?1.15:.78)){
  let a=proj(b,b.ctype==='locker'?1.9:b.ctype==='airdrop'?1.52:1.06);
  if(a.ok&&!(ads>.62&&Math.abs(a.x-X)<120&&Math.abs(a.y-Y)<100)){
   const cm=hudContainerMeta(b),tag=cm.icon+' '+(cm.short||cm.name);

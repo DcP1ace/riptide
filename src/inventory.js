@@ -1,4 +1,20 @@
 let moving=null,selected=null,hovered=null,loadoutDom=null,uiRefs=null,activeScanEl=null,crateScrollTop=0,searchCellPx=0,warmHost=null,searchUiWarmed=false,modalObserverReady=false;
+// Cache the authored GLB opening sequences alongside the item thumbnails.
+const crateStrips=Object.fromEntries(Object.entries(crateFrames).map(([key,url])=>{
+ const strip=new Image();strip.alt='';strip.src=url;strip.decode?.().catch(()=>{});return [key,strip]
+}));
+function showContainer(b){
+ const slot=uiRefs.cratePreview;
+ const strip=b&&crateStrips[b.bossDrop?'bossDrop':b.ctype];
+ slot.opening?.cancel();slot.opening=null;
+ slot.hidden=!strip;
+ if(!strip){slot.replaceChildren();return}
+ if(slot.firstElementChild!==strip)slot.replaceChildren(strip);
+ if(!b.previewed&&save.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  slot.opening=strip.animate([{transform:'translateX(0)'},{transform:'translateX(-93.75%)'}],{duration:490,easing:'steps(15,end)'})
+ }
+ b.previewed=true
+}
 const packOpen=()=>mode==='search'||mode==='bag';
 function feedback(s){const h=uiRefs?.hint||$('hint');if(h)h.textContent=s}
 function gearLabel(z){return {ammo:'主武器弹药',head:'头盔',body:'护甲',ears:'耳机',repair:'护甲维修包',key:'门禁卡'}[z]}
@@ -39,7 +55,7 @@ function ensureLoadoutDom(){
  if(loadoutDom)return loadoutDom;
  const root=document.createElement('div');
  root.className='dialog loadout';
- root.innerHTML=`<div class="invHead"><div><div class="eyebrow"><span class="bars"></span> <span data-ref="eyebrow">FIELD SEARCH</span></div><h2 data-ref="title">战术背包</h2></div>
+ root.innerHTML=`<div class="invHead"><div class="cratePreview" hidden></div><div><div class="eyebrow"><span class="bars"></span> <span data-ref="eyebrow">FIELD SEARCH</span></div><h2 data-ref="title">战术背包</h2></div>
  <div id="danger"></div><button class="secondary" onclick="resume()">返回战斗　<kbd data-ref="backKey">F</kbd></button></div>
  <div class="manifest">
  <div class="kitRail"><div class="rackHead"><b>出战装备</b><small id="armorLabel"></small></div><div id="wearables"></div></div>
@@ -64,7 +80,7 @@ function ensureLoadoutDom(){
  crateScroll.addEventListener('scroll',()=>{crateScrollTop=crateScroll.scrollTop},{passive:true});
  const q=s=>root.querySelector(s);
  uiRefs={
-  root,mode:null,bodyText:null,
+  root,mode:null,bodyText:null,cratePreview:q('.cratePreview'),
   eyebrow:q('[data-ref="eyebrow"]'),title:q('[data-ref="title"]'),backKey:q('[data-ref="backKey"]'),
   danger:q('#danger'),armorLabel:q('#armorLabel'),wearables:q('#wearables'),
   packCount:q('#packCount'),pockets:q('#pockets'),vault:q('#vault'),insured:q('#insured'),
@@ -102,9 +118,10 @@ function configureLoadoutMode(search){
  const meta=search&&opened&&typeof containerMeta==='function'?containerMeta(opened):null;
  r.eyebrow.textContent=search?(meta?.code||'FIELD SEARCH'):'INVENTORY';
  if(r.eyebrow.parentNode)r.eyebrow.parentNode.style.color=meta?.color||'';
- r.title.textContent=meta?(meta.name.startsWith(meta.icon)?meta.name:meta.icon+' '+meta.name):search&&opened?containerName(opened):'战术背包';
+ showContainer(search?opened:null);
+ r.title.textContent=meta?meta.name:search&&opened?containerName(opened):'战术背包';
  r.hint.textContent='拖拽移动 · R / 右键旋转 · '+(search?'点击转移 · 长按空格快速搜取':'点击选中物品');
- if(search){crateScrollTop=0;r.crateScroll.scrollTop=0;r.crateTotal.textContent=''}
+ if(search){if(crateScrollTop)r.crateScroll.scrollTop=0;crateScrollTop=0;r.crateTotal.textContent=''}
 }
 function warmSearchUI(){
  if(typeof warmLootIcons==='function')warmLootIcons();
@@ -120,7 +137,17 @@ function warmSearchUI(){
  try{
   loadoutDom.classList.remove('dialog');
   configureLoadoutMode(true);
+  showContainer({ctype:'supply',previewed:true});
   uiRefs.title.textContent='港区补给箱';
+  // Prime the actual font/weight pairs, including the fallback currency glyph.
+  // These fields used to stay empty until opening or revealing the first item.
+  uiRefs.crateTotal.textContent=uiRefs.packValue.textContent='ⓒ 12,345';
+  uiRefs.insured.textContent='0 / 4 格　ⓒ 0';
+  uiRefs.danger.textContent='保护 15s　生命 100　/　07:59';
+  uiRefs.scanNumber.textContent='100%';
+  uiRefs.pickupLabel.textContent='拾取已发现';
+  uiRefs.facts.innerHTML='<div class="grade1"><strong>机械扳手</strong><span>3 × 1 格</span></div><div><span>普通</span><b>ⓒ 740</b></div>';
+  uiRefs.hint.textContent='已找到 机械扳手　·　ⓒ 740　·　点击转移';
   uiRefs.wearables.innerHTML='<div class="wearSet"><button class="wear bare"><span>头盔</span>'+sprite('helmet')+'<b>未装备</b></button><button class="wear grade4"><span>护甲</span>'+sprite('vest')+'<b>4级 100/100</b></button><button class="wear grade2"><span>耳机</span>'+sprite('phones')+'<b>侦察 +15 m</b></button><div class="wear grade1"><span>背负</span>'+sprite('pack')+'<b>轻型 · 20 格</b></div></div><button class="equipGun live"><span><kbd>1</kbd> 主武器</span>'+rifle(0)+'<b>AR-17</b></button><button class="equipGun"><span><kbd>2</kbd> 副武器</span>'+itemArt({id:'sidearm'})+'<b>P-12</b></button><div class="utilities"><button>'+sprite('med')+'治疗 ×2</button><button>'+itemArt({id:'nade'})+'手雷 ×2</button><button>'+itemArt({id:'repairKit'})+'修甲 ×0</button></div>';
   uiRefs.pockets.style.setProperty('--cols',5);uiRefs.pockets.style.setProperty('--rows',4);
   uiRefs.pockets.innerHTML='<div class="lattice"></div><button class="cargo grade1" style="grid-column:1/span 1;grid-row:1/span 1"><div class="drawing">'+sprite('tape')+'</div><b>工业胶带</b><small>1×1</small></button><button class="cargo grade2" style="grid-column:2/span 2;grid-row:1/span 1"><div class="drawing">'+sprite('battery')+'</div><b>军用电池</b><small>2×1</small></button><button class="cargo grade3" style="grid-column:4/span 2;grid-row:1/span 1"><div class="drawing">'+sprite('scope')+'</div><b>热成像镜</b><small>2×1</small></button>';
@@ -138,16 +165,18 @@ function warmSearchUI(){
   edgeWarm.className='edgeGlowWarm';
   warmHost.append(loadoutDom,fx4,fx5,edgeWarm);
   document.body.append(warmHost);
-  void loadoutDom.offsetWidth
+  // Keep the samples for several paints, including a busy initial scene load.
  }finally{
   warmingSearchUI=false
  }
- requestAnimationFrame(()=>requestAnimationFrame(()=>{
-  if(warmHost){
-   loadoutDom.classList.add('dialog');
-   cleanupWarmHost()
-  }
- }))
+ const currentHost=warmHost;
+ let framesLeft=6;
+ requestAnimationFrame(function warmed(){
+  if(currentHost!==warmHost)return;
+  if(--framesLeft)return requestAnimationFrame(warmed);
+  loadoutDom.classList.add('dialog');
+  cleanupWarmHost()
+ })
 }
 function tileBadge(it,z){
  if(it.id==='rounds')return '<em class="tileMeta">×'+(it.count??MAX_AMMO_STACK)+'发</em>';
@@ -164,7 +193,24 @@ function packTile(it,i,z,known=true){
 function paintCells(z,id){
  let el=(uiRefs&&uiRefs[id])||$(id),[w,h]=dims(z);el.style.setProperty('--cols',w);el.style.setProperty('--rows',h);
  if(z==='box'&&uiRefs?.crateScroll)uiRefs.crateScroll.classList.toggle('rows6',h===6);
- el.innerHTML='<div class="lattice"></div>'+listOf(z).map((it,i)=>it?packTile(it,i,z,z!=='box'||i<opened.found):'').join('');
+ // Keep unaffected tiles (and their reveal animations) mounted after a transfer.
+ if(!el.firstElementChild?.classList.contains('lattice')||!el.tileMap){
+  el.innerHTML='<div class="lattice"></div>';el.tileMap=new Map()
+ }
+ const keep=new Map();
+ listOf(z).forEach((it,i)=>{
+  if(!it)return;
+  const html=packTile(it,i,z,z!=='box'||i<opened.found);
+  if(!html)return;
+  const old=el.tileMap.get(it);
+  if(old?.html===html&&old.node.parentNode===el)keep.set(it,old);
+  else{
+   el.insertAdjacentHTML('beforeend',html);
+   keep.set(it,{html,node:el.lastElementChild})
+  }
+ });
+ for(const [it,record] of el.tileMap)if(record!==keep.get(it))record.node.remove();
+ el.tileMap=keep;
  if(z==='box'){activeScanEl=el.querySelector('.scanning');positionScan()}
 }
 function equipMarkup(){
@@ -216,7 +262,8 @@ function renderLoadout(){
  if(selected&&!origin(selected))selected=null;hovered=null;
  if(loadoutDom)loadoutDom.classList.toggle('pack6',dims('pack')[1]>=6);
  const wearEl=r?.wearables||$('wearables');
- wearEl.innerHTML=equipMarkup();
+ const markup=equipMarkup();
+ if(!r||markup!==r.lastEquipment){wearEl.innerHTML=markup;if(r)r.lastEquipment=markup}
  if(r)r.bodyText=wearEl.querySelector('[data-equip=body] b');
  const arm=armorLabel();
  if(r)r.lastArmor=arm;

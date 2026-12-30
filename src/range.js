@@ -56,7 +56,7 @@ function swapTrial(){
  practice.marks.forEach(m=>m.removeFromParent());practice.marks=[];
  const fit=practice.original?defaultFit():practice.fit;
  p.primary=tune(p.kit,fit);syncFieldGun(p.kit,fit);
- p.ammo[0]=p.primary.cap;p.burst=p.recover=p.recoil=p.drift=p.pitch=p.yaw=p.x=0;p.z=start.z;
+ p.ammo[0]=p.primary.cap;p.burst=p.recover=p.recoil=p.drift=p.pitch=p.yaw=p.x=0;p.z=49;
  p.vmPos=p.vmVel=p.vmPitch=p.vmPitchVel=p.vmRoll=p.vmRollVel=0;
  p.confirm=null;hitType="";clearMotion();p.slideReady=p.y=p.vy=ads=0;p.lastShot=-2;p.eye=1.62;p.crouch=false;p.stamina=100;
  p.swap=.24;task=null;shoot=false;firing=0;hitTime=0;mechanical(.7)

@@ -22,6 +22,20 @@ function reportBuffer(kind,take){
  }
  reports.set(id,buf);return buf
 }
+// Build one take per idle interval rather than synthesizing every first burst on the input path.
+function warmReports(kit){
+ if(!ac||!save.vol||!window.requestIdleCallback)return;
+ const current=p,queue=[];
+ for(const kind of [kit===4?5:kit===5?6:kit,3,4]){
+  for(let i=0;i<4;i++)if(!reports.has(kind*4+i))queue.push([kind,i])
+ }
+ function next(deadline){
+  if(current!==p||!queue.length||!save.vol||mode==='end'||mode==='home')return;
+  if(deadline.timeRemaining()>=4&&mode==='play')reportBuffer(...queue.shift());
+  if(queue.length)requestIdleCallback(next,{timeout:350})
+ }
+ if(queue.length)requestIdleCallback(next)
+}
 function gunshot(gain=1,pan=0,preview=null,quiet=null){
  if(!ac||!save.vol)return;
  const enemyShot=preview===null&&gain!==1;
@@ -39,6 +53,12 @@ function gunshot(gain=1,pan=0,preview=null,quiet=null){
  master.gain.value=save.vol*.008;
  const lowAmmo=()=>{if(preview===null&&!enemyShot&&p.ammo[weapon]<5)sound(2670,.06,.095,'triangle',1630,.032)};
  const extraFoley=()=>{
+  if(!enemyShot&&gunIdx!==4){
+   const returnAt=[.046,.032,.068,.039,0,.053][gunIdx]||.047;
+   const force=gain*(silenced?.105:.075);
+   sound(gunIdx===1?3100:2300,.029,force,'noise',0,returnAt,pan+.11);
+   sound(gunIdx===2?148:208,.042,force*.95,'triangle',92,returnAt+.004,pan+.07)
+  }
   if(gunIdx===4){sound(silenced?68:78,.115,.24*gain,'sine',32,0,pan);mechanical((silenced?.38:.5)*gain,.15)}
   else if(gunIdx===5){sound(3920,.042,.085*gain,'triangle',2460,.022,pan+.14);sound(5180,.028,.05*gain,'sine',4080,.036,pan+.18)}
  };

@@ -21,3 +21,6 @@ nav button{min-width:6.2em}
 @media(max-width:900px){nav button{min-width:5em}nav{margin:0;gap:.25vw}header{gap:1rem}}
 @media(max-width:650px){nav button{min-width:4.1em}header{gap:.4rem}header #brand,header .money{display:none}.exBody{width:39vw;left:2%}.exOptions button{font-size:.84rem}.exHelp{font-size:.7rem}}
 @media(max-width:460px){nav{overflow:auto}nav button{min-width:4.6em}.exOptions{grid-template-columns:repeat(2,1fr)}.exBody{top:51%}}
+.exOptions.fallOptions{grid-template-columns:repeat(5,1fr);margin-top:.4rem}
+.fallOptions button{padding:.52rem 0;font-size:.89rem}
+@media(max-width:780px){.exOptions.fallOptions{grid-template-columns:repeat(3,1fr)}}
