@@ -273,7 +273,13 @@ let mesh=new T.Sprite(new T.SpriteMaterial({map:mistTex||smokeTex,color,rotation
 function line(a,b,color,time=.06){
 let m=new T.Line(new T.BufferGeometry().setFromPoints([a,b]),new T.LineBasicMaterial({color,transparent:true}));fxGroup.add(m);effects.push({mesh:m,time,life:time,line:true})}
 function sparks(pos,n=6,power=3){fragments(pos,n,power)}
-function clearFx(e){e.mesh.removeFromParent();if(e.line||e.smoke||e.ring||e.kind==="burst")e.mesh.material.dispose();if(e.line||e.ring)e.mesh.geometry.dispose()}
+function clearFx(e){
+ if(e.mesh.batch){
+  const pool=fxSpare.get(e.mesh.batch.material);
+  if(pool.length<e.mesh.batch.instanceMatrix.count)pool.push(e.mesh);
+  return
+ }
+ e.mesh.removeFromParent();if(e.line||e.smoke||e.ring||e.kind==="burst")e.mesh.material.dispose();if(e.line||e.ring)e.mesh.geometry.dispose()}
 function tickFX(d){
 flameLight.intensity*=Math.exp(-d*30);blastLight.intensity*=Math.exp(-d*8);
 if(Math.floor(elapsed*6)!==Math.floor((elapsed-d)*6))for(let e of exits)puff(e.x-2.7,.35,e.z,0x20e994,4,4,2.05);

@@ -25,8 +25,49 @@ function initImpact(){
  brassGeo=new T.LatheGeometry([[0,-.5],[.5,-.5],[.5,-.43],[.39,-.42],[.39,-.37],[.49,-.35],[.48,.22],[.34,.33],[.34,.5],[.27,.5],[.27,.33],[0,.28]].map(v=>new T.Vector2(...v)),12);
  caseMat=new T.MeshStandardMaterial({color:0xebac50,metalness:.85,roughness:.27,emissive:0x4a2202})
 }
+// The simulation keeps individual lifetimes. Render one draw per material instead of per fragment.
+const fxBatches=new Map(),fxSpare=new Map(),sparkDir=new V();
+function prepareParts(){
+ // Upload the instance buffers during deployment so the first round needs no new instanced shaders.
+ for(const [shape,material,limit] of [[geom.box,flashMat,160],[geom.box,sparkMat,160],[flat,chipMat,220],[brassGeo,caseMat,52]]){
+  if(fxBatches.has(material))continue;
+  const part=instancePart(shape,material,limit);
+  fxSpare.get(material).push(part);
+  part.batch.userData.warm=true
+ }
+}
+function instancePart(geometry,material,limit){
+ if(!fxBatches.has(material)){
+  const batch=new T.InstancedMesh(geometry,material,limit);
+  batch.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  batch.frustumCulled=false;batch.count=0;
+  fxBatches.set(material,batch);fxSpare.set(material,[])
+ }
+ const part=fxSpare.get(material).pop()||new T.Object3D();
+ part.quaternion.identity();part.scale.setScalar(1);
+ part.batch=fxBatches.get(material);
+ return part
+}
+function flushParts(){
+ for(const batch of fxBatches.values())batch.count=0;
+ for(let j=effects.length-1;j>=0;j--){
+  const part=effects[j].mesh,batch=part.batch;
+  if(!batch||batch.count>=batch.instanceMatrix.count)continue;
+  part.updateMatrix();batch.setMatrixAt(batch.count++,part.matrix)
+ }
+ for(const batch of fxBatches.values()){
+  if(batch.userData.warm){
+   batch.userData.warm=false;
+   if(!batch.count)batch.setMatrixAt(batch.count++,new T.Matrix4().makeTranslation(0,-1000,0))
+  }
+  batch.visible=batch.count>0;
+  if(!batch.visible)continue;
+  if(batch.parent!==fxGroup)fxGroup.add(batch);
+  batch.instanceMatrix.needsUpdate=true
+ }
+}
 function addFx(mesh,pos,kind,time,opts={}){
- mesh.position.copy(pos);fxGroup.add(mesh);effects.push({mesh,kind,time,life:time,...opts});return mesh
+ mesh.position.copy(pos);if(!mesh.batch)fxGroup.add(mesh);effects.push({mesh,kind,time,life:time,...opts});return mesh
 }
 function spriteBurst(pos,map,color,size,time,alpha,vel=null,add=true,expand=0){
  const mat=new T.SpriteMaterial({map,color,opacity:alpha,transparent:true,blending:add?T.AdditiveBlending:T.NormalBlending,rotation:Math.random()*6.28,depthWrite:false,toneMapped:false});
@@ -49,7 +90,7 @@ function muzzleShot(w){
  if(save.quality){
   const origin=new V(.04,.018,-.109).applyMatrix4(gun.matrixWorld);
   const vel=new V(1.12+Math.random()*.67,.6+Math.random()*.45,-.31-Math.random()*.4).applyQuaternion(cam.quaternion);
-  const m=addFx(new T.Mesh(brassGeo,caseMat),origin,'case',2.25,{vel,spin:22+Math.random()*31});
+  const m=addFx(instancePart(brassGeo,caseMat,52),origin,'case',2.25,{vel,spin:22+Math.random()*31});
   m.scale.set(.006,.019,.006);m.quaternion.copy(cam.quaternion);m.rotateX(1.1);
  }
  return ads>.76?cam.position.clone().addScaledVector(forward,.85):pos
@@ -67,7 +108,7 @@ function impactMark(pos,dir){
   }
   if(!matched)return
  }
- const m=addFx(new T.Mesh(flat,chipMat),pos.clone().addScaledVector(normal,offset),'chip',save.quality?16:4);
+ const m=addFx(instancePart(flat,chipMat,220),pos.clone().addScaledVector(normal,offset),'chip',save.quality?16:4);
  m.quaternion.setFromUnitVectors(impactAxis,normal);m.rotateZ(Math.random()*6);m.scale.setScalar(.113+Math.random()*.045)
 }
 function fragments(pos,count,power){
@@ -75,7 +116,7 @@ function fragments(pos,count,power){
  for(let i=0;i<n;i++){
   const r=Math.random()*power,theta=Math.random()*6.28;
   const vel=new V(Math.cos(theta)*r,Math.random()*power,Math.sin(theta)*r);
-  const m=addFx(new T.Mesh(geom.box,i%3?flashMat:sparkMat),pos,'ember',.11+Math.random()*Math.min(.68,power*.066),{vel});
+  const m=addFx(instancePart(geom.box,i%3?flashMat:sparkMat,160),pos,'ember',.11+Math.random()*Math.min(.68,power*.066),{vel});
   m.scale.set(.012,.05,.012)
  }
 }
@@ -105,7 +146,7 @@ function animateImpact(e,d){
    if(e.kind==='case')e.spin*=.46
   }
   if(e.kind==='case'){m.rotateZ(d*e.spin);m.rotateX(d*e.spin*.72)}
-  else{m.quaternion.setFromUnitVectors(sparkAxis,v.clone().normalize());m.scale.set(.017*k,.018*v.length()*k,.017*k)}
+  else{m.quaternion.setFromUnitVectors(sparkAxis,sparkDir.copy(v).normalize());m.scale.set(.017*k,.018*v.length()*k,.017*k)}
  }else if(e.kind==='pressure'){m.scale.setScalar((1-k*k)*e.maxR);m.material.opacity=k*.55}
 }
 function cycleWeapon(g){

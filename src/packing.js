@@ -182,13 +182,14 @@ function commitMove(plan,silent=false){
   it.count=(it.count||MAX_AMMO_STACK)-add;
   if(it.count<=0)removeFrom(from,it);else if(typeof syncAmmoValue==='function')syncAmmoValue(it);
   const beforeRes=p.reserve[0];
-  if(from==='box'&&to!=='box')rewardPickup(opened,other);
+  if(from==='box'&&to!=='box'){rewardPickup(opened,other);pickupFx(it,to)}
   const extra=Math.max(0,p.reserve[0]-beforeRes);
   if(extra>0)storeAmmoRounds(p.pen,extra);
   syncReserve();
   if(!silent){selected=other;finishMove('已合并 · '+other.name+' ('+other.count+' 发)')}
   return true
  }
+ if(from==='box'&&to!=='box')pickupFx(it,to);
  removeFrom(from,it);if(other)removeFrom(to,other);
  placeIn(to,it,pos);if(other)placeIn(from,other,back);
  if(from==='body'||to==='body')p.armor=p.gear.body?.dur||0;
@@ -221,8 +222,9 @@ function transfer(it,from,to){
 }
 function takeOne(i){let it=opened?.contents[i];if(activeItem('box',it))transfer(it,'box','pack')}
 function takeAll(){
- let b=opened;if(mode!=='search'||!b||b.found!==b.contents.length)return;
- let choices=b.contents.filter(Boolean).sort((a,b)=>Number(!!b.core)-Number(!!a.core)||b.v-a.v);
+ let b=opened;if(mode!=='search'||!b||moving||!b.found)return;
+ let choices=b.contents.slice(0,b.found).filter(Boolean).sort((a,b)=>Number(!!b.core)-Number(!!a.core)||b.v-a.v);
+ if(!choices.length)return;
  let all=[];
  for(const it of choices){
   const before=it.v;
@@ -236,7 +238,7 @@ function takeAll(){
   if(moved)all.push({v:before-(activeItem('box',it)?it.v:0)})
  }
  if(!all.length)return feedback('没有可用空间，试试整理或放入保险箱');
- finishMove('已拾取 '+all.length+' 件 · ⓒ '+fmt(value(all))+(countLeft(b)?' · 余件空间不足':''))
+ finishMove('已拾取 '+all.length+' 件 · ⓒ '+fmt(value(all))+(b.contents.slice(0,b.found).some(Boolean)?' · 余件空间不足':''))
 }
 function rotateInPlace(z,it){
  if(!it||equipped(z))return;

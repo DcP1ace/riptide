@@ -98,8 +98,11 @@ function setWeather(idx){
  if(idx===2)vapour(14,1,5,6,0x637990,.44);
  if(idx===3)vapour(-31,3,-37,15,0xdbeaf1,.35)
 }
+let lastShade=-1;
+const mirroredEye=new V(),mirrorScale=new V(1,-1,1);
 const renderFrustum=new T.Frustum(),actorBounds=new T.Sphere(new V(),1.65),projectionView=new T.Matrix4();
 function renderRaid(target=null){
+ flushParts();
  const t=elapsed;
  airborne.visible=!!save.quality;climate.clockSec.value=t;climate.wet.value=save.quality?[1,.65,1,.72][loadedMap]:0;
  for(let a of atmos){
@@ -112,7 +115,7 @@ function renderRaid(target=null){
  }
  cam.updateMatrixWorld();renderFrustum.setFromProjectionMatrix(projectionView.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
  for(let e of foes)if(e.hp>0){actorBounds.center.set(e.x,1,e.z);e.mesh.visible=renderFrustum.intersectsSphere(actorBounds);if(e.mesh.visible&&e.mixer){const r=cam.position.distanceToSquared(actorBounds.center),lod=r<(save.quality?130:36)?2:r<(save.quality?720:180)?1:0;if(e.detailed!==lod){e.detailed=lod;e.mesh.traverse(o=>applyRigLod(o,lod))}}}
- if(save.quality&&(mirrorLast<0||t<mirrorLast||t-mirrorLast>.048||cam.position.distanceToSquared(mirrorCam.position.clone().multiply(new V(1,-1,1)))>.4)){
+ if(save.quality&&(mirrorLast<0||t<mirrorLast||t-mirrorLast>.084||cam.position.distanceToSquared(mirroredEye.copy(mirrorCam.position).multiply(mirrorScale))>.64)){
   mirrorLast=t;const mc=mirrorCam;
   mc.position.copy(cam.position);mc.position.y*=-1;mc.rotation.set(-cam.rotation.x,cam.rotation.y,-cam.rotation.z,'YXZ');
   mc.fov=Math.min(112,cam.fov+14);mc.aspect=cam.aspect;mc.near=.05;mc.far=cam.far;mc.updateProjectionMatrix();mc.updateMatrixWorld();
@@ -123,5 +126,9 @@ function renderRaid(target=null){
   climate.eyeWS.value.copy(mc.position);try{renderer.setRenderTarget(reflection);renderer.render(scene,mc)}
   finally{renderer.setRenderTarget(null);renderer.shadowMap.autoUpdate=auto;hidden.forEach((o,i)=>o.visible=states[i])}
  }
- climate.eyeWS.value.copy(cam.position);if(target)renderer.setRenderTarget(target);renderer.render(scene,cam);if(target)renderer.setRenderTarget(null)
+ // Cache the sun pass independently of the first-person weapon and HUD.
+ const refresh=target||lastShade<0||t<lastShade||t-lastShade>=.05;
+ renderer.shadowMap.autoUpdate=!!refresh;
+ if(refresh)lastShade=t;
+ climate.eyeWS.value.copy(cam.position);if(target)renderer.setRenderTarget(target);renderer.render(scene,cam);renderer.shadowMap.autoUpdate=true;if(target)renderer.setRenderTarget(null)
 }

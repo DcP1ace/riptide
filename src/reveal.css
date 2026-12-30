@@ -23,3 +23,19 @@
 @media(min-width:1000px){body:has(.isSearch) #rarityFx{left:46%}}
 @media(max-width:999px){body:has(.isSearch) #rarityFx{top:12vh}}
 @media(prefers-reduced-motion:reduce){#rarityFx i,#edgeGlow,.rays,.rareTile:after,.lootFlash:before{display:none}#rarityFx,#finds .revealed,.rareTile{animation:none!important}}
+
+#scanProgress{width:100%;transform-origin:left;transition:none}
+.crateReadout{display:flex;align-items:center;gap:1rem}
+.crateReadout b{color:#74efcb;font:700 .98rem Consolas,monospace}
+.crateReadout i{font-style:normal;font-variant-numeric:tabular-nums;min-width:3rem;text-align:right}
+#finds .scanning{background:repeating-linear-gradient(0deg,#ffffff05 0 1px,transparent 1px 4px),linear-gradient(to bottom,#32596266 var(--sweep,0%),transparent var(--sweep,0%)),#13242c}
+#finds .scanning.signal{border-color:var(--tint);box-shadow:inset 0 0 1.6rem color-mix(in srgb,var(--tint) 30%,transparent);color:var(--tint)}
+#finds .signal:after{background:var(--tint);box-shadow:0 0 12px var(--tint)}
+.scanArt{position:absolute;inset:9%;filter:grayscale(1) brightness(.34);opacity:.85;clip-path:inset(0 0 calc(100% - var(--sweep,0%)) 0);pointer-events:none}
+.scanArt svg,.pickupGhost svg{height:100%;width:100%}
+#finds .lens{z-index:1;filter:drop-shadow(0 2px 4px #000)}
+.lootPrice{position:absolute;right:3px;top:2px;font:bold clamp(9px,calc(var(--cell)*.155),14px) Consolas;color:var(--tint);text-shadow:0 1px 3px #000;pointer-events:none}
+.pickupGhost{position:fixed;z-index:18;pointer-events:none;width:56px;height:56px;border:1px solid var(--tint);background:#14232bdb;box-shadow:0 0 1rem color-mix(in srgb,var(--tint) 42%,transparent)}
+#finds .revealed .drawing{animation:tagIn .26s cubic-bezier(.17,.84,.31,1.28)}
+@keyframes tagIn{from{transform:scale(.64);opacity:.25}to{transform:scale(1);opacity:1}}
+@media(max-width:850px){#finds .thin small{display:none}.crateReadout{gap:.4rem}}

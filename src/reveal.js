@@ -1,6 +1,7 @@
 function reveal(it,idx){
  const tile=$('finds')?.querySelector('[data-i="'+idx+'"]');
  tile?.classList.add('revealed');
+ if(!moving&&!hovered&&!selected)inspectItem(it);
  discoverySound(it.r);
  if(it.r>=4){
  rareEffect(it,tile);
@@ -40,6 +41,7 @@ function tickScan(b){
  const current=$('finds').querySelector('.scanning');if(!current)return;
  const k=clamp(b.progress/b.durations[b.found],0,1);
  current.style.setProperty('--sweep',k*100+'%');
+ if(k>.62&&b.contents[b.found].r>=3)current.classList.add('signal','grade'+b.contents[b.found].r);
  if(!b.nextRustle||b.nextRustle<=elapsed){
  b.nextRustle=elapsed+.18+Math.random()*.12;
  sound(1100+Math.random()*2000,.15,.105,'noise',0,0,Math.random()*.5-.25)
@@ -48,4 +50,17 @@ function tickScan(b){
  b.windup=true;const it=b.contents[b.found];
  if(it.r>=4)sound(120,b.durations[b.found]*.32,.11,'triangle',it.r===5?770:510)
  }
+}
+
+function pickupFx(it,to){
+ const idx=opened.contents.indexOf(it);
+ const from=$('finds')?.querySelector('[data-i="'+idx+'"]');
+ const target=to==='pack'?$('pockets'):to==='safe'?$('vault'):document.querySelector('[data-equip="'+to+'"]');
+ if(!from||!target||!save.motion||!from.animate)return;
+ const a=from.getBoundingClientRect(),b=target.getBoundingClientRect();
+ const icon=document.createElement('div');icon.className='pickupGhost grade'+it.r;
+ icon.innerHTML=itemArt(it);icon.style.left=a.left+a.width/2-28+'px';icon.style.top=a.top+a.height/2-28+'px';
+ document.body.append(icon);
+ const dx=b.left+b.width/2-a.left-a.width/2,dy=b.top+b.height/2-a.top-a.height/2;
+ icon.animate([{transform:'scale(1)'},{transform:'translate('+dx*.48+'px,'+(dy*.48-36)+'px) scale(1.12)',offset:.44},{transform:'translate('+dx+'px,'+dy+'px) scale(.35)',opacity:0}],{duration:285,easing:'ease-out'}).finished.then(()=>icon.remove(),()=>icon.remove())
 }

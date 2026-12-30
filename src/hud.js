@@ -171,10 +171,10 @@ c.fillStyle=!optic&&ads>.65?'#ff4a27':white;c.beginPath();c.arc(0,0,!optic&&ads>
 c.globalAlpha=1
 }
 }
-if(hitTime>0){let h=8+Math.max(0,hitTime)*9,col=hitType==='kill'?'#ff5b34':hitType==='head'?orange:white;c.rotate(.785);for(let j=0;j<4;j++){c.rotate(Math.PI/2);stroke(h,0,h+9,0,col,2.5);if(hitType==='head'||hitType==='kill')stroke(h+3,-2.4,h+3,2.4,col,1.5)}}
+drawConfirmation(c);
 c.restore();
 if(practice){drawRange(c,W,H,rect,txt,bar);c.restore();return}
-if(p.impactInfo&&elapsed-p.impactInfo.at<.54&&hitType!=='kill'){
+if(p.impactInfo&&elapsed-p.impactInfo.at<.54&&hitType!=='kill'&&(!p.confirm||elapsed-p.confirm.at>.56)){
  const info=p.impactInfo;
  c.save();c.globalAlpha=clamp((.54-elapsed+info.at)*6,0,1);
  rect(X-53,Y+29,106,23,'#07141cb8');txt(info.label,X,Y+46,14,info.color,'center');c.restore()
@@ -214,11 +214,12 @@ let label=promptNode?nearNode.label:near.dropped?'找回地面物品':near.conte
 let wBox=Math.max(228,label.length*17+56);
 rect(X-wBox/2,Y+65,wBox,39);txt('F　'+label,X,Y+91,17,promptNode?(nearNode.kind==='vault'?'#ffd257':green):near?.vaultLoot?'#ffd257':white,'center')
 }
-if(task||extract>0){
-let ex=extract>0,isSwitch=task?.t==='reload'&&task.toPen&&task.toPen!==p.pen;
-let tLabel=ex?'正在撤离　'+(5-extract).toFixed(1)+' s':task.t==='heal'?'正在治疗':task.t==='repair'?'正在修补护甲':task.t==='vault'?'正在刷卡解锁机密室':task.t==='uplink'?'正在上传信标信号':task.t==='plant'?'正在安放脉冲炸药':isSwitch?'更换 '+task.toPen+'级弹':'更换弹匣';
-let barCol=ex?green:task?.t==='repair'?'#8fcaff':task?.t==='vault'?'#ffd257':isSwitch?tiers[task.toPen][2]:green;
-rect(X-128,Y+117,256,51);txt(tLabel,X,Y+143,16,white,'center');bar(X-108,Y+154,216,4,ex?extract/5:1-task.left/task.dur,barCol)
+if(extract>0)evacuationHUD(c,X,Y+117,rect,txt);
+else if(task){
+let isSwitch=task?.t==='reload'&&task.toPen&&task.toPen!==p.pen;
+let tLabel=task.t==='heal'?'正在治疗':task.t==='repair'?'正在修补护甲':task.t==='vault'?'正在刷卡解锁机密室':task.t==='uplink'?'正在上传信标信号':task.t==='plant'?'正在安放脉冲炸药':isSwitch?'更换 '+task.toPen+'级弹':'更换弹匣';
+let barCol=task?.t==='repair'?'#8fcaff':task?.t==='vault'?'#ffd257':isSwitch?tiers[task.toPen][2]:green;
+rect(X-128,Y+117,256,51);txt(tLabel,X,Y+143,16,white,'center');bar(X-108,Y+154,216,4,1-task.left/task.dur,barCol)
 }
 alerts.forEach((a,i)=>{if(elapsed-a.at<3.4){let y=H-(W<1020?221:182)-i*30;rect(38,y-20,Math.max(195,a.msg.length*16+20),26,'#0611179e');txt(a.msg,48,y,15,a.color)}});
 if(!document.pointerLockElement)txt('按住右键拖动视角　·　P 暂停',X,105,15,white,'center');

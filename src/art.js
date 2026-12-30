@@ -1,4 +1,13 @@
 // Sprite coordinates in the original transparent sheets. Store each PNG only once.
+// Decode the three shared sheets during lobby idle time, before the first crate opens.
+function warmLootArt(){
+ for(let i=0;i<3;i++){
+  const image=document.getElementById('lootPage'+i);
+  if(image?.decode)image.decode().catch(()=>{})
+ }
+}
+if(window.requestIdleCallback)requestIdleCallback(warmLootArt,{timeout:1200});
+else setTimeout(warmLootArt,100);
 const sprites={
  tape:[0,0,15,371,379],coil:[0,376,30,728,363],bearing:[0,731,18,1063,369],wrench:[0,1066,48,1448,322],
  battery:[0,5,381,376,722],radio:[0,454,360,649,725],optic:[0,691,403,1069,696],camera:[0,1071,388,1448,699],

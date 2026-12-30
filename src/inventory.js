@@ -12,8 +12,8 @@ function tileBadge(it,z){
 function packTile(it,i,z,known=true){
  let [w,h]=sizes(it),style='grid-column:'+(it.x+1)+' / span '+w+';grid-row:'+(it.y+1)+' / span '+h;
  if(!known&&i!==opened.found)return '';
- if(!known)return '<div class="slot unknown '+(i===opened.found?'scanning':'')+'" style="'+style+'">'+(i===opened.found?'<i class="lens"></i>':'?')+'</div>';
- return '<button class="cargo grade'+it.r+(it.rot?' rotated':'')+(it===selected?' selected':'')+(w===1?' thin':'')+(h===1?' short':'')+'" style="'+style+'" data-zone="'+z+'" data-i="'+i+'" aria-label="'+it.name+' '+w+'×'+h+'"><div class="drawing">'+itemArt(it)+'</div>'+tileBadge(it,z)+'<b>'+it.name+'</b><small>'+w+'×'+h+'</small></button>'
+ if(!known)return '<div class="slot unknown scanning" style="'+style+'"><i class="lens"></i><span class="scanArt">'+itemArt(it)+'</span></div>';
+ return '<button class="cargo grade'+it.r+(it.rot?' rotated':'')+(it===selected?' selected':'')+(w===1?' thin':'')+(h===1?' short':'')+'" style="'+style+'" data-zone="'+z+'" data-i="'+i+'" aria-label="'+it.name+' '+w+'×'+h+'"><div class="drawing">'+itemArt(it)+'</div>'+tileBadge(it,z)+(z==='box'&&!it.core?'<em class="lootPrice">'+fmt(it.v)+'</em>':'')+'<b>'+it.name+'</b><small>'+w+'×'+h+'</small></button>'
 }
 function paintCells(z,id){
  let el=$(id),[w,h]=dims(z);el.style.setProperty('--cols',w);el.style.setProperty('--rows',h);
@@ -46,21 +46,22 @@ function openLoadout(){
  <div class="lockTray"><div class="cargoGrid" id="vault" data-grid="safe"></div><div class="lockCopy"><b><i>▣</i> 个人保险箱</b><span id="insured"></span><p>阵亡保留 · 任务物品除外</p></div></div>
  </div>
  <div class="inspectRail">
- ${search?'<div class="rackHead"><b id="scanLabel">搜索中</b><span id="scanNumber"></span></div><div class="meter"><div id="scanProgress"></div></div><div class="cratescroll"><div class="cargoGrid" id="finds" data-grid="box"></div></div>':'<div class="rackHead"><b>物品详情</b><span>INSPECT</span></div><div class="previewItem" id="previewItem"></div>'}
+ ${search?'<div class="rackHead"><b id="scanLabel">搜索中</b><span class="crateReadout"><b id="crateTotal"></b><i id="scanNumber"></i></span></div><div class="meter"><div id="scanProgress"></div></div><div class="cratescroll"><div class="cargoGrid" id="finds" data-grid="box"></div></div>':'<div class="rackHead"><b>物品详情</b><span>INSPECT</span></div><div class="previewItem" id="previewItem"></div>'}
  <div id="facts"></div>
  <div class="slotActions" id="slotActions"></div>
  ${search?'':'<div id="tossZone">拖到此处丢在脚边</div>'}
  </div></div>
- <div class="invFoot"><div class="para"><div class="gradeList">${grades()}</div><p id="hint">拖拽移动 · R / 右键旋转 · ${search?'点击转移，战斗继续':'点击选中物品'}</p></div>
+ <div class="invFoot"><div class="para"><div class="gradeList">${grades()}</div><p id="hint">拖拽移动 · R / 右键旋转 · ${search?'点击转移 · 长按空格快速搜取':'点击选中物品'}</p></div>
  <div class="total"><small>本局搜获</small><b id="packValue"></b></div>
- ${search?'<button id="takeAll" class="primary" onclick="takeAll()">全部拾取 <kbd>SPACE</kbd></button>':'<button class="primary" onclick="resume()">继续行动</button>'}
+ ${search?'<button id="takeAll" class="primary" onclick="takeAll()"><span id="pickupLabel">拾取已发现</span> <kbd>SPACE</kbd></button>':'<button class="primary" onclick="resume()">继续行动</button>'}
  </div></div>`;
  renderLoadout()
 }
 function inspectItem(it){
  if(!$('facts'))return;
  if(!it||!origin(it)){
- $('facts').innerHTML='<p>'+(opened?'将战利品拖入背包或保险箱':'点击物品查看占地、价值和操作')+'</p>';
+ if(opened){const last=opened.contents.slice(0,opened.found).filter(Boolean).at(-1);if(last)return inspectItem(last)}
+ $('facts').innerHTML='<p>'+(opened?'长按空格快速搜取 · 拖到保险箱可保留':'点击物品查看占地、价值和操作')+'</p>';
  if($('previewItem'))$('previewItem').innerHTML=itemArt({id:'pack'});
  return}
  let [w,h]=sizes(it);
@@ -76,7 +77,7 @@ function renderLoadout(){
  $('packCount').textContent=usedCells(p.bag)+' / '+capacity();
  $('packValue').textContent='ⓒ '+fmt(haul().found);
  $('insured').textContent=usedCells(p.secure)+' / 4 格　ⓒ '+fmt(value(p.secure));
- if(opened){paintCells('box','finds');searchMeters()}
+ if(opened){opened.knownIndex=-1;paintCells('box','finds');searchMeters()}
  else $('danger').textContent='生命 '+Math.ceil(p.hp)+'　/　'+timer(480-elapsed);
  inspectItem(selected);
  let z=selected&&origin(selected),actions=[];

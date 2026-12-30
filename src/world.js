@@ -98,9 +98,26 @@ return m}
 syncMapMeta(save?.map||0);
 let seed=7893;
 function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
+// Lower only the 3D buffer under sustained load. Keep the HUD at native resolution.
+let renderScale=1,frameWindow=0,frameCount=0;
+function pixelBudget(){
+ return (save.quality?Math.min(devicePixelRatio,1.45,1700/innerWidth):Math.min(1,1150/innerWidth))*renderScale
+}
+function paceScene(d){
+ if(mode!=='play'||elapsed<1||d>.09||document.hidden){
+  frameWindow=frameCount=0;return
+ }
+ frameWindow+=d;frameCount++;
+ if(frameWindow<1.6)return;
+ const fps=frameCount/frameWindow;
+ frameWindow=frameCount=0;
+ const next=fps<49?Math.max(.72,renderScale-.14):fps>69?Math.min(1,renderScale+.07):renderScale;
+ if(Math.abs(next-renderScale)<.001)return;
+ renderScale=next;renderer.setPixelRatio(pixelBudget())
+}
 function resize(){
 if(!renderer)return;
-renderer.setPixelRatio(save.quality?Math.min(devicePixelRatio,1.45,1700/innerWidth):Math.min(1,1150/innerWidth));renderer.setSize(innerWidth,innerHeight,false);
+renderScale=1;frameWindow=frameCount=0;renderer.setPixelRatio(pixelBudget());renderer.setSize(innerWidth,innerHeight,false);
 renderer.shadowMap.enabled=!!save.quality;
 cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();
 hud.width=innerWidth*devicePixelRatio;hud.height=innerHeight*devicePixelRatio;ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);

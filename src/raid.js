@@ -64,7 +64,7 @@ function setEnemyAnim(e,name,fade=.16,rate=1){
 if(!e.mixer||!e.actions)return;
 const next=e.actions[name];if(!next)return;
 next.timeScale=rate;
-if(e.animState===name){if(name==='Flinch')next.reset().play();return}
+if(e.animState===name)return;
 const prev=e.actions[e.animState];
 next.reset();
 if(name!=='Death'&&name!=='Flinch')next.enabled=true;
@@ -182,7 +182,7 @@ function releaseView(){
 function lock(){if(releasingView||document.pointerLockElement===view)return;try{view.requestPointerLock()?.catch(()=>{})}catch{}}
 function resetKeys(){held.clear();aim=shoot=false;drag=null;if(p)clearMotion()}
 function startRaid(test=null){
-if(mode!=='home')return;
+if(mode!=='home'||airlift)return;
 let kit=test?.i??save.kit,g=tune(kit,test?.fit);if(!test&&save.money<fee(kit))return armory();
 audioOn();
 let mapIdx=test?0:(save.map||0),taskId=test?0:(save.task||0);
@@ -191,8 +191,8 @@ if(typeof buildMap==='function')buildMap(mapIdx);else if(typeof syncMapMeta==='f
 clearTempVaults();
 let m=getMapMeta(mapIdx);
 for(const e of foes)e.mesh.traverse(o=>o.skeleton?.dispose());
-flameLight.intensity=blastLight.intensity=0;mirrorLast=-1;
-practice=test;syncFieldGun(kit,g.fit);mobGroup.clear();activeMixers.length=0;effects.forEach(clearFx);effects=[];fxGroup.clear();bags=[];foes=[];grenades=[];alerts=[];raidRelays=[];raidBomb=null;raidVault=null;nearNode=null;
+flameLight.intensity=blastLight.intensity=0;mirrorLast=lastShade=-1;
+prepareParts();practice=test;syncFieldGun(kit,g.fit);mobGroup.clear();activeMixers.length=0;effects.forEach(clearFx);effects=[];fxGroup.clear();bags=[];foes=[];grenades=[];alerts=[];raidRelays=[];raidBomb=null;raidVault=null;nearNode=null;
 if(skillGroup)skillGroup.visible=false;
 let startPen=plannedAmmoTier();
 p={...start,pen:startPen,issuedPen:startPen,freeReserve:guns[kit].cap*4,safe:true,y:0,eye:1.62,vy:0,hp:100,armor:g.armor,stamina:100,operator:save.operator,skillAt:-100,skillCooldown:0,burst:0,sideKick:0,lastShot:-2,heals:g.heal+save.meds,nades:2,bag:[],kit,yaw:0,pitch:0,primary:g,ammo:[g.cap,15],reserve:[guns[kit].cap*4,60],kills:0,eliteKills:0,bossKills:0,vaultsOpened:0,medOrRepairUsed:0,run:false,step:0,bob:0,crouch:false,swap:.34,recoil:0,vmPos:0,vmVel:0,vmPitch:0,vmPitchVel:0,vmRoll:0,vmRollVel:0,strafeTilt:0,swayX:0,swayY:0,wasAim:false,mapId:mapIdx,taskId,uplinks:0,bossDown:false,sabotaged:false,skillAnim:null,shieldFlash:0};
@@ -222,6 +222,7 @@ mode='play';resetKeys();resize();lock();last=performance.now();cameraTick(0);sou
 notice((practice?'港区试射场':m.name+' · '+getTaskMeta(taskId).name)+'　·　Q '+ability().skill+'　·　M 地图','#8ef5d1')
 }
 function leave(){
+endAirlift();
 mode='home';$('home').hidden=false;$('modal').hidden=view.hidden=hud.hidden=true;homeUI()
 }
 function finish(win,reason){
@@ -239,7 +240,7 @@ else sound(155,.86,.3,'triangle',37);
 save.raids++;save.kills+=p.kills;save.history.unshift({win,gun:guns[p.kit].name,map:getMapMeta(p.mapId).name,task:ct.name,time:timer(elapsed),kills:p.kills,loot:loot+bonus});save.history.length=Math.min(7,save.history.length);
 if(!practice&&typeof recordTraderRaid==='function')recordTraderRaid({win,mapId:p.mapId,kit:p.kit,fitted:!!save.fits[p.kit]?.some(Boolean),kills:p.kills,eliteKills:p.eliteKills||0,bossKills:p.bossKills||0,vaultsOpened:p.vaultsOpened||0,vaults:p.vaultsOpened||0,medOrRepairUsed:p.medOrRepairUsed||0,heals:p.medOrRepairUsed||0,loot,rawLoot:loot,taskId:p.taskId,taskDone:done});
 persist();
-debrief(win,reason,summary,bonus,ct)}
+p.foundValue=loot;debrief(win,reason,summary,bonus,ct)}
 function pause(which='pause'){
 if(practice)return quitTrial();
 if(mode==='home'||mode==='end')return;
@@ -348,6 +349,7 @@ p.safe=false;spendRound();p.ammo[weapon]--;firing=60/w.rpm+Math.min(0,firing);gu
 p.burst=elapsed-p.lastShot>.32?1:Math.min(p.burst+1,12);p.lastShot=elapsed;
 let baseDir=cam.getWorldDirection(new V()),o=cam.position.clone(),spread=(1-ads)*(.009+p.bob*.011)+.0007+(p.burst-1)*(.0014-.001*ads)+(p.y>0?.023:0);spread*=w.disp??1;if(p.crouch)spread*=.68;
 const nPellets=weapon?1:(w.pellets||1),muzOrigin=muzzleShot(w);
+let volley=null;
 if(practice)practice.volley=null;
 let tracerCol=w.quiet?0x9be4ff:muzzle===1?0xffe4b4:muzzle===2?0xffc875:0xffd488;
 for(let e of foes)if(e.hp>0&&dist(p,e)<(w.quiet?14:35)){e.aware=5;e.last={x:p.x,z:p.z}}
@@ -363,9 +365,15 @@ if(Math.min(h,a)<best){best=Math.min(h,a);enemy=e;head=h<a}
 if(practice)best=registerShot(o,v,best);
 let impact=o.clone().addScaledVector(v,best);
 line(muzOrigin,impact,tracerCol,w.quiet?.032:.045);
-if(enemy){p.impactInfo=null;injure(enemy,strikePlate(enemy,w.dmg*(head?2.75:1),head),head);puff(impact.x,impact.y,impact.z,0xc38d66,nPellets>1?.55:.8,.24);sparks(impact,nPellets>1?2:3)}
+if(enemy){
+ const plate=enemy.plate,hp=enemy.hp;
+ p.impactInfo=null;
+ injure(enemy,strikePlate(enemy,w.dmg*(head?2.75:1),head),head,true);
+ volley=addHit(volley,enemy,hp,plate,head,impact)
+}
 else if(best<124){impactMark(impact,v);sparks(impact,nPellets>1?3:9,nPellets>1?4.4:5.8);puff(impact.x,impact.y,impact.z,0xd0c1a9,nPellets>1?.85:1.5,nPellets>1?.34:.48)}
 }
+if(volley)confirmHit(volley);else if(practice?.volley)confirmTarget(practice.volley);
 let vScale=w.vertical??1,lScale=w.lateral??1;
 let kick=w.kick*(1-.4*ads)*(p.crouch?.65:1)*(boosted(2)?.75:1)*(.84+.047*(muzzle===2?.72:1)*p.burst);
 let side=kick*(w.side?w.side/w.kick:1)*(Math.sin(p.burst*1.36)*.31+(Math.random()-.5)*.32);
@@ -375,10 +383,11 @@ p.vmPitchVel=Math.min(2.8,(p.vmPitchVel||0)+(.52+w.kick*30)*vScale*(muzzle===2?.
 p.vmRollVel=clamp((p.vmRollVel||0)+side*(muzzle===2?16:32)*lScale,-1.6,1.6);
 if(!p.ammo[weapon]&&p.reserve[weapon])action('reload')
 }
-function injure(e,dmg,head){
+function injure(e,dmg,head,grouped=false){
 if(e.hp<=0)return;
-e.hp-=dmg;e.aware=8;e.last={x:p.x,z:p.z};e.flinch=.18;hitTime=.22;hitType=head?'head':'hit';
-sound(head?1750:1120,.08,.17,'sine',440);
+e.hp-=dmg;e.aware=8;e.last={x:p.x,z:p.z};if(e.animState==='Flinch'&&e.flinch<.18)e.actions?.Flinch?.reset().play();
+e.flinch=.18;hitTime=.22;hitType=head?'head':'hit';
+if(!grouped)sound(head?1750:1120,.08,.17,'sine',440);
 if(e.hp<=0){
 p.kills++;if(e.boss)p.bossKills=(p.bossKills||0)+1;else if(e.strong)p.eliteKills=(p.eliteKills||0)+1;
 hitType='kill';hitTime=.36;
@@ -389,7 +398,7 @@ notice('★ 重装指挥官已击倒　委托目标达成！','#ffd468');discove
 }else{
 notice((head?'精准爆头':'击倒')+'　'+(e.strong?'中控精锐':'港区守卫')+'　× '+p.kills,'#ffb46c');
 if(p.taskId===4&&p.sabotaged&&p.kills===4)notice('✓ 爆破清剿击倒达标 (4/4) · 前往撤离区！',green);
-sound(307,.25,.27,'triangle',82)
+if(!grouped)sound(307,.25,.27,'triangle',82)
 }}
 }
 function hurt(n,e){
@@ -428,7 +437,7 @@ e.wait=1+Math.random()*2.6;e.stride=Math.random()<.5?-1:1;
 e.goal={x:e.home.x+(Math.random()-.5)*10,z:e.home.z+(Math.random()-.5)*10}}
 let goal=alert?e.last:e.goal;
 if(alert&&!sight&&dist(e,goal)>1.5){
-if(!e.route?.length||elapsed>e.reroute){e.route=pathWaypoint(e,goal);e.reroute=elapsed+2}
+if(!e.route||elapsed>e.reroute){e.route=pathWaypoint(e,goal);e.reroute=elapsed+2}
 while(e.route.length&&dist(e,e.route[0])<.45)e.route.shift();
 goal=e.route[0]||goal
 }else e.route=null;
@@ -444,8 +453,13 @@ if(e.mixer){
 g.position.set(e.x,0,e.z);g.rotation.y=-e.yaw;
 let targetAnim=e.flinch>.09&&e.actions?.Flinch?'Flinch':sight&&(moved<d*.55||e.fire<.32)&&e.actions?.Aim?'Aim':moved>d*1.7&&e.actions?.Run?'Run':moved>d*.14&&e.actions?.Walk?'Walk':'Idle';
 let animRate=targetAnim==='Walk'?clamp(speed/1.05,.78,1.45):targetAnim==='Run'?clamp(speed/2.2,.85,1.35):1;
-setEnemyAnim(e,targetAnim,targetAnim==='Flinch'?.05:.18,animRate);
-e.mixer.update(d)
+// Visibility only throttles skeleton evaluation, never aim, movement or damage.
+e.poseTime=(e.poseTime||0)+d;
+const cadence=e.flinch>0 ? 0 : !g.visible ? .12 : dis>30 ? .05 : dis>16 ? .024 : 0;
+if(e.poseTime>=cadence){
+ setEnemyAnim(e,targetAnim,targetAnim==='Flinch'?.033:.16,animRate);
+ e.mixer.update(e.poseTime);e.poseTime=0
+}
 }else{
 g.position.set(e.x,.018+Math.abs(Math.sin(e.walk))*.025,e.z);g.rotation.y=-e.yaw;
 if(g.children[0])g.children[0].rotation.x=e.flinch*1.36;
@@ -637,20 +651,22 @@ if(canSwipe(raidVault)&&(!nearNode||dist(p,raidVault)<dist(p,nearNode.node))){
 const hasCard=!!findVaultKeycard(p.mapId);
 nearNode={kind:'vault',node:raidVault,label:(hasCard?'刷卡开启 · ':'需要门禁卡 · ')+raidVault.name}
 }
-let ex=!practice&&exits.find(e=>dist(e,p)<4);extract=ex?extract+d:0;if(extract>=5)finish(true,'已从'+ex.name+'离开')
+checkEvac(d)
 }
 function frame(now){
-requestAnimationFrame(frame);if(mode!=='play'&&mode!=='search')return;let d=clamp((now-last)/1000,.001,.1);last=now;
+requestAnimationFrame(frame);if(airlift)return flyOut(now);if(mode!=='play'&&mode!=='search')return;let d=clamp((now-last)/1000,.001,.1);last=now;
+paceScene(d);
 const steps=Math.ceil(d*30-1e-6),step=d/steps;
 for(let i=0;i<steps&&(mode==='play'||mode==='search');i++){tick(step);if(mode==='search')advanceSearch(step)}
+if(mode==='end')return;
 if(mode!=='search'||Math.floor(elapsed*5)!==p.lastLootFrame){renderRaid();drawHUD();p.lastLootFrame=Math.floor(elapsed*5)}
 }
 addEventListener('keydown',e=>{
 if(e.target.matches('input,select')&&e.code!=='Escape')return;let k=e.code;if(k==='Tab'||k==='Space')e.preventDefault();
-if(e.repeat)return;if(mode==="inspect"){if(k==="Escape")endInspection();return}if(packKey(k))return;
+if(e.repeat)return;if(airlift){if(k==="Space"||k==="Escape")endAirlift();return}if(mode==="inspect"){if(k==="Escape")endInspection();return}if(packKey(k))return;
 if(mode==='home'){if(k==='Escape')dismiss();else if(k==='Space'&&$('modal').hidden)startRaid();return}
 if(mode==='end')return;
-if(mode==='search'){if(k==='Space')takeAll();else if(['Escape','Tab','KeyF'].includes(k))resume();else if(k==='KeyP')pause();return}
+if(mode==='search'){if(k==='Space'){held.add(k);takeAll()}else if(['Escape','Tab','KeyF'].includes(k))resume();else if(k==='KeyP')pause();return}
 if(mode!=='play'){if(['Escape','KeyP','Tab','KeyM'].includes(k))resume();return}
 held.add(k);
 if(k==='Space')p.jumpBuffer=.105;

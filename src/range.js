@@ -39,7 +39,7 @@ function registerShot(o,v,d){
  const impact=resolvePlate(p.primary.dmg,p.pen,practice.grade,target.dur);
  target.dur-=impact.wear;
  const prior=practice.volley;
- practice.lastImpact=practice.volley={loss:(prior?.loss||0)+impact.loss,wear:(prior?.wear||0)+impact.wear,hits:(prior?.hits||0)+1,tag:prior?.tag==='破甲'?'破甲':impact.tag,dur:target.dur};
+ practice.lastImpact=practice.volley={loss:(prior?.loss||0)+impact.loss,wear:(prior?.wear||0)+impact.wear,hits:(prior?.hits||0)+1,bull:prior?.bull||bull,tag:prior?.tag==='破甲'?'破甲':impact.tag,dur:target.dur};
  practice.hits++;if(bull)practice.heads=(practice.heads||0)+1;
  practice.group=practice.group||[];
  practice.group.push({x:clamp((point.x-target.x)/.71,-1,1),y:clamp((1.62-point.y)/.71,-1,1),bull});
@@ -47,7 +47,7 @@ function registerShot(o,v,d){
  hitTime=.16;hitType=bull?'head':'hit';
  const dot=ball(mobGroup,bull?0x202628:0xff7733,point.x,point.y,target.z+.01,.057,.057,.025);
  practice.marks.push(dot);if(practice.marks.length>100)practice.marks.shift().removeFromParent();
- sound(bull?1750:930,.16,.15,'sine',510,.048);if(bull)sound(2620,.11,.08,'sine',2640,.06);return t
+ return t
  }
  return d
 }
@@ -58,7 +58,7 @@ function swapTrial(){
  p.primary=tune(p.kit,fit);syncFieldGun(p.kit,fit);
  p.ammo[0]=p.primary.cap;p.burst=p.recover=p.recoil=p.drift=p.pitch=p.yaw=p.x=0;p.z=start.z;
  p.vmPos=p.vmVel=p.vmPitch=p.vmPitchVel=p.vmRoll=p.vmRollVel=0;
- clearMotion();p.slideReady=p.y=p.vy=ads=0;p.lastShot=-2;p.eye=1.62;p.crouch=false;p.stamina=100;
+ p.confirm=null;hitType="";clearMotion();p.slideReady=p.y=p.vy=ads=0;p.lastShot=-2;p.eye=1.62;p.crouch=false;p.stamina=100;
  p.swap=.24;task=null;shoot=false;firing=0;hitTime=0;mechanical(.7)
 }
 function quitTrial(){

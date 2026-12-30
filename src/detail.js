@@ -119,7 +119,18 @@ let m=a.clone().lerp(b,t);let o=rod(g,c,m.x,m.y,m.z,w,h,w);o.quaternion.setFromU
 }
 function pathWaypoint(e,target){
 let tx=Math.round(target.x),tz=Math.round(target.z),x=Math.round(e.x),z=Math.round(e.z);
-if(!grid.length){for(let j=-57;j<=57;j++)for(let i=-53;i<=53;i++)grid.push(solids.some(b=>b.lo<2&&i>b.l-.42&&i<b.r+.42&&j>b.t-.42&&j<b.b+.42)?1:0)}
+if(!grid.length){
+ // Rasterize obstacle footprints once per change rather than testing every cell against every solid.
+ grid.length=107*115;grid.fill(0);
+ for(const b of solids)if(b.lo<2){
+  const left=Math.max(-53,Math.floor(b.l-.42)+1),right=Math.min(53,Math.ceil(b.r+.42)-1);
+  if(left>right)continue;
+  for(let j=Math.max(-57,Math.floor(b.t-.42)+1);j<=57&&j<b.b+.42;j++){
+   const row=(j+57)*107+53;
+   grid.fill(1,row+left,row+right+1)
+  }
+ }
+}
 let id=(i,j)=>(j+57)*107+i+53,from=id(x,z),to=id(tx,tz);
 let prev=new Int32Array(grid.length).fill(-1),queue=[from],best=from,score=Infinity;prev[from]=from;
 for(let k=0;k<queue.length;k++){
