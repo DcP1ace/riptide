@@ -2110,34 +2110,59 @@ def add_sculpted_tactical_arm(p, m, sleeve_mat, accent_mat, shoulder_pt, elbow_p
     pm = Vector(palm_pt)
     sx = -1.0 if is_left else 1.0
 
-    p1 = sh.lerp(el, 0.5)
-    p2 = el.lerp(wr, 0.35)
-    p3 = el.lerp(wr, 0.72)
-    p4 = el.lerp(wr, 0.92)
+    # Extend upper-arm anchor ~16cm further back/down toward shoulder so sleeve cap never enters bottom viewport
+    upper_dir = (sh - el).normalized()
+    sh_back = sh + upper_dir * 0.165
+    fore_dir = (wr - el).normalized()
+    hand_dir = (pm - wr).normalized()
+
+    # 1. Ripstop Combat Sleeve extending from deep shoulder anchor all the way past wrist_pt (wr + 1.8cm)
+    p1 = sh.lerp(el, 0.50)
+    p2 = el.lerp(wr, 0.34)
+    p3 = el.lerp(wr, 0.70)
+    p4 = el.lerp(wr, 0.90)
+    wr_cuff_end = wr + hand_dir * 0.018
     add_loft_path(p, sleeve_mat, [
+        (sh_back, 0.060, 0.058),
         (sh, 0.056, 0.054),
         (p1, 0.053, 0.051),
         (el, 0.051, 0.049),
         (p2, 0.048, 0.045),
         (p3, 0.045, 0.042),
-        (p4, 0.039, 0.036),
-        (wr, 0.036, 0.033),
+        (p4, 0.040, 0.037),
+        (wr, 0.038, 0.035),
+        (wr_cuff_end, 0.036, 0.033),
     ], segs=14, rect_power=0.82, uv_scale=3.8)
 
-    fore_dir = (pm - el).normalized()
-    cuff_rot = Vector((0, 1, 0)).rotation_difference(fore_dir).to_euler('XYZ')
-    cuff_pt = el.lerp(wr, 0.90)
-    add_cyl(p, sleeve_mat, 0.041, 0.039, 0.026, tuple(cuff_pt), axis='Y', verts=16, rot=tuple(cuff_rot))
-    add_cyl(p, m['rubber'], 0.036, 0.035, 0.028, tuple(wr), axis='Y', verts=16, rot=tuple(cuff_rot))
-    if accent_mat is not None:
-        acc_pt = el.lerp(wr, 0.95)
-        add_cyl(p, accent_mat, 0.0375, 0.0375, 0.007, tuple(acc_pt), axis='Y', verts=16, rot=tuple(cuff_rot))
+    # 2. 100% Airtight Continuous Inner Wrist-to-Palm Gauntlet Loft (bridges deep inside forearm el.lerp(wr,0.68) -> wr -> pm!)
+    add_loft_path(p, m['leather'], [
+        (el.lerp(wr, 0.68), 0.034, 0.031),
+        (el.lerp(wr, 0.88), 0.034, 0.030),
+        (wr, 0.034, 0.029),
+        (wr.lerp(pm, 0.24), 0.033, 0.026),
+        (wr.lerp(pm, 0.52), 0.035, 0.023),
+        (wr.lerp(pm, 0.82), 0.036, 0.020),
+        (pm + hand_dir * 0.018, 0.033, 0.017),
+    ], segs=14, rect_power=0.72, uv_scale=6.0)
 
-    # Left-Wrist Poly Haven CC0 Digital GPS Tactical Watch (Adrian C, CC0-1.0) + Glowing Cyan OLED Telemetry Face!
+    cuff_rot = Vector((0, 1, 0)).rotation_difference(fore_dir).to_euler('XYZ')
+    h_rot = Vector((0, 1, 0)).rotation_difference(hand_dir).to_euler('XYZ')
+    cuff_pt = el.lerp(wr, 0.92)
+    add_cyl(p, sleeve_mat, 0.0415, 0.0395, 0.030, tuple(cuff_pt), axis='Y', verts=16, rot=tuple(cuff_rot))
+    # Overlapping Velcro neoprene glove gauntlet cuff spanning across the entire wrist joint
+    add_cyl(p, m['rubber'], 0.0372, 0.0355, 0.046, tuple(wr.lerp(pm, 0.14)), axis='Y', verts=16, rot=tuple(h_rot))
+    if accent_mat is not None:
+        acc_pt = el.lerp(wr, 0.96)
+        add_cyl(p, accent_mat, 0.0385, 0.0385, 0.007, tuple(acc_pt), axis='Y', verts=16, rot=tuple(cuff_rot))
+
+    # 3. Left-Wrist Poly Haven CC0 Digital GPS Tactical Watch seated snug on a 360-deg tactical watch strap (zero gap!)
     if with_watch and is_left:
-        w_pos = wr + Vector((0.016, -0.006, 0.026))
+        strap_center = wr.lerp(pm, 0.08)
+        watch_up = Vector((0.013, -0.005, 0.021))
+        w_pos = strap_center + watch_up
         w_rot = (math.radians(-24), math.radians(26), math.radians(-14))
-        add_cyl(p, m['rubber'], 0.0375, 0.0375, 0.020, tuple(wr), axis='Y', verts=16, rot=tuple(cuff_rot))
+        add_cyl(p, m['rubber'], 0.0388, 0.0382, 0.026, tuple(strap_center), axis='Y', verts=18, rot=tuple(h_rot))
+        add_box(p, m['rubber'], (0.028, 0.026, 0.014), tuple(strap_center + watch_up * 0.65), rot=w_rot, bevel=0.002)
         has_cc0_watch = add_cc0_submesh(
             p, os.path.join("polyhaven", "digital_wrist_watch", "digital_wrist_watch_1k.gltf"),
             ["digital_wrist_watch"], m['titanium'],
@@ -2149,12 +2174,10 @@ def add_sculpted_tactical_arm(p, m, sleeve_mat, accent_mat, shoulder_pt, elbow_p
         add_cyl(p, m['bore_black'], 0.0148, 0.0148, 0.010, tuple(w_pos + Vector((0.001, -0.001, 0.003))), axis='Z', verts=18, rot=w_rot)
         add_box(p, m['glow_cyan'], (0.017, 0.011, 0.0022), tuple(w_pos + Vector((0.002, -0.002, 0.0075))), rot=w_rot, bevel=0.0)
 
-    # Goatskin Leather Tactical Glove Palm + 2x2 Twill Carbon-Fiber Hard-Knuckle Armor Shell!
-    hand_dir = (pm - wr).normalized()
-    h_rot = Vector((0, 1, 0)).rotation_difference(hand_dir).to_euler('XYZ')
-    mid_hand = wr.lerp(pm, 0.62)
-    add_box(p, m['leather'], (0.044, 0.068, 0.028), tuple(mid_hand), rot=tuple(h_rot), bevel=0.005, uv_scale=6.5)
-    add_box(p, m['carbon'], (0.046, 0.027, 0.0125), tuple(pm + Vector((sx * 0.008, -0.004, 0.015))), rot=tuple(h_rot), bevel=0.003, uv_scale=7.5)
+    # 4. Goatskin Leather Tactical Glove Palm + 2x2 Twill Carbon-Fiber Hard-Knuckle Armor Shell!
+    mid_hand = wr.lerp(pm, 0.56)
+    add_box(p, m['leather'], (0.045, 0.092, 0.029), tuple(mid_hand), rot=tuple(h_rot), bevel=0.005, uv_scale=6.5)
+    add_box(p, m['carbon'], (0.046, 0.028, 0.0125), tuple(pm + Vector((sx * 0.008, -0.004, 0.015))), rot=tuple(h_rot), bevel=0.003, uv_scale=7.5)
 
     # 5 Articulated Leather & Carbon-Backed Gloved Fingers
     if finger_pose == "rifle_trigger":

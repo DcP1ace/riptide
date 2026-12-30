@@ -351,75 +351,87 @@ def srgb(r, g, b, a=1.0):
     return (srgb_ch(r), srgb_ch(g), srgb_ch(b), a)
 
 
+def srgb_hex(hex_str, a=1.0):
+    h = hex_str.lstrip('#')
+    r = int(h[0:2], 16) / 255.0
+    g = int(h[2:4], 16) / 255.0
+    b = int(h[4:6], 16) / 255.0
+    return srgb(r, g, b, a)
+
+
 def build_materials(tex):
     m = {}
-    # 01 Mesh_Guard — COD Shadow Company PMC Assault (dark charcoal-olive shirt, coyote-tan JPC 2.0, ranger-slate FAST helmet, amber wraparound glasses)
+    # 01 Mesh_Guard — COD Shadow Company PMC Assault (#3b3d34 olive-drab combat shirt, #6e5d46 FDE coyote-tan JPC 2.0, charcoal FAST helmet)
     m['guard_bdu'] = make_pbr_mat(
-        "MAT_GUARD_BDU", srgb(0.24, 0.27, 0.23), 0.04, 0.78,
-        bc_img=tex['ripstop_bc'], nm_img=tex['ripstop_nm'], nm_scale=0.75, orm_img=tex['ripstop_orm']
+        "MAT_GUARD_BDU", srgb_hex("#3b3d34"), 0.03, 0.82,
+        bc_img=tex['ripstop_bc'], nm_img=tex['ripstop_nm'], nm_scale=0.80, orm_img=tex['ripstop_orm']
     )
     m['guard_pants'] = make_pbr_mat(
-        "MAT_GUARD_CAMO", srgb(0.32, 0.30, 0.25), 0.04, 0.78,
-        bc_img=tex['ripstop_bc'], nm_img=tex['ripstop_nm'], nm_scale=0.75, orm_img=tex['ripstop_orm']
+        "MAT_GUARD_CAMO", srgb_hex("#454238"), 0.03, 0.82,
+        bc_img=tex['ripstop_bc'], nm_img=tex['ripstop_nm'], nm_scale=0.80, orm_img=tex['ripstop_orm']
     )
     m['guard_vest'] = make_pbr_mat(
-        "MAT_GUARD_VEST", srgb(0.56, 0.45, 0.31), 0.08, 0.68,
-        bc_img=tex['kevlar_bc'], nm_img=tex['kevlar_nm'], nm_scale=0.88, orm_img=tex['kevlar_orm']
+        "MAT_GUARD_VEST", srgb_hex("#6e5d46"), 0.06, 0.72,
+        bc_img=tex['kevlar_bc'], nm_img=tex['kevlar_nm'], nm_scale=0.92, orm_img=tex['kevlar_orm']
     )
     m['guard_helm'] = make_pbr_mat(
-        "MAT_GUARD_HELM", srgb(0.26, 0.29, 0.26), 0.16, 0.46,
-        bc_img=tex['poly_bc'], nm_img=tex['poly_nm'], nm_scale=0.62, orm_img=tex['poly_orm']
+        "MAT_GUARD_HELM", srgb_hex("#2a2d29"), 0.14, 0.50,
+        bc_img=tex['poly_bc'], nm_img=tex['poly_nm'], nm_scale=0.65, orm_img=tex['poly_orm']
     )
     m['guard_goggle'] = make_pbr_mat(
-        "MAT_GUARD_GOGGLE", srgb(0.95, 0.56, 0.14), 0.94, 0.10,
-        emission=(0.55, 0.22, 0.03), emission_strength=1.1
+        "MAT_GUARD_GOGGLE", srgb_hex("#e88a22"), 0.94, 0.10,
+        emission=(0.48, 0.19, 0.03), emission_strength=0.95
     )
     m['guard_patch'] = make_pbr_mat(
-        "MAT_GUARD_PATCH", srgb(0.92, 0.62, 0.20), 0.12, 0.54,
+        "MAT_GUARD_PATCH", srgb_hex("#b57f34"), 0.10, 0.58,
         bc_img=tex['kevlar_bc'], nm_img=tex['kevlar_nm'], nm_scale=0.55
     )
     m['skin_tan'] = make_pbr_mat(
-        "MAT_SKIN_FOREARM", srgb(0.71, 0.52, 0.40), 0.02, 0.62,
+        "MAT_SKIN_FOREARM", srgb_hex("#ad7b5d"), 0.02, 0.64,
         nm_img=tex['poly_nm'], nm_scale=0.18
     )
 
-    # 02 Mesh_Elite — COD Tier-1 Night-Ops Ghost / Konni Recon (midnight slate softshell w/ hood, bone-ash skull mask, quad GPNVG-18 phosphor glow)
+    # 02 Mesh_Elite — COD MWII Night-Ops Ghost / Shadow-Konni Tier-1 (dark graphite #20262d softshell, #262b2e olive-charcoal pants, #15181c carbon-black armor)
     m['elite_suit'] = make_pbr_mat(
-        "MAT_ELITE_SOFTSHELL", srgb(0.21, 0.27, 0.34), 0.06, 0.64,
-        bc_img=tex['ripstop_bc'], nm_img=tex['ripstop_nm'], nm_scale=0.72, orm_img=tex['ripstop_orm']
+        "MAT_ELITE_SOFTSHELL", srgb_hex("#20262d"), 0.04, 0.72,
+        bc_img=tex['ripstop_bc'], nm_img=tex['ripstop_nm'], nm_scale=0.78, orm_img=tex['ripstop_orm']
+    )
+    m['elite_pants'] = make_pbr_mat(
+        "MAT_ELITE_CAMO_BLACK", srgb_hex("#262b2e"), 0.04, 0.78,
+        bc_img=tex['ripstop_bc'], nm_img=tex['ripstop_nm'], nm_scale=0.80, orm_img=tex['ripstop_orm']
     )
     m['elite_armor'] = make_pbr_mat(
-        "MAT_ELITE_ARMOR", srgb(0.18, 0.21, 0.25), 0.20, 0.46,
-        bc_img=tex['kevlar_bc'], nm_img=tex['kevlar_nm'], nm_scale=0.80, orm_img=tex['kevlar_orm']
+        "MAT_ELITE_ARMOR", srgb_hex("#15181c"), 0.16, 0.52,
+        bc_img=tex['kevlar_bc'], nm_img=tex['kevlar_nm'], nm_scale=0.85, orm_img=tex['kevlar_orm']
     )
     m['elite_skull'] = make_pbr_mat(
-        "MAT_ELITE_SKULL_PLATE", srgb(0.76, 0.73, 0.67), 0.14, 0.48,
-        bc_img=tex['poly_bc'], nm_img=tex['poly_nm'], nm_scale=0.68, orm_img=tex['poly_orm']
+        "MAT_ELITE_SKULL_PLATE", srgb_hex("#bab3a6"), 0.12, 0.52,
+        bc_img=tex['poly_bc'], nm_img=tex['poly_nm'], nm_scale=0.72, orm_img=tex['poly_orm']
     )
     m['elite_crimson'] = make_pbr_mat(
-        "MAT_ELITE_CRIMSON", srgb(0.82, 0.20, 0.18), 0.18, 0.46,
-        bc_img=tex['kevlar_bc'], nm_img=tex['kevlar_nm'], nm_scale=0.55
+        "MAT_ELITE_CRIMSON", srgb_hex("#8b2420"), 0.14, 0.52,
+        bc_img=tex['kevlar_bc'], nm_img=tex['kevlar_nm'], nm_scale=0.58
     )
     m['elite_nvg_glow'] = make_pbr_mat(
-        "MAT_ELITE_NVG_GLOW", srgb(0.20, 1.0, 0.76), 0.55, 0.08,
+        "MAT_ELITE_NVG_GLOW", srgb_hex("#28ffc0"), 0.55, 0.08,
         bc_img=tex['hud_bc'], emission=(0.12, 1.0, 0.70), emission_strength=5.2
     )
 
-    # 03 Mesh_Boss — COD EOD Heavy Juggernaut Warden (heavy EOD Kevlar blast suit, bolted steel armor plates w/ edge-wear, glowing crimson-amber visor slit)
+    # 03 Mesh_Boss — COD EOD Heavy Juggernaut Warden (#282b26 dark gunmetal/olive EOD Kevlar, #3e4348 brushed titanium-steel Altyn armor)
     m['boss_suit'] = make_pbr_mat(
-        "MAT_BOSS_EOD_KEVLAR", srgb(0.25, 0.24, 0.20), 0.08, 0.74,
-        bc_img=tex['kevlar_bc'], nm_img=tex['kevlar_nm'], nm_scale=0.92, orm_img=tex['kevlar_orm']
+        "MAT_BOSS_EOD_KEVLAR", srgb_hex("#282b26"), 0.06, 0.78,
+        bc_img=tex['kevlar_bc'], nm_img=tex['kevlar_nm'], nm_scale=0.95, orm_img=tex['kevlar_orm']
     )
     m['boss_plate'] = make_pbr_mat(
-        "MAT_BOSS_STEEL_PLATE", srgb(0.36, 0.40, 0.45), 0.88, 0.30,
-        bc_img=tex['metal_bc'], nm_img=tex['metal_nm'], nm_scale=0.85, orm_img=tex['metal_orm']
+        "MAT_BOSS_STEEL_PLATE", srgb_hex("#3e4348"), 0.88, 0.32,
+        bc_img=tex['metal_bc'], nm_img=tex['metal_nm'], nm_scale=0.88, orm_img=tex['metal_orm']
     )
     m['boss_crimson'] = make_pbr_mat(
-        "MAT_BOSS_CRIMSON_PLATE", srgb(0.72, 0.18, 0.16), 0.74, 0.34,
+        "MAT_BOSS_CRIMSON_PLATE", srgb_hex("#6a1d1a"), 0.72, 0.36,
         bc_img=tex['metal_bc'], nm_img=tex['metal_nm'], nm_scale=0.75, orm_img=tex['metal_orm']
     )
     m['boss_gold'] = make_pbr_mat(
-        "MAT_BOSS_GOLD", srgb(0.92, 0.70, 0.28), 0.92, 0.24,
+        "MAT_BOSS_GOLD", srgb_hex("#c2923c"), 0.92, 0.26,
         bc_img=tex['metal_bc'], nm_img=tex['metal_nm'], nm_scale=0.45, orm_img=tex['metal_orm']
     )
     m['boss_visor_glow'] = make_pbr_mat(
@@ -429,15 +441,15 @@ def build_materials(tex):
 
     # Shared tactical hardware, weapons & world props
     m['balaclava'] = make_pbr_mat(
-        "MAT_BALACLAVA", srgb(0.15, 0.17, 0.19), 0.04, 0.86,
-        bc_img=tex['ripstop_bc'], nm_img=tex['ripstop_nm'], nm_scale=0.60, orm_img=tex['ripstop_orm']
+        "MAT_BALACLAVA", srgb_hex("#14171a"), 0.03, 0.88,
+        bc_img=tex['ripstop_bc'], nm_img=tex['ripstop_nm'], nm_scale=0.62, orm_img=tex['ripstop_orm']
     )
     m['tac_black'] = make_pbr_mat(
-        "MAT_TAC_BLACK", srgb(0.17, 0.19, 0.22), 0.18, 0.48,
-        bc_img=tex['poly_bc'], nm_img=tex['poly_nm'], nm_scale=0.58, orm_img=tex['poly_orm']
+        "MAT_TAC_BLACK", srgb_hex("#181b1f"), 0.16, 0.52,
+        bc_img=tex['poly_bc'], nm_img=tex['poly_nm'], nm_scale=0.60, orm_img=tex['poly_orm']
     )
     m['gunmetal'] = make_pbr_mat(
-        "MAT_GUNMETAL", srgb(0.38, 0.42, 0.46), 0.88, 0.30,
+        "MAT_GUNMETAL", srgb_hex("#383d43"), 0.88, 0.32,
         bc_img=tex['metal_bc'], nm_img=tex['metal_nm'], nm_scale=0.68, orm_img=tex['metal_orm']
     )
     m['steel_bright'] = make_pbr_mat(
@@ -687,20 +699,21 @@ def p_sapi_plate(name, w, thick, h, loc, mat, rot=(0, 0, 0), cut_x=0.26, cut_z=0
 
 
 def p_anatomical_torso(name, mat, bulk=1.0, softshell=False):
-    """20-segment smooth anatomical operator torso with pectoral shelf, V-taper lats & garment folds."""
+    """20-segment smooth anatomical operator torso with full pelvis/glute saddle, V-taper lats & garment folds."""
     seg = 20
     # (cz, rx, ry, cy_shift, wrinkle_amp)
     stations = [
-        (0.76, 0.162 * bulk, 0.114 * bulk, 0.000, 0.003),
-        (0.84, 0.180 * bulk, 0.124 * bulk, 0.002, 0.005),
-        (0.92, 0.184 * bulk, 0.128 * bulk, 0.000, 0.006),
-        (1.00, 0.172 * bulk, 0.120 * bulk, 0.000, 0.008),  # athletic waist taper + blousing folds
-        (1.09, 0.182 * bulk, 0.128 * bulk, 0.004, 0.007),
-        (1.18, 0.202 * bulk, 0.140 * bulk, 0.008, 0.005),
-        (1.27, 0.218 * bulk, 0.148 * bulk, 0.012, 0.004),  # pectoral / lat V-taper
-        (1.36, 0.228 * bulk, 0.144 * bulk, 0.005, 0.004),  # upper shoulder girdle
-        (1.43, 0.176 * bulk, 0.122 * bulk, -0.003, 0.003),
-        (1.49, 0.102 * bulk, 0.094 * bulk, -0.006, 0.002),
+        (0.72, 0.162 * bulk, 0.118 * bulk, -0.006, 0.003),
+        (0.77, 0.214 * bulk, 0.140 * bulk, -0.006, 0.004),  # full outer pelvis / hip-socket saddle (seals thigh tops!)
+        (0.84, 0.226 * bulk, 0.146 * bulk, -0.004, 0.005),  # glute & outer hip contour
+        (0.91, 0.214 * bulk, 0.140 * bulk, -0.001, 0.006),  # belt line
+        (0.98, 0.184 * bulk, 0.128 * bulk, 0.001, 0.008),   # bloused waist taper
+        (1.08, 0.190 * bulk, 0.132 * bulk, 0.004, 0.007),
+        (1.18, 0.208 * bulk, 0.144 * bulk, 0.008, 0.005),
+        (1.27, 0.224 * bulk, 0.150 * bulk, 0.011, 0.004),   # pectoral / lat V-taper
+        (1.37, 0.236 * bulk, 0.146 * bulk, 0.004, 0.004),   # broad athletic shoulder girdle
+        (1.44, 0.184 * bulk, 0.126 * bulk, -0.003, 0.003),  # muscular trapezius slope
+        (1.50, 0.112 * bulk, 0.102 * bulk, -0.006, 0.002),
     ]
     bm = bmesh.new()
     ring_verts = []
@@ -708,16 +721,16 @@ def p_anatomical_torso(name, mat, bulk=1.0, softshell=False):
         if softshell:
             rx *= 1.035
             ry *= 1.04
-            w_amp *= 1.35
+            w_amp *= 1.30
         rv = []
         for i in range(seg):
             ang = (i / seg) * math.pi * 2.0
             ca, sa = math.cos(ang), math.sin(ang)
-            # Anatomical shaping: slight chest cleft/pecs in front (+Y), shoulder blade definition in back (-Y)
             pec = 1.0 + (0.045 if (sa > 0.2 and 1.16 <= cz <= 1.35) else 0.0) * math.sin(abs(ca) * math.pi)
+            glute = 1.0 + (0.065 if (sa < -0.2 and 0.75 <= cz <= 0.90) else 0.0) * math.sin(abs(ca) * math.pi)
             fold = 1.0 + (w_amp / max(0.08, rx)) * math.sin(ang * 7.0 + r_idx * 1.1) * math.cos(ang * 3.0 - r_idx * 0.7)
             px = ca * rx * fold
-            py = cy + sa * ry * pec * fold
+            py = cy + sa * ry * pec * glute * fold
             rv.append(bm.verts.new((px, py, cz)))
         ring_verts.append(rv)
 
@@ -741,30 +754,41 @@ def p_anatomical_torso(name, mat, bulk=1.0, softshell=False):
     return obj
 
 
-def p_creased_limb(name, stations, mat, seg=14, wrinkle=0.004, uv_scale=3.0):
-    """Smooth 14-segment tubular limb loft with realistic tactical cloth compression creases."""
+def p_creased_limb(name, stations, mat, seg=16, wrinkle=0.004, uv_scale=3.0):
+    """Smooth parallel-transported tubular limb loft — zero 90-deg elbow/knee bowtie twist or pinch!"""
     bm = bmesh.new()
     ring_verts = []
     n_st = len(stations)
-    prev_up = Vector((0, 0, 1))
+    prev_tangent = None
+    prev_side = None
     for idx, item in enumerate(stations):
         pt, rx, ry = item[0], item[1], item[2]
         w_local = item[3] if len(item) > 3 else wrinkle
         c = Vector(pt)
         if idx == 0:
-            tangent = (Vector(stations[1][0]) - c).normalized()
+            d = Vector(stations[1][0]) - c
         elif idx == n_st - 1:
-            tangent = (c - Vector(stations[idx - 1][0])).normalized()
+            d = c - Vector(stations[idx - 1][0])
         else:
-            tangent = (Vector(stations[idx + 1][0]) - Vector(stations[idx - 1][0])).normalized()
-        ref = prev_up if abs(tangent.dot(prev_up)) < 0.94 else Vector((1, 0, 0))
-        side = tangent.cross(ref).normalized()
-        up = side.cross(tangent).normalized()
-        prev_up = up
+            d = Vector(stations[idx + 1][0]) - Vector(stations[idx - 1][0])
+        tangent = d.normalized() if d.length > 1e-6 else (prev_tangent or Vector((0, 0, -1)))
+
+        if prev_tangent is None:
+            ref0 = Vector((1, 0, 0)) if abs(tangent.x) < 0.82 else Vector((0, 1, 0))
+            side = (ref0 - tangent * ref0.dot(tangent)).normalized()
+        else:
+            q_step = prev_tangent.rotation_difference(tangent)
+            side = q_step @ prev_side
+            proj = side - tangent * side.dot(tangent)
+            side = proj.normalized() if proj.length > 1e-6 else prev_side
+        up = tangent.cross(side).normalized()
+        prev_tangent = tangent
+        prev_side = side
+
         rv = []
         for i in range(seg):
             ang = (i / seg) * math.pi * 2.0
-            fld = 1.0 + (w_local / max(0.04, rx)) * math.sin(ang * 5.0 + idx * 1.3) * math.cos(ang * 2.0 + idx * 0.9)
+            fld = 1.0 + (w_local / max(0.04, rx)) * math.sin(ang * 5.0 + idx * 0.85) * math.cos(ang * 2.0 + idx * 0.55)
             offset = side * (math.cos(ang) * rx * fld) + up * (math.sin(ang) * ry * fld)
             rv.append(bm.verts.new(c + offset))
         ring_verts.append(rv)
@@ -1264,7 +1288,19 @@ def weight_torso(co):
     w_spine = smoothstep(0.95, 1.08, z) * (1.0 - smoothstep(1.16, 1.28, z))
     w_chest = smoothstep(1.16, 1.28, z) * (1.0 - smoothstep(1.42, 1.50, z))
     w_neck = smoothstep(1.42, 1.50, z)
-    return {"Hips": w_hips, "Spine": w_spine, "Chest": w_chest, "Neck": w_neck}
+    # Blend lower outer pelvis saddle smoothly with UpperLeg_L / UpperLeg_R so hip swings never shear or open gaps
+    leg_blend = (1.0 - smoothstep(0.74, 0.90, z)) * 0.42
+    w_leg_r = leg_blend * smoothstep(0.03, 0.16, co.x)
+    w_leg_l = leg_blend * smoothstep(0.03, 0.16, -co.x)
+    w_hips_adj = max(0.0, w_hips - w_leg_r - w_leg_l)
+    return {
+        "Hips": w_hips_adj,
+        "Spine": w_spine,
+        "Chest": w_chest,
+        "Neck": w_neck,
+        "UpperLeg_R": w_leg_r,
+        "UpperLeg_L": w_leg_l,
+    }
 
 
 def make_leg_weight_fn(side):
@@ -1274,11 +1310,11 @@ def make_leg_weight_fn(side):
 
     def fn(co):
         z = co.z
-        w_hips = smoothstep(0.88, 0.98, z)
-        w_upper = (1.0 - w_hips) * smoothstep(0.44, 0.56, z)
-        w_lower = (1.0 - smoothstep(0.44, 0.56, z)) * smoothstep(0.08, 0.15, z)
+        w_hips = smoothstep(0.86, 1.00, z)
+        w_upper = (1.0 - w_hips) * smoothstep(0.43, 0.57, z)
+        w_lower = (1.0 - smoothstep(0.43, 0.57, z)) * smoothstep(0.08, 0.15, z)
         w_foot = 1.0 - smoothstep(0.08, 0.15, z)
-        return {"Hips": w_hips * 0.45, u_leg: w_upper + w_hips * 0.55, l_leg: w_lower, foot: w_foot}
+        return {"Hips": w_hips * 0.52, u_leg: w_upper + w_hips * 0.48, l_leg: w_lower, foot: w_foot}
 
     return fn
 
@@ -1313,11 +1349,11 @@ def make_arm_weight_fn(side):
             s = 1.0 + t2
         else:
             s = 2.0 + t3
-        w_chest = 1.0 - smoothstep(0.0, 0.22, s)
-        w_u = smoothstep(0.0, 0.22, s) * (1.0 - smoothstep(0.82, 1.18, s))
-        w_l = smoothstep(0.82, 1.18, s) * (1.0 - smoothstep(1.85, 2.12, s))
+        w_chest = 1.0 - smoothstep(0.0, 0.25, s)
+        w_u = smoothstep(0.0, 0.25, s) * (1.0 - smoothstep(0.74, 1.26, s))
+        w_l = smoothstep(0.74, 1.26, s) * (1.0 - smoothstep(1.85, 2.12, s))
         w_h = smoothstep(1.85, 2.12, s)
-        return {"Chest": w_chest * 0.45, u_arm: w_u + w_chest * 0.55, l_arm: w_l, hand: w_h}
+        return {"Chest": w_chest * 0.48, u_arm: w_u + w_chest * 0.52, l_arm: w_l, hand: w_h}
 
     return fn
 
@@ -1339,37 +1375,45 @@ def add_cod_lower_body_and_arms(
 
     # 2. Tactical MOLLE Battle Belt + AustriAlpin Cobra Buckle + Rolled Dump Pouch + Pistol Mag Pouches
     wp.append((p_cyl(
-        "BattleBelt", 0.194 * bulk, 0.194 * bulk, 0.064, (0, 0.002, 0.912),
-        mats['tac_black'], verts=24, scale=(1.03, 0.72, 1), bevel=0.004
+        "BattleBelt", 0.214 * bulk, 0.214 * bulk, 0.066, (0, -0.002, 0.912),
+        mats['tac_black'], verts=24, scale=(1.03, 0.72, 1), bevel=0.005
     ), "Hips"))
-    wp.append((p_box("CobraBuckle", (0.056, 0.024, 0.048), (0, 0.143 * bulk, 0.912), mats['steel_bright'], bevel=0.004), "Hips"))
-    wp.append((p_box("CobraTabs", (0.020, 0.028, 0.036), (0, 0.145 * bulk, 0.912), mats['brass'], bevel=0.003), "Hips"))
+    wp.append((p_box("CobraBuckle", (0.058, 0.024, 0.050), (0, 0.154 * bulk, 0.912), mats['steel_bright'], bevel=0.004), "Hips"))
+    wp.append((p_box("CobraTabs", (0.020, 0.028, 0.036), (0, 0.156 * bulk, 0.912), mats['brass'], bevel=0.003), "Hips"))
     # Rear Rolled Cordura Dump Pouch & Med IFAK Blowout Pouch
-    wp.append((p_box("RearIFAK", (0.145 * bulk, 0.072, 0.115), (0.04, -0.156 * bulk, 0.915), armor_mat, bevel=0.012), "Hips"))
-    wp.append((p_cyl("DumpPouchRoll", 0.038, 0.038, 0.125, (-0.10 * bulk, -0.152 * bulk, 0.895), armor_mat, verts=14, rot=(0, math.pi / 2, 0)), "Hips"))
+    wp.append((p_box("RearIFAK", (0.145 * bulk, 0.072, 0.115), (0.04, -0.164 * bulk, 0.915), armor_mat, bevel=0.014), "Hips"))
+    wp.append((p_cyl("DumpPouchRoll", 0.038, 0.038, 0.125, (-0.10 * bulk, -0.160 * bulk, 0.895), armor_mat, verts=14, rot=(0, math.pi / 2, 0)), "Hips"))
     for pm_i in range(2):
         wp.append((p_box(
             f"BeltPistolMag_{pm_i}", (0.030, 0.034, 0.088),
-            (-0.165 * bulk - pm_i * 0.015, 0.075 - pm_i * 0.045, 0.922),
-            mats['tac_black'], rot=(0, 0, math.radians(32)), bevel=0.004
+            (-0.180 * bulk - pm_i * 0.015, 0.078 - pm_i * 0.045, 0.922),
+            mats['tac_black'], rot=(0, 0, math.radians(32)), bevel=0.005
         ), "Hips"))
 
-    # 3. Crye G3 Combat Pants + Bellows Cargo Pockets + Molded AirFlex Knee Pads + Laced Tactical Boots
+    # 3. 15-Station Parallel-Transported Crye G3 Combat Pants w/ Sealed Hip Socket Dome + Molded Knee Pads + Laced Boots
     for side, sx in [("R", 1.0), ("L", -1.0)]:
         hip = J['hip_r'] if sx > 0 else J['hip_l']
         kn = J['kn_r'] if sx > 0 else J['kn_l']
         an = J['an_r'] if sx > 0 else J['an_l']
         leg_w = make_leg_weight_fn(side)
+        h_off = Vector((sx * 0.004 * (bulk - 1), 0, 0))
 
         leg_stations = [
-            (hip + Vector((sx * 0.004 * (bulk - 1), 0, 0.03)), 0.112 * bulk, 0.116 * bulk, 0.004),
-            (hip.lerp(kn, 0.28), 0.108 * bulk, 0.112 * bulk, 0.005),
-            (hip.lerp(kn, 0.62), 0.098 * bulk, 0.102 * bulk, 0.006),
-            (kn + Vector((0, 0, 0.03)), 0.085 * bulk, 0.088 * bulk, 0.008),  # knee fabric bunching
-            (kn - Vector((0, 0, 0.03)), 0.082 * bulk, 0.086 * bulk, 0.007),
-            (kn.lerp(an, 0.45), 0.084 * bulk, 0.088 * bulk, 0.005),          # calf muscle contour
-            (an + Vector((0, 0, 0.075)), 0.076 * bulk, 0.080 * bulk, 0.008), # boot-top trouser blousing!
-            (an + Vector((0, 0, 0.025)), 0.062 * bulk, 0.065 * bulk, 0.003),
+            (hip + h_off + Vector((-sx * 0.018, -0.004, 0.078)), 0.078 * bulk, 0.084 * bulk, 0.002),  # deep inside pelvis saddle!
+            (hip + h_off + Vector((-sx * 0.008, -0.002, 0.044)), 0.108 * bulk, 0.114 * bulk, 0.003),
+            (hip + h_off + Vector((0, 0, 0.012)), 0.118 * bulk, 0.122 * bulk, 0.004),
+            (hip.lerp(kn, 0.22), 0.115 * bulk, 0.118 * bulk, 0.005),
+            (hip.lerp(kn, 0.46), 0.108 * bulk, 0.112 * bulk, 0.005),
+            (hip.lerp(kn, 0.72), 0.098 * bulk, 0.102 * bulk, 0.006),
+            (kn + Vector((0, -0.002, 0.042)), 0.090 * bulk, 0.092 * bulk, 0.007),
+            (kn + Vector((0, 0.003, 0.014)), 0.086 * bulk, 0.089 * bulk, 0.008),
+            (kn - Vector((0, -0.002, 0.014)), 0.085 * bulk, 0.088 * bulk, 0.008),
+            (kn - Vector((0, 0.003, 0.042)), 0.084 * bulk, 0.087 * bulk, 0.007),
+            (kn.lerp(an, 0.34), 0.086 * bulk, 0.090 * bulk, 0.005),          # upper calf muscle belly
+            (kn.lerp(an, 0.58), 0.082 * bulk, 0.086 * bulk, 0.005),
+            (kn.lerp(an, 0.78), 0.078 * bulk, 0.082 * bulk, 0.007),
+            (an + Vector((0, 0, 0.062)), 0.076 * bulk, 0.080 * bulk, 0.008), # trouser blousing over boot cuff
+            (an + Vector((0, 0, 0.020)), 0.062 * bulk, 0.065 * bulk, 0.003),
         ]
         wp.append((p_creased_limb(f"G3Pants_{side}", leg_stations, pants_mat, seg=14), leg_w))
 
@@ -1445,7 +1489,7 @@ def add_cod_lower_body_and_arms(
                 (bx, ly, lz), mats['tac_black'], bevel=0.002
             ), f"Foot_{side}"))
 
-    # 4. Left & Right Arms (Rolled Combat Shirt Sleeves OR Full Creased Tactical Sleeves) + Hard-Knuckle Gloves
+    # 4. 15-Station Parallel-Transported Arms w/ Smooth 5-Ring Elbow Curve + Deltoid Cap + Anatomical 4-Finger Gloves
     for side, sx in [("R", 1.0), ("L", -1.0)]:
         sh = J['sh_r'] if sx > 0 else J['sh_l']
         el = J['el_r'] if sx > 0 else J['el_l']
@@ -1453,35 +1497,57 @@ def add_cod_lower_body_and_arms(
         hd = J['hd_r'] if sx > 0 else J['hd_l']
         arm_w = make_arm_weight_fn(side)
 
+        # Rounded anatomical deltoid shoulder cap overlapping cleanly into Chest (zero shoulder gap at high Aim pitch!)
+        wp.append((p_sphere(
+            f"DeltoidCap_{side}", 0.084 * bulk, sh + Vector((-sx * 0.012, 0.002, 0.010)),
+            shirt_mat, scale=(0.98, 0.96, 1.08), u_seg=16, v_seg=12
+        ), {f"UpperArm_{side}": 0.62, "Chest": 0.38}))
+
+        # Smooth quadratic Bezier rounding through the 90-deg elbow joint so stations curve organically
+        u_dir = (el - sh).normalized()
+        l_dir = (wr - el).normalized()
+        el_in = el - u_dir * 0.048
+        el_out = el + l_dir * 0.048
+        el_mid_a = (el_in * 0.55 + el * 0.35 + el_out * 0.10)
+        el_apex = (el_in * 0.25 + el * 0.50 + el_out * 0.25)
+        el_mid_b = (el_in * 0.10 + el * 0.35 + el_out * 0.55)
+
         if rolled_sleeves:
-            # Rolled & folded BDU sleeve ending below elbow + continuous arm_w deformation (zero elbow seam!)
-            cuff_pt = el.lerp(wr, 0.28)
+            cuff_pt = el.lerp(wr, 0.30)
             sleeve_stations = [
-                (sh, 0.080 * bulk, 0.082 * bulk, 0.004),
-                (sh.lerp(el, 0.50), 0.074 * bulk, 0.076 * bulk, 0.006),
-                (el, 0.068 * bulk, 0.070 * bulk, 0.008),
-                (cuff_pt, 0.068 * bulk, 0.070 * bulk, 0.008),
-                (el.lerp(wr, 0.34), 0.054 * bulk, 0.056 * bulk, 0.002),
+                (sh + Vector((-sx * 0.018, 0, 0.018)), 0.072 * bulk, 0.074 * bulk, 0.003),
+                (sh, 0.082 * bulk, 0.084 * bulk, 0.004),
+                (sh.lerp(el, 0.26), 0.079 * bulk, 0.081 * bulk, 0.005),
+                (sh.lerp(el, 0.52), 0.075 * bulk, 0.077 * bulk, 0.006),
+                (sh.lerp(el, 0.74), 0.071 * bulk, 0.073 * bulk, 0.006),
+                (el_in, 0.069 * bulk, 0.071 * bulk, 0.007),
+                (el_mid_a, 0.068 * bulk, 0.070 * bulk, 0.007),
+                (el_apex, 0.068 * bulk, 0.070 * bulk, 0.008),
+                (el_mid_b, 0.068 * bulk, 0.070 * bulk, 0.008),
+                (el_out, 0.069 * bulk, 0.071 * bulk, 0.008),
+                (cuff_pt, 0.069 * bulk, 0.071 * bulk, 0.008),
+                (el.lerp(wr, 0.35), 0.055 * bulk, 0.057 * bulk, 0.002),
             ]
             wp.append((p_creased_limb(f"RolledSleeve_{side}", sleeve_stations, shirt_mat, seg=16), arm_w))
-            q_fa = Vector((0, 0, 1)).rotation_difference((wr - el).normalized())
+            q_fa = Vector((0, 0, 1)).rotation_difference(l_dir)
             wp.append((p_cyl(
-                f"RolledCuff_{side}", 0.071, 0.069, 0.046, cuff_pt,
-                shirt_mat, verts=16, rot=q_fa.to_euler('XYZ'), bevel=0.005
+                f"RolledCuff_{side}", 0.072, 0.070, 0.046, cuff_pt,
+                shirt_mat, verts=16, rot=q_fa.to_euler('XYZ'), bevel=0.006
             ), arm_w))
             forearm_stations = [
-                (el.lerp(wr, 0.14), 0.057, 0.059, 0.001),
-                (el.lerp(wr, 0.54), 0.051, 0.053, 0.001),
-                (wr, 0.041, 0.043, 0.001),
+                (el.lerp(wr, 0.22), 0.058, 0.060, 0.001),
+                (el.lerp(wr, 0.44), 0.055, 0.057, 0.001),
+                (el.lerp(wr, 0.66), 0.049, 0.051, 0.001),
+                (el.lerp(wr, 0.86), 0.044, 0.046, 0.001),
+                (wr + l_dir * 0.014, 0.040, 0.042, 0.001),
             ]
             wp.append((p_creased_limb(f"ForearmSkin_{side}", forearm_stations, mats['skin_tan'], seg=16), arm_w))
             if sx < 0:
-                # Poly Haven CC0 Digital Wrist Watch on Left Wrist (fallback to procedural watch)
                 watch_pt = el.lerp(wr, 0.84)
                 cc0_watch = load_cc0_submesh(
                     "TacCC0Watch",
                     os.path.join("polyhaven", "digital_wrist_watch", "digital_wrist_watch_1k.gltf"),
-                    0.092, watch_pt, q_fa.to_euler('XYZ'), mats['tac_black'], max_tris=240
+                    0.088, watch_pt, q_fa.to_euler('XYZ'), mats['tac_black'], max_tris=220
                 )
                 if cc0_watch is not None:
                     wp.append((cc0_watch, arm_w))
@@ -1490,49 +1556,75 @@ def add_cod_lower_body_and_arms(
                     wp.append((p_box("TacWatchFace", (0.032, 0.032, 0.012), watch_pt + Vector((-0.012, 0.0, 0.038)), mats['gunmetal'], rot=q_fa.to_euler('XYZ'), bevel=0.003), arm_w))
         else:
             arm_stations = [
-                (sh, 0.080 * bulk, 0.082 * bulk, 0.005),
-                (sh.lerp(el, 0.48), 0.072 * bulk, 0.074 * bulk, 0.006),
-                (el, 0.064 * bulk, 0.066 * bulk, 0.008),
-                (el.lerp(wr, 0.52), 0.058 * bulk, 0.060 * bulk, 0.006),
-                (wr, 0.046 * bulk, 0.048 * bulk, 0.004),
+                (sh + Vector((-sx * 0.018, 0, 0.018)), 0.074 * bulk, 0.076 * bulk, 0.003),
+                (sh, 0.084 * bulk, 0.086 * bulk, 0.005),
+                (sh.lerp(el, 0.24), 0.080 * bulk, 0.082 * bulk, 0.005),
+                (sh.lerp(el, 0.48), 0.076 * bulk, 0.078 * bulk, 0.006),
+                (sh.lerp(el, 0.72), 0.071 * bulk, 0.073 * bulk, 0.007),
+                (el_in, 0.068 * bulk, 0.070 * bulk, 0.007),
+                (el_mid_a, 0.066 * bulk, 0.068 * bulk, 0.008),
+                (el_apex, 0.066 * bulk, 0.068 * bulk, 0.008),
+                (el_mid_b, 0.066 * bulk, 0.068 * bulk, 0.008),
+                (el_out, 0.065 * bulk, 0.067 * bulk, 0.007),
+                (el.lerp(wr, 0.36), 0.063 * bulk, 0.065 * bulk, 0.006),
+                (el.lerp(wr, 0.58), 0.059 * bulk, 0.061 * bulk, 0.005),
+                (el.lerp(wr, 0.78), 0.054 * bulk, 0.056 * bulk, 0.005),
+                (wr - l_dir * 0.012, 0.049 * bulk, 0.051 * bulk, 0.004),
+                (wr + l_dir * 0.016, 0.045 * bulk, 0.047 * bulk, 0.003),
             ]
-            wp.append((p_creased_limb(f"FullSleeve_{side}", arm_stations, shirt_mat, seg=14), arm_w))
+            wp.append((p_creased_limb(f"FullSleeve_{side}", arm_stations, shirt_mat, seg=16), arm_w))
             wp.append((p_sphere(
-                f"ElbowCap_{side}", 0.052 * bulk, el + Vector((sx * 0.018, -0.028, -0.012)),
-                mats['tac_black'], scale=(0.82, 0.96, 1.12)
-            ), {f"UpperArm_{side}": 0.5, f"LowerArm_{side}": 0.5}))
+                f"ElbowCap_{side}", 0.052 * bulk, el + Vector((sx * 0.014, -0.022, -0.010)),
+                mats['tac_black'], scale=(0.82, 0.96, 1.10), u_seg=14, v_seg=10
+            ), arm_w))
 
         # Upper-Arm Velcro Loop Field & Morale Patch Pocket
         up_mid = sh.lerp(el, 0.36)
         out_dir = Vector((sx, 0.04, 0.14)).normalized()
-        q_up = Vector((0, 0, 1)).rotation_difference((el - sh).normalized())
+        q_up = Vector((0, 0, 1)).rotation_difference(u_dir)
         wp.append((p_box(
-            f"SleevePocket_{side}", (0.024, 0.086, 0.112),
-            up_mid + out_dir * (0.064 * bulk), shirt_mat, rot=q_up.to_euler('XYZ'), bevel=0.005
-        ), f"UpperArm_{side}"))
+            f"SleevePocket_{side}", (0.024, 0.088, 0.114),
+            up_mid + out_dir * (0.068 * bulk), shirt_mat, rot=q_up.to_euler('XYZ'), bevel=0.007
+        ), arm_w))
         wp.append((p_box(
             f"MoralePatch_{side}", (0.014, 0.068, 0.078),
-            up_mid + out_dir * (0.074 * bulk), patch_mat, rot=q_up.to_euler('XYZ'), bevel=0.003
-        ), f"UpperArm_{side}"))
+            up_mid + out_dir * (0.078 * bulk), patch_mat, rot=q_up.to_euler('XYZ'), bevel=0.003
+        ), arm_w))
 
-        # Articulated Hard-Knuckle Tactical Shooting Glove (palm + carbon knuckle guard + curled grip fingers + thumb)
-        q_h = Vector((0, 1, 0)).rotation_difference((hd - wr).normalized())
-        h_mid = wr.lerp(hd, 0.52)
+        # Sculpted Anatomical Hard-Knuckle Tactical Glove (gauntlet cuff + palm + 4 carbon knuckle domes + 4 curled fingers + thumb!)
+        h_dir = (hd - wr).normalized()
+        q_h = Vector((0, 1, 0)).rotation_difference(h_dir)
+        M_h = q_h.to_matrix()
+        h_right = M_h @ Vector((1, 0, 0))
+        h_up = M_h @ Vector((0, 0, 1))
+        h_mid = wr.lerp(hd, 0.46)
+
         wp.append((p_cyl(
-            f"GloveWristCuff_{side}", 0.046 * bulk, 0.046 * bulk, 0.032,
-            wr, mats['tac_black'], verts=14, rot=q_h.to_euler('XYZ')
+            f"GloveWristCuff_{side}", 0.048 * bulk, 0.046 * bulk, 0.040,
+            wr + h_dir * 0.006, mats['tac_black'], verts=14, rot=(Vector((0, 0, 1)).rotation_difference(h_dir)).to_euler('XYZ'), bevel=0.004
+        ), arm_w))
+        wp.append((p_box(
+            f"GlovePalm_{side}", (0.046 * bulk, 0.076, 0.080),
+            h_mid, mats['tac_black'], rot=q_h.to_euler('XYZ'), bevel=0.015
         ), f"Hand_{side}"))
         wp.append((p_box(
-            f"GlovePalm_{side}", (0.052 * bulk, 0.078, 0.068),
-            h_mid, mats['tac_black'], rot=q_h.to_euler('XYZ'), bevel=0.012
+            f"CarbonKnuckle_{side}", (0.052 * bulk, 0.034, 0.074),
+            h_mid + h_right * (sx * 0.014) + h_dir * 0.010, armor_mat, rot=q_h.to_euler('XYZ'), bevel=0.008
         ), f"Hand_{side}"))
+        # 4 Distinct Articulated Curled Grip Fingers
+        for fi in range(4):
+            fz_off = (1.5 - fi) * 0.018
+            trig_ext = 0.014 if (side == "R" and fi == 0) else 0.0
+            f_pos = hd + h_up * fz_off - h_right * (sx * 0.008) + h_dir * (0.008 + trig_ext)
+            wp.append((p_box(
+                f"GloveFinger_{side}_{fi}", (0.036 * bulk, 0.044 + trig_ext, 0.016),
+                f_pos, mats['tac_black'], rot=q_h.to_euler('XYZ'), bevel=0.006
+            ), f"Hand_{side}"))
+        # Opposable Tactical Thumb wrapping top of pistol grip / M-LOK rail
+        th_pos = h_mid + h_up * 0.042 - h_right * (sx * 0.012) + h_dir * 0.018
         wp.append((p_box(
-            f"CarbonKnuckle_{side}", (0.058 * bulk, 0.036, 0.020),
-            h_mid + Vector((sx * 0.006, 0.008, 0.033)), armor_mat, rot=q_h.to_euler('XYZ'), bevel=0.005
-        ), f"Hand_{side}"))
-        wp.append((p_box(
-            f"GloveFingers_{side}", (0.046 * bulk, 0.048, 0.058),
-            hd + Vector((-sx * 0.006, 0.012, -0.004)), mats['tac_black'], rot=q_h.to_euler('XYZ'), bevel=0.010
+            f"GloveThumb_{side}", (0.032 * bulk, 0.048, 0.020),
+            th_pos, mats['tac_black'], rot=q_h.to_euler('XYZ'), bevel=0.007
         ), f"Hand_{side}"))
 
 
@@ -1766,7 +1858,7 @@ def build_mesh_elite(arm_obj, mats):
     add_cod_lower_body_and_arms(
         wp, mats,
         shirt_mat=mats['elite_suit'],
-        pants_mat=mats['elite_suit'],
+        pants_mat=mats['elite_pants'],
         armor_mat=mats['elite_armor'],
         boot_mat=mats['tac_black'],
         patch_mat=mats['elite_crimson'],

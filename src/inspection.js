@@ -52,6 +52,7 @@ function inspectActors(){
  if(!glbBank.characters)return toast('当前版本未载入角色模型');
  try{if(!renderer)initWorld()}catch(err){console.error(err);return toast('请开启浏览器图形加速')}
  resetKeys();mode='inspect';$('modal').hidden=$('home').hidden=hud.hidden=true;view.hidden=false;
+ document.querySelectorAll('#inspection').forEach(el=>el.remove());
  const panel=document.createElement('section');panel.id='inspection';document.body.append(panel);
  const stage=new T.Scene(),camera=new T.PerspectiveCamera(34,1,.02,16),deck=new T.WebGLRenderTarget(704,396,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
  deck.texture.generateMipmaps=true;deck.texture.minFilter=T.LinearMipmapLinearFilter;
