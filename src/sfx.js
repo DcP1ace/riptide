@@ -80,6 +80,17 @@ function mechanical(level=1,delay=0){
  sound(1600,.093,.34*level,'noise',0,delay+.038);
  sound(260,.08,.16*level,'sine',94,delay+.036)
 }
+let lastClinkAt=-1,clinkStep=0;
+function shellClink(impactSpeed=1){
+ if(typeof p==='object'&&p)p.shellClinks=(p.shellClinks||0)+1;
+ if(!ac||!save.vol||elapsed-lastClinkAt<.15)return;
+ lastClinkAt=elapsed;clinkStep=(clinkStep+1)%5;
+ const base=[2760,3020,2630,3180,2870][clinkStep],g=clamp(impactSpeed*.024,.02,.068);
+ const pan=[.22,.34,.16,.3,.25][clinkStep];
+ sound(base,.058,g,'sine',base*.96,0,pan);
+ sound(base*1.53,.042,g*.62,'triangle',base*1.48,.003,pan);
+ sound(base*2.18,.026,g*.34,'sine',base*2.12,.02,pan+.06)
+}
 function discoverySound(r){
  if(r<4){sound(1200,.085,.22,'noise');sound(330+r*128,.15,.15,'sine',490+r*185,.02);return}
  const red=r===5;

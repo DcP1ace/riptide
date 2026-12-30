@@ -1,13 +1,22 @@
 // Sprite coordinates in the original transparent sheets. Store each PNG only once.
-// Decode the three shared sheets during lobby idle time, before the first crate opens.
-function warmLootArt(){
- for(let i=0;i<3;i++){
-  const image=document.getElementById('lootPage'+i);
-  if(image?.decode)image.decode().catch(()=>{})
+// Keep small decoded WebP textures pinned in Blink's image cache during raids.
+let warmingSearchUI=false,iconPinStrip=null;
+const iconCache=Object.values(raidIcons).map(url=>{
+ const img=new Image();img.decoding='async';img.src=url;img.decode?.().catch(()=>{});return img
+});
+function warmLootIcons(){
+ if(iconPinStrip||!document.body)return;
+ iconPinStrip=document.createElement('div');
+ iconPinStrip.id='iconWarmStrip';
+ iconPinStrip.setAttribute('aria-hidden','true');
+ iconPinStrip.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px;overflow:hidden;opacity:.008;pointer-events:none;z-index:4;contain:strict';
+ for(const img of iconCache){
+  img.width=img.height=16;
+  iconPinStrip.append(img);
+  img.decode?.().catch(()=>{})
  }
+ document.body.append(iconPinStrip)
 }
-if(window.requestIdleCallback)requestIdleCallback(warmLootArt,{timeout:1200});
-else setTimeout(warmLootArt,100);
 const sprites={
  tape:[0,0,15,371,379],coil:[0,376,30,728,363],bearing:[0,731,18,1063,369],wrench:[0,1066,48,1448,322],
  battery:[0,5,381,376,722],radio:[0,454,360,649,725],optic:[0,691,403,1069,696],camera:[0,1071,388,1448,699],
@@ -18,6 +27,7 @@ const sprites={
  pack:[2,62,0,790,878],med:[2,1013,132,1663,769]
 };
 function sprite(id){
+ if(raidIcons[id]&&(mode==='search'||mode==='bag'||mode==='play'||mode==='end'||warmingSearchUI))return '<img draggable="false" decoding="sync" class="itemArt renderArt art-'+id+'" style="object-fit:contain" alt="" src="'+raidIcons[id]+'">';
  const [page,x,y,r,b]=sprites[id],w=r-x,h=b-y;
  return '<svg class="itemArt renderArt art-'+id+'" viewBox="0 0 '+w+' '+h+'" aria-hidden="true"><svg width="'+w+'" height="'+h+'" style="width:'+w+'px;height:'+h+'px;max-width:none;overflow:hidden"><use href="#lootPage'+page+'" x="-'+x+'" y="-'+y+'"/></svg></svg>'
 }

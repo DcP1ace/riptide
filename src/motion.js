@@ -1,6 +1,6 @@
 // Player motion uses seconds and world-space metres. Input edges are consumed once.
 function clearMotion(){
- p.vx=p.vz=p.speed=p.carry=p.rush=p.slide=p.skid=p.land=p.jumpBuffer=p.tap=0;
+ p.vx=p.vz=p.speed=p.carry=p.rush=p.slide=p.skid=p.land=p.jumpBuffer=p.tap=p.fovKick=p.boltKick=0;
  p.run=false;p.bob=p.strafeTilt=p.swayX=p.swayY=0
 }
 function pressFire(){
@@ -101,5 +101,7 @@ function settleGun(w,d){
  const rate=16*Math.sqrt(center);
  springAxis('vmPos','vmVel',rate,d);
  springAxis('vmPitch','vmPitchVel',rate,d);
- springAxis('vmRoll','vmRollVel',rate*.88,d)
+ springAxis('vmRoll','vmRollVel',rate*.88,d);
+ p.fovKick=(p.fovKick||0)*Math.exp(-24*d);
+ p.boltKick=(p.boltKick||0)*Math.exp(-42*d)
 }

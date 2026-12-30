@@ -1,11 +1,14 @@
 // Bake the run and its adjoining grip poses once. All offsets use model bind space (Y up, -Z forward).
 // A single rigid transform drives both wrists and the original weapon socket.
 const runCache=new WeakMap();
-function carryClip(source,rig){
+const fallCaches={back:new WeakMap(),front:new WeakMap(),left:new WeakMap(),right:new WeakMap(),head:new WeakMap()};
+function carryClip(source,rig,fallMode=source.name==='Death'?'back':''){
+ const modeKey=fallMode===1?'back':fallMode===-1?'front':fallMode||'';
+ const cache=modeKey?fallCaches[modeKey]:runCache;
  const running=source.name==='Run',aiming=source.name==='Aim',walking=source.name==='Walk';
- if(!running&&!aiming&&!walking&&source.name!=='Idle')return source;
- if(runCache.has(source))return runCache.get(source);
- const names=['Hips','Chest',...['L','R'].flatMap(s=>['UpperArm_','LowerArm_','Hand_','UpperLeg_','LowerLeg_','Foot_'].map(k=>k+s))];
+ if(!modeKey&&!running&&!aiming&&!walking&&source.name!=='Idle')return source;
+ if(cache.has(source))return cache.get(source);
+ const names=['Hips','Spine','Chest','Neck','Head',...['L','R'].flatMap(s=>['UpperArm_','LowerArm_','Hand_','UpperLeg_','LowerLeg_','Foot_'].map(k=>k+s))];
  const bones=Object.fromEntries(names.map(n=>[n,rig.getObjectByName(n)]));
  if(names.some(n=>!bones[n]))return source;
  const Q=T.Quaternion,rest={},keys={},count=40;
@@ -28,6 +31,127 @@ function carryClip(source,rig){
   const upper=new Q().setFromUnitVectors(a.normalize(),bend.clone().normalize());
   const lower=new Q().setFromUnitVectors(b.normalize(),axis.multiplyScalar(reach).sub(bend).normalize());
   rotation(u,parentDelta,upper);rotation(l,upper,lower);rotation(end,lower,endDelta)
+ }
+ if(modeKey){
+  const times=[],I=new Q(),q=(x,y=0,z=0)=>new Q().setFromEuler(new T.Euler(x,y,z,'YXZ'));
+  const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
+  const dur=modeKey==='head'?.98:modeKey==='front'?1.06:modeKey==='back'?1.12:1.08;
+  const clipName={back:'Death',front:'FallFront',left:'FallLeft',right:'FallRight',head:'FallHead'}[modeKey];
+  const steps=52;
+  for(let i=0;i<=steps;i++){
+   const t=i/steps;times.push(t*dur);
+   let hip,pelvis,spineQ,chest,neck,skull;
+   if(modeKey==='back'){
+    // Shot from front: right foot staggers back to catch balance, left knee buckles, upper back whips onto deck.
+    const stepBack=smooth((t-.02)/.24),fold=smooth((t-.11)/.42),drop=smooth((t-.34)/.36),fall=smooth((t-.18)/.55);
+    const shock=Math.sin(Math.PI*clamp(t/.20,0,1)),settle=Math.sin(Math.PI*clamp((t-.69)/.18,0,1));
+    hip=new V(.065*fold,.94-.28*fold-.44*drop+.026*settle,.15*stepBack+.25*drop);
+    pelvis=q(1.46*fall+.08*shock,.17*fall,.06*fold);
+    spineQ=q(1.49*fall+.15*shock-.04*settle,.20*fall,.08*fold);
+    chest=q(1.53*fall+.25*shock-.09*settle-.12*(fold-drop),.24*fall+.11*shock,.11*fold);
+    neck=q(1.56*fall+.34*shock-.14*settle,.19*fall,.12*fold);
+    skull=q(1.49*fall+.42*shock-.16*settle,.26*fall,.28*drop);
+    rotation('Hips',I,pelvis);rotation('Spine',pelvis,spineQ);rotation('Chest',spineQ,chest);
+    rotation('Neck',chest,neck);rotation('Head',neck,skull);
+    (keys['Hips.position']??=[]).push(...hip.toArray());
+    const socket=name=>rest[name].p.clone().sub(rest.Hips.p).applyQuaternion(pelvis).add(hip);
+    for(const side of ['L','R']){
+     const s=side==='R'?1:-1,leg='UpperLeg_'+side,arm='UpperArm_'+side;
+     const catchLift=s>0?Math.sin(Math.PI*clamp((t-.02)/.24,0,1))*.065:0;
+     const slide=smooth((t-(s>0?.04:.26))/.50);
+     const foot=new V(s*(.125+.13*slide),.112+catchLift+.038*drop,.02+(s>0?.26*stepBack-.42*drop:-.46*slide));
+     const pole=new V(s*(.14+.36*fold),.24+.76*slide,-1+.85*slide);
+     solve(leg,'LowerLeg_'+side,'Foot_'+side,socket(leg),foot,pole,pelvis,q(1.12*drop,-s*.28*drop));
+     const shoulder=rest[arm].p.clone().sub(rest.Chest.p).applyQuaternion(chest).add(socket('Chest'));
+     const reach=smooth((t-.12+s*.045)/.56);
+     const palm=shoulder.clone().add(new V(-.09,-.16,-(s>0?.32:.48)).applyQuaternion(chest));
+     palm.lerp(new V(s*(s>0?.58:.64),s>0?.155:.125,s>0?.48:.96),reach);
+     solve(arm,'LowerArm_'+side,'Hand_'+side,shoulder,palm,new V(s*.92,.28,.28),chest,q(.06+.12*reach,.26-s*reach*1.45,.14*reach))
+    }
+   }else if(modeKey==='front'){
+    // Shot from behind: spine arches, knees drop to asphalt first (t~0.38), torso pitches face-down with head turned aside.
+    const knee=smooth((t-.04)/.33),drop=smooth((t-.33)/.38),fall=smooth((t-.14)/.56);
+    const shock=Math.sin(Math.PI*clamp(t/.19,0,1)),settle=Math.sin(Math.PI*clamp((t-.68)/.18,0,1));
+    hip=new V(-.05*fall,.94-.42*knee-.295*drop+.022*settle,-.18*knee-.26*drop);
+    pelvis=q(-1.44*fall-.07*shock,-.12*fall,-.05*knee);
+    spineQ=q(-1.47*fall-.16*shock+.05*settle,-.15*fall,-.07*knee);
+    chest=q(-1.50*fall-.24*shock+.09*settle+.16*(knee-drop),-.18*fall-.08*shock,-.09*knee);
+    neck=q(-1.42*fall-.28*shock+.11*settle,.18*drop,-.08*fall);
+    skull=q(-1.32*fall-.34*shock+.13*settle,.48*drop,.22*drop);
+    rotation('Hips',I,pelvis);rotation('Spine',pelvis,spineQ);rotation('Chest',spineQ,chest);
+    rotation('Neck',chest,neck);rotation('Head',neck,skull);
+    (keys['Hips.position']??=[]).push(...hip.toArray());
+    const socket=name=>rest[name].p.clone().sub(rest.Hips.p).applyQuaternion(pelvis).add(hip);
+    for(const side of ['L','R']){
+     const s=side==='R'?1:-1,leg='UpperLeg_'+side,arm='UpperArm_'+side;
+     const slide=smooth((t-.16-s*.03)/.54);
+     const foot=new V(s*(.125+.11*slide),.116+.046*slide,.04+slide*(.46+s*.05));
+     const pole=new V(s*(.24+.54*drop),.16*(1-.65*drop),-1+.55*drop);
+     solve(leg,'LowerLeg_'+side,'Foot_'+side,socket(leg),foot,pole,pelvis,q(-.32*slide,-s*.24*slide));
+     const shoulder=rest[arm].p.clone().sub(rest.Chest.p).applyQuaternion(chest).add(socket('Chest'));
+     const reach=smooth((t-.10+s*.04)/.54);
+     const palm=shoulder.clone().add(new V(-.09,-.16,-(s>0?.32:.48)).applyQuaternion(chest));
+     palm.lerp(new V(s*(s>0?.52:.42),s>0?.135:.125,-(s>0?.92:.68)),reach);
+     solve(arm,'LowerArm_'+side,'Hand_'+side,shoulder,palm,new V(s*.88,.45,.32),chest,q(-.18*reach,.22-s*reach*1.25,.12*reach))
+    }
+   }else if(modeKey==='left'||modeKey==='right'){
+    // Lateral flank hit: corkscrew chest twist, near leg buckles under, hip & shoulder roll onto side.
+    const dir=modeKey==='right'?1:-1;
+    const twist=smooth((t-.02)/.30),fold=smooth((t-.06)/.40),drop=smooth((t-.30)/.38),fall=smooth((t-.14)/.55);
+    const shock=Math.sin(Math.PI*clamp(t/.20,0,1)),settle=Math.sin(Math.PI*clamp((t-.68)/.18,0,1));
+    hip=new V(dir*(.16*fold+.32*drop),.94-.31*fold-.405*drop+.022*settle,.08*drop);
+    pelvis=q(.22*fall,-dir*.28*fall,-dir*(1.41*fall+.08*shock));
+    spineQ=q(.24*fall,-dir*(.34*twist+.08*fall),-dir*(1.44*fall+.14*shock-.05*settle));
+    chest=q(.26*fall+.08*shock,-dir*(.42*twist+.06*fall),-dir*(1.47*fall+.22*shock-.085*settle));
+    neck=q(.22*fall,-dir*.36*fall,-dir*(1.49*fall+.30*shock-.11*settle));
+    skull=q(.18*fall,-dir*.28*fall,-dir*(1.38*fall+.36*shock-.13*settle));
+    rotation('Hips',I,pelvis);rotation('Spine',pelvis,spineQ);rotation('Chest',spineQ,chest);
+    rotation('Neck',chest,neck);rotation('Head',neck,skull);
+    (keys['Hips.position']??=[]).push(...hip.toArray());
+    const socket=name=>rest[name].p.clone().sub(rest.Hips.p).applyQuaternion(pelvis).add(hip);
+    for(const side of ['L','R']){
+     const s=side==='R'?1:-1,nearSide=s===dir,leg='UpperLeg_'+side,arm='UpperArm_'+side;
+     const slide=smooth((t-(nearSide?.14:.22))/.52);
+     const foot=new V(s*.12-dir*(nearSide?.12:.22)*slide,.116+(nearSide?.02:.052)*slide,.03+(nearSide?-.18:.16)*slide);
+     const pole=new V(dir*.28+s*.36,.48,-.82+.42*slide);
+     solve(leg,'LowerLeg_'+side,'Foot_'+side,socket(leg),foot,pole,pelvis,q(.28*slide,-dir*.42*slide));
+     const shoulder=rest[arm].p.clone().sub(rest.Chest.p).applyQuaternion(chest).add(socket('Chest'));
+     const reach=smooth((t-.10+(nearSide?0:.07))/.55);
+     const palm=shoulder.clone().add(new V(-.09,-.16,-(s>0?.32:.48)).applyQuaternion(chest));
+     palm.lerp(new V(dir*(nearSide?.72:.34),nearSide?.13:.165,nearSide?-.26:-.54),reach);
+     solve(arm,'LowerArm_'+side,'Hand_'+side,shoulder,palm,new V(s*.85,.42,-.25),chest,q(.08*reach,-dir*.75*reach,.16*reach))
+    }
+   }else{
+    // FallHead: instant lights-out headshot! Violent helmet snap + immediate vertical dual-knee fold & slump.
+    const snap=Math.sin(Math.PI*clamp(t/.17,0,1)),buckle=smooth(t/.30),slump=smooth((t-.22)/.44);
+    const settle=Math.sin(Math.PI*clamp((t-.62)/.18,0,1));
+    hip=new V(.13*slump,.94-.46*buckle-.255*slump+.02*settle,-.04*buckle+.24*slump);
+    pelvis=q(1.36*slump+.06*buckle,-.22*slump,-.28*slump);
+    spineQ=q(1.41*slump+.12*snap,-.25*slump,-.31*slump);
+    chest=q(1.46*slump+.24*snap-.08*settle,-.28*slump,-.34*slump);
+    neck=q(1.50*slump+.44*snap-.12*settle,-.20*slump,-.30*slump);
+    skull=q(1.44*slump+.62*snap-.14*settle,-.12*slump,-.22*slump);
+    rotation('Hips',I,pelvis);rotation('Spine',pelvis,spineQ);rotation('Chest',spineQ,chest);
+    rotation('Neck',chest,neck);rotation('Head',neck,skull);
+    (keys['Hips.position']??=[]).push(...hip.toArray());
+    const socket=name=>rest[name].p.clone().sub(rest.Hips.p).applyQuaternion(pelvis).add(hip);
+    for(const side of ['L','R']){
+     const s=side==='R'?1:-1,leg='UpperLeg_'+side,arm='UpperArm_'+side;
+     const slide=smooth((t-.14)/.48);
+     const foot=new V(s*(.13+.12*slide)+.06*slump,.116+.028*slump,-.02-(.22+s*.04)*slide);
+     const pole=new V(s*(.28+.26*buckle),.56,-.88+.52*slump);
+     solve(leg,'LowerLeg_'+side,'Foot_'+side,socket(leg),foot,pole,pelvis,q(.86*slump,-s*.26*slump));
+     const shoulder=rest[arm].p.clone().sub(rest.Chest.p).applyQuaternion(chest).add(socket('Chest'));
+     const dropArm=smooth((t-.05+s*.025)/.46);
+     const palm=shoulder.clone().add(new V(-.09,-.16,-(s>0?.32:.48)).applyQuaternion(chest));
+     palm.lerp(new V(s*(s>0?.52:.44)+.10*slump,s>0?.135:.125,s>0?.16:.04),dropArm);
+     solve(arm,'LowerArm_'+side,'Hand_'+side,shoulder,palm,new V(s*.92,.26,.28),chest,q(.12*dropArm,-s*dropArm*1.1,.18*dropArm))
+    }
+   }
+  }
+  const tracks=Object.entries(keys).map(([name,v])=>new (name.endsWith('.position')?T.VectorKeyframeTrack:T.QuaternionKeyframeTrack)(name,times,v));
+  const result=new T.AnimationClip(clipName,dur,tracks);
+  cache.set(source,result);return result
  }
  // Foot path for a full stride. Both legs run the same cycle half a period apart.
  // Entries are forward position, ankle height and toe angle at uniform intervals.

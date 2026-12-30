@@ -14,9 +14,11 @@ function confirmHit(v){
  const sum=prev?.enemy===enemy&&elapsed-prev.at<.34?prev.total:0;
  p.confirm={...v,total:v.loss+sum,at:elapsed};
  hitTime=kills?.38:.21;hitType=kills?'kill':head?'head':'hit';
- puff(point.x,point.y,point.z,armored?0x97bfd3:0xb09473,kills?1.12:.65,.24);
- sparks(point,broke?13:armored?6:2,broke?6:3.4);
- if(broke||head)spriteBurst(point,starTex,broke?0x8de8ff:0xffb974,.46,.11,.88,new V(),true);
+ puff(point.x,point.y,point.z,broke?0x7ad6f0:armored?0x94bfd4:0x7d2924,kills?1.14:.68,.26);
+ if(!armored||kills)puff(point.x,point.y+.04,point.z,0xa37864,kills?.82:.48,.22,.65);
+ sparks(point,broke?15:armored?7:head?4:1,broke?6.4:armored?3.8:2.6);
+ if(broke&&typeof armorShards==='function')armorShards(point,12);
+ if(broke||head)spriteBurst(point,starTex,broke?0x7ceeff:0xffcf70,broke?.58:.5,.12,.92,new V(),true);
  playContact(head,armored,broke,kills);
  if(kills){
   const chain=elapsed-(p.elim?.at??-10)<3.5?p.elim.count:0;
@@ -29,17 +31,27 @@ function confirmTarget(v){
  playContact(v.bull,v.wear>0,v.tag==='破甲',false)
 }
 function playContact(head,armor,crack,kill){
- sound(armor?3200:670,.072,.29,'noise');
- sound(armor?340:165,.093,.21,'triangle',65);
- if(armor)sound(2130,.105,.105,'sine',1270,.008);
- if(crack){
-  sound(5700,.19,.27,'noise',0,.032);
-  sound(1290,.19,.15,'triangle',360,.038)
+ if(armor){
+  sound(3450,.068,.28,'noise');
+  sound(390,.088,.21,'triangle',88);
+  sound(2280,.105,.11,'sine',1340,.006)
+ }else{
+  sound(590,.082,.27,'noise');
+  sound(146,.105,.25,'sine',46);
+  sound(240,.072,.15,'triangle',74,.008)
  }
- if(head)sound(2770,.19,.18,'sine',1510,.018);
+ if(crack){
+  sound(5800,.19,.29,'noise',0,.024);
+  sound(1460,.19,.17,'triangle',310,.03);
+  sound(195,.14,.22,'sine',52,.018)
+ }
+ if(head){
+  sound(2920,.18,.2,'sine',1620,.012);
+  sound(1940,.12,.12,'triangle',1180,.022)
+ }
  if(kill){
-  sound(212,.31,.36,'sine',48,.028);
-  sound(1480,.075,.18,'noise',0,.075);sound(920,.21,.15,'triangle',510,.085)
+  sound(192,.32,.38,'sine',42,.024);
+  sound(1480,.078,.19,'noise',0,.07);sound(920,.21,.15,'triangle',490,.082)
  }
 }
 function drawConfirmation(c){
@@ -81,4 +93,85 @@ function drawConfirmation(c){
   c.fillText((e.head?'爆头击倒':'击倒')+'   '+e.label+(e.count>1?'   '+e.count+' 连杀':''),0,1)
  }
  c.restore()
+}
+
+const hitQuatA=new T.Quaternion(),hitQuatB=new T.Quaternion(),hitQuatC=new T.Quaternion(),hitEuler=new T.Euler(0,0,0,'YXZ');
+function getHitRig(rig){
+ if(rig.userData.hitRig)return rig.userData.hitRig;
+ const order=['Spine','Chest','Neck','Head','UpperArm_L','UpperArm_R'],entries=[];
+ for(const name of order){
+  const bone=rig.getObjectByName(name);if(!bone)continue;
+  const ancestors=[];let cur=bone;
+  while(cur&&cur!==rig){ancestors.push(cur);cur=cur.parent}
+  ancestors.reverse();
+  entries.push({name,bone,ancestors,inv:new T.Quaternion(),active:false})
+ }
+ rig.userData.bones=Object.fromEntries(entries.map(it=>[it.name,it.bone]));
+ return rig.userData.hitRig=entries
+}
+function clearReaction(e){
+ const rig=e?.mixer?.getRoot?.();if(!rig)return;
+ rig.rotation.set(0,0,0);rig.position.set(0,0,0);
+ const list=rig.userData.hitRig;if(!list)return;
+ for(let i=list.length-1;i>=0;i--){
+  const it=list[i];
+  if(it.active){it.bone.quaternion.multiply(it.inv);it.active=false}
+ }
+}
+function applyBoneModelDelta(entry,rx,ry,rz){
+ if(!entry||Math.abs(rx)+Math.abs(ry)+Math.abs(rz)<1e-5)return;
+ hitEuler.set(rx,ry,rz,'YXZ');
+ hitQuatA.setFromEuler(hitEuler);
+ hitQuatB.identity();
+ for(let i=0;i<entry.ancestors.length;i++)hitQuatB.multiply(entry.ancestors[i].quaternion);
+ hitQuatC.copy(hitQuatB).invert().multiply(hitQuatA).multiply(hitQuatB).normalize();
+ entry.bone.quaternion.multiply(hitQuatC);
+ entry.inv.copy(hitQuatC).invert();
+ entry.active=true
+}
+function markReaction(e,v,point,head,w,broke=false){
+ const sn=Math.sin(e.yaw),cs=Math.cos(e.yaw);
+ const side=v.x*cs+v.z*sn,back=v.z*cs-v.x*sn;
+ const relX=(point.x-e.x)*cs+(point.z-e.z)*sn,relZ=(point.z-e.z)*cs-(point.x-e.x)*sn;
+ const torqueY=clamp((relZ*side-relX*back)*3.2-side*.42,-1.15,1.15);
+ const shotgun=(w.pellets||1)>1?.34:0;
+ const power=clamp(.62+w.kick*20+shotgun+(head?.26:0)+(broke?.32:0),.68,1.65)*(e.boss?.72:1);
+ const flank=Math.abs(side)>Math.abs(back)*1.12?(side>0?'right':'left'):'';
+ e.reaction={at:elapsed,head:!!head,broke:!!broke,side,back,front:back<0,flank,struckRight:relX>=0,twist:torqueY,power}
+}
+function selectDeathClip(e){
+ const r=e.reaction,acts=e.actions;
+ if(!acts)return 'Death';
+ if(r?.head&&acts.FallHead)return 'FallHead';
+ if(r?.flank==='left'&&acts.FallLeft)return 'FallLeft';
+ if(r?.flank==='right'&&acts.FallRight)return 'FallRight';
+ if(r?.front&&acts.FallFront)return 'FallFront';
+ return 'Death'
+}
+function applyReaction(e){
+ const rig=e?.mixer?.getRoot?.();if(!rig)return;
+ rig.rotation.set(0,0,0);rig.position.set(0,0,0);
+ const hit=e.reaction;
+ if(!hit||e.hp<=0)return;
+ const t=Math.max(0,elapsed-hit.at);
+ if(t>.38){e.reaction=null;return}
+ const list=getHitRig(rig),byName=Object.fromEntries(list.map(it=>[it.name,it]));
+ const te=t+.018,win=clamp((.38-t)*14,0,1)*hit.power;
+ const env=(1-Math.exp(-te*72))*Math.exp(-8.2*t)*Math.cos(t*14.5)*win;
+ const tLag=Math.max(0,te-.02);
+ const whip=(1-Math.exp(-tLag*64))*Math.exp(-7.6*Math.max(0,t-.018))*Math.cos(Math.max(0,t-.018)*13.5)*win;
+ if(hit.head){
+  applyBoneModelDelta(byName.Spine,hit.back*env*.08,hit.twist*env*.10,-hit.side*env*.07);
+  applyBoneModelDelta(byName.Chest,hit.back*env*.14,hit.twist*env*.16,-hit.side*env*.12);
+  applyBoneModelDelta(byName.Neck,hit.back*env*.28,hit.twist*env*.24,-hit.side*env*.22);
+  applyBoneModelDelta(byName.Head,hit.back*(env*.26+whip*.24),hit.twist*whip*.32,-hit.side*(env*.20+whip*.18))
+ }else{
+  const fold=hit.broke&&hit.back>0?-.09*env:0;
+  applyBoneModelDelta(byName.Spine,hit.back*env*.14+fold,hit.twist*env*.18,-hit.side*env*.13);
+  applyBoneModelDelta(byName.Chest,hit.back*env*.24-fold*.5,hit.twist*env*.34,-hit.side*env*.21);
+  applyBoneModelDelta(byName.Neck,hit.back*whip*.18,hit.twist*whip*.16,-hit.side*whip*.15);
+  applyBoneModelDelta(byName.Head,hit.back*whip*.24,hit.twist*whip*.20,-hit.side*whip*.16);
+  const arm=hit.struckRight?byName.UpperArm_R:byName.UpperArm_L,s=hit.struckRight?1:-1;
+  applyBoneModelDelta(arm,hit.back*env*.34,hit.twist*env*.26,-s*Math.abs(env)*.24-hit.side*env*.14)
+ }
 }

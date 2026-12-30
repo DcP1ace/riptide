@@ -1,8 +1,152 @@
-let moving=null,selected=null,hovered=null;
+let moving=null,selected=null,hovered=null,loadoutDom=null,uiRefs=null,activeScanEl=null,crateScrollTop=0,searchCellPx=0,warmHost=null,searchUiWarmed=false,modalObserverReady=false;
 const packOpen=()=>mode==='search'||mode==='bag';
-function feedback(s){if($('hint'))$('hint').textContent=s}
+function feedback(s){const h=uiRefs?.hint||$('hint');if(h)h.textContent=s}
 function gearLabel(z){return {ammo:'主武器弹药',head:'头盔',body:'护甲',ears:'耳机',repair:'护甲维修包',key:'门禁卡'}[z]}
 function origin(it){return ['pack','safe','box',...equipKeys].find(z=>activeItem(z,it))}
+function computeSearchCellPx(){
+ const vw=innerWidth/100,vh=innerHeight/100,rem=clamp(Math.min(vw*1.14,vh*1.87),12,20);
+ let c=Math.min(6.1*vw,9.25*vh,5.65*rem);
+ if(innerWidth<=1000||innerHeight<=680)c=Math.min(6.35*vw,9.1*vh);
+ if(innerWidth<=780)c=Math.min(6.5*vw,9.4*vh);
+ if(innerWidth<=570)c=8.7*vw;
+ if(innerWidth>=780&&typeof p!=='undefined'&&p&&dims('pack')[1]>=6)c=Math.min(6*vw,7.6*vh,5*rem);
+ if(innerHeight<=550)c=Math.min(6.25*vw,9.7*vh);
+ return searchCellPx=c
+}
+addEventListener('resize',()=>{searchCellPx=0});
+function cleanupWarmHost(){
+ if(!warmHost)return;
+ if(loadoutDom&&loadoutDom.parentNode===warmHost)loadoutDom.remove();
+ warmHost.remove();warmHost=null
+}
+function syncSearchModalClass(){
+ const m=$('modal');if(!m)return;
+ if(!m.hidden)cleanupWarmHost();
+ const isLoadout=!m.hidden&&!!loadoutDom&&m.firstElementChild===loadoutDom;
+ const isSearch=isLoadout&&loadoutDom.classList.contains('isSearch');
+ m.classList.toggle('loadoutModal',isLoadout);
+ m.classList.toggle('searchModal',isSearch);
+ document.body.classList.toggle('searchModal',isSearch);
+ if(!isSearch)activeScanEl=null;
+ if(m.hidden&&!searchUiWarmed)requestAnimationFrame(warmSearchUI)
+}
+function ensureModalObserver(){
+ if(modalObserverReady||!$('modal'))return;
+ modalObserverReady=true;
+ new MutationObserver(syncSearchModalClass).observe($('modal'),{attributes:true,attributeFilter:['hidden'],childList:true})
+}
+function ensureLoadoutDom(){
+ if(loadoutDom)return loadoutDom;
+ const root=document.createElement('div');
+ root.className='dialog loadout';
+ root.innerHTML=`<div class="invHead"><div><div class="eyebrow"><span class="bars"></span> <span data-ref="eyebrow">FIELD SEARCH</span></div><h2 data-ref="title">战术背包</h2></div>
+ <div id="danger"></div><button class="secondary" onclick="resume()">返回战斗　<kbd data-ref="backKey">F</kbd></button></div>
+ <div class="manifest">
+ <div class="kitRail"><div class="rackHead"><b>出战装备</b><small id="armorLabel"></small></div><div id="wearables"></div></div>
+ <div class="packRail"><div class="rackHead"><b>背包 <span id="packCount"></span></b><button class="tidy" onclick="organize()">自动整理</button></div>
+ <div class="cargoGrid" id="pockets" data-grid="pack"></div>
+ <div class="lockTray"><div class="cargoGrid" id="vault" data-grid="safe"></div><div class="lockCopy"><b><i>▣</i> 个人保险箱</b><span id="insured"></span><p>阵亡保留 · 任务物品除外</p></div></div>
+ </div>
+ <div class="inspectRail" data-ref="inspectRail"></div></div>
+ <div class="invFoot" data-ref="invFoot"><div class="para"><div class="gradeList">${grades()}</div><p id="hint"></p></div>
+ <div class="total"><small>本局搜获</small><b id="packValue"></b></div></div>`;
+ const mk=html=>{const t=document.createElement('template');t.innerHTML=html.trim();return t.content.firstElementChild};
+ const searchHead=mk('<div class="rackHead"><b id="scanLabel">搜索中</b><span class="crateReadout"><b id="crateTotal"></b><i id="scanNumber"></i></span></div>');
+ const searchMeter=mk('<div class="meter"><div id="scanProgress"></div></div>');
+ const crateScroll=mk('<div class="cratescroll"><div class="cargoGrid" id="finds" data-grid="box"></div></div>');
+ const bagHead=mk('<div class="rackHead"><b>物品详情</b><span>INSPECT</span></div>');
+ const previewItem=mk('<div class="previewItem" id="previewItem"></div>');
+ const facts=mk('<div id="facts"></div>');
+ const slotActions=mk('<div class="slotActions" id="slotActions"></div>');
+ const tossZone=mk('<div id="tossZone">拖到此处丢在脚边</div>');
+ const takeAllBtn=mk('<button id="takeAll" class="primary" onclick="takeAll()"><span id="pickupLabel">拾取已发现</span> <kbd>SPACE</kbd></button>');
+ const bagResume=mk('<button class="primary" onclick="resume()">继续行动</button>');
+ crateScroll.addEventListener('scroll',()=>{crateScrollTop=crateScroll.scrollTop},{passive:true});
+ const q=s=>root.querySelector(s);
+ uiRefs={
+  root,mode:null,bodyText:null,
+  eyebrow:q('[data-ref="eyebrow"]'),title:q('[data-ref="title"]'),backKey:q('[data-ref="backKey"]'),
+  danger:q('#danger'),armorLabel:q('#armorLabel'),wearables:q('#wearables'),
+  packCount:q('#packCount'),pockets:q('#pockets'),vault:q('#vault'),insured:q('#insured'),
+  inspectRail:q('[data-ref="inspectRail"]'),invFoot:q('[data-ref="invFoot"]'),
+  hint:q('#hint'),packValue:q('#packValue'),
+  searchHead,searchMeter,crateScroll,
+  finds:crateScroll.firstElementChild,
+  scanLabel:searchHead.querySelector('#scanLabel'),
+  crateTotal:searchHead.querySelector('#crateTotal'),
+  scanNumber:searchHead.querySelector('#scanNumber'),
+  scanProgress:searchMeter.firstElementChild,
+  bagHead,previewItem,facts,slotActions,tossZone,
+  takeAll:takeAllBtn,pickupLabel:takeAllBtn.querySelector('#pickupLabel'),bagResume,
+  lastStatus:'',lastCount:'',lastPick:'',lastArmor:'',lastDanger:'',lastAlert:null
+ };
+ return loadoutDom=root
+}
+function configureLoadoutMode(search){
+ const r=uiRefs;
+ if(r.mode!==search){
+  r.mode=search;
+  loadoutDom.classList.toggle('isSearch',search);
+  r.eyebrow.textContent=search?'FIELD SEARCH':'INVENTORY';
+  r.backKey.textContent=search?'F':'Tab';
+  if(search){
+   r.inspectRail.replaceChildren(r.searchHead,r.searchMeter,r.crateScroll,r.facts,r.slotActions);
+   if(r.bagResume.parentNode===r.invFoot)r.invFoot.replaceChild(r.takeAll,r.bagResume);
+   else if(r.takeAll.parentNode!==r.invFoot)r.invFoot.append(r.takeAll)
+  }else{
+   r.inspectRail.replaceChildren(r.bagHead,r.previewItem,r.facts,r.slotActions,r.tossZone);
+   if(r.takeAll.parentNode===r.invFoot)r.invFoot.replaceChild(r.bagResume,r.takeAll);
+   else if(r.bagResume.parentNode!==r.invFoot)r.invFoot.append(r.bagResume)
+  }
+ }
+ r.lastStatus=r.lastCount=r.lastPick=r.lastArmor=r.lastDanger='';r.lastAlert=null;
+ r.title.textContent=search&&opened?containerName(opened):'战术背包';
+ r.hint.textContent='拖拽移动 · R / 右键旋转 · '+(search?'点击转移 · 长按空格快速搜取':'点击选中物品');
+ if(search){crateScrollTop=0;r.crateScroll.scrollTop=0;r.crateTotal.textContent=''}
+}
+function warmSearchUI(){
+ if(typeof warmLootIcons==='function')warmLootIcons();
+ ensureModalObserver();ensureLoadoutDom();computeSearchCellPx();
+ if(searchUiWarmed||!$('modal')?.hidden||packOpen()||!document.body)return;
+ searchUiWarmed=true;
+ cleanupWarmHost();
+ warmHost=document.createElement('div');
+ warmHost.id='searchWarmHost';
+ warmHost.setAttribute('aria-hidden','true');
+ warmHost.style.cssText='position:fixed;inset:0;display:flex;align-items:center;justify-content:center;opacity:.008;pointer-events:none;z-index:4;contain:strict';
+ warmingSearchUI=true;
+ try{
+  loadoutDom.classList.remove('dialog');
+  configureLoadoutMode(true);
+  uiRefs.title.textContent='港区补给箱';
+  uiRefs.wearables.innerHTML='<div class="wearSet"><button class="wear bare"><span>头盔</span>'+sprite('helmet')+'<b>未装备</b></button><button class="wear grade4"><span>护甲</span>'+sprite('vest')+'<b>4级 100/100</b></button><button class="wear grade2"><span>耳机</span>'+sprite('phones')+'<b>侦察 +15 m</b></button><div class="wear grade1"><span>背负</span>'+sprite('pack')+'<b>轻型 · 20 格</b></div></div><button class="equipGun live"><span><kbd>1</kbd> 主武器</span>'+rifle(0)+'<b>AR-17</b></button><button class="equipGun"><span><kbd>2</kbd> 副武器</span>'+itemArt({id:'sidearm'})+'<b>P-12</b></button><div class="utilities"><button>'+sprite('med')+'治疗 ×2</button><button>'+itemArt({id:'nade'})+'手雷 ×2</button><button>'+itemArt({id:'repairKit'})+'修甲 ×0</button></div>';
+  uiRefs.pockets.style.setProperty('--cols',5);uiRefs.pockets.style.setProperty('--rows',4);
+  uiRefs.pockets.innerHTML='<div class="lattice"></div><button class="cargo grade1" style="grid-column:1/span 1;grid-row:1/span 1"><div class="drawing">'+sprite('tape')+'</div><b>工业胶带</b><small>1×1</small></button><button class="cargo grade2" style="grid-column:2/span 2;grid-row:1/span 1"><div class="drawing">'+sprite('battery')+'</div><b>军用电池</b><small>2×1</small></button><button class="cargo grade3" style="grid-column:4/span 2;grid-row:1/span 1"><div class="drawing">'+sprite('scope')+'</div><b>热成像镜</b><small>2×1</small></button>';
+  uiRefs.vault.style.setProperty('--cols',2);uiRefs.vault.style.setProperty('--rows',2);
+  uiRefs.vault.innerHTML='<div class="lattice"></div>';
+  uiRefs.finds.style.setProperty('--cols',5);uiRefs.finds.style.setProperty('--rows',4);
+  uiRefs.finds.innerHTML='<div class="lattice"></div><button class="cargo grade4 revealed rareTile" style="grid-column:1/span 1;grid-row:1/span 1"><div class="drawing">'+sprite('chip')+'</div><em class="lootPrice">8,500</em><b>实验芯片</b><small>1×1</small></button><button class="cargo grade5 revealed rareTile" style="grid-column:2/span 1;grid-row:1/span 1"><div class="drawing">'+sprite('ruby')+'</div><em class="lootPrice">58,800</em><b>赤潮晶核</b><small>1×1</small></button><div class="slot unknown scanning signal grade4" style="grid-column:3/span 1;grid-row:1/span 2;--k:.65;--sweep:65%"><i class="lens"></i><span class="scanArt">'+sprite('watch')+'</span></div><div class="slot unknown scanning signal grade5" style="grid-column:4/span 2;grid-row:1/span 2;--k:.75;--sweep:75%"><i class="lens"></i><span class="scanArt">'+sprite('crown')+'</span></div>';
+  const fx4=document.createElement('div');
+  fx4.className='rarityWarm grade4';
+  fx4.innerHTML=(typeof rareRaysSvg==='function'?rareRaysSvg(false):'')+'<div class="lootFlash"><span class="flashHalo"></span>'+sprite('chip')+'<div><small>传说物资</small><b>实验芯片</b></div><strong>ⓒ 8,500</strong></div><i style="--dx:6rem;--dy:2rem;--tilt:1rad"></i>';
+  const fx5=document.createElement('div');
+  fx5.className='rarityWarm grade5';
+  fx5.innerHTML=(typeof rareRaysSvg==='function'?rareRaysSvg(true):'')+'<div class="lootFlash"><span class="flashHalo"></span>'+sprite('ruby')+'<div><small>绝密物资</small><b>赤潮晶核</b></div><strong>ⓒ 58,800</strong></div><i style="--dx:6rem;--dy:2rem;--tilt:1rad"></i>';
+  const edgeWarm=document.createElement('div');
+  edgeWarm.className='edgeGlowWarm';
+  warmHost.append(loadoutDom,fx4,fx5,edgeWarm);
+  document.body.append(warmHost);
+  void loadoutDom.offsetWidth
+ }finally{
+  warmingSearchUI=false
+ }
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  if(warmHost){
+   loadoutDom.classList.add('dialog');
+   cleanupWarmHost()
+  }
+ }))
+}
 function tileBadge(it,z){
  if(it.id==='rounds')return '<em class="tileMeta">×'+(it.count??MAX_AMMO_STACK)+'发</em>';
  if(it.gear==='repair')return '<em class="tileMeta">'+Math.ceil(it.pts??it.maxPts)+'/'+(it.maxPts||75)+'</em>';
@@ -16,8 +160,10 @@ function packTile(it,i,z,known=true){
  return '<button class="cargo grade'+it.r+(it.rot?' rotated':'')+(it===selected?' selected':'')+(w===1?' thin':'')+(h===1?' short':'')+'" style="'+style+'" data-zone="'+z+'" data-i="'+i+'" aria-label="'+it.name+' '+w+'×'+h+'"><div class="drawing">'+itemArt(it)+'</div>'+tileBadge(it,z)+(z==='box'&&!it.core?'<em class="lootPrice">'+fmt(it.v)+'</em>':'')+'<b>'+it.name+'</b><small>'+w+'×'+h+'</small></button>'
 }
 function paintCells(z,id){
- let el=$(id),[w,h]=dims(z);el.style.setProperty('--cols',w);el.style.setProperty('--rows',h);
- el.innerHTML='<div class="lattice"></div>'+listOf(z).map((it,i)=>it?packTile(it,i,z,z!=='box'||i<opened.found):'').join('');if(z==='box')positionScan()
+ let el=(uiRefs&&uiRefs[id])||$(id),[w,h]=dims(z);el.style.setProperty('--cols',w);el.style.setProperty('--rows',h);
+ if(z==='box'&&uiRefs?.crateScroll)uiRefs.crateScroll.classList.toggle('rows6',h===6);
+ el.innerHTML='<div class="lattice"></div>'+listOf(z).map((it,i)=>it?packTile(it,i,z,z!=='box'||i<opened.found):'').join('');
+ if(z==='box'){activeScanEl=el.querySelector('.scanning');positionScan()}
 }
 function equipMarkup(){
  let pieces=equipKeys.map(z=>{let it=p.gear[z];return '<button class="wear '+(it?'grade'+it.r:'bare')+'" data-equip="'+z+'" '+(it?'data-zone="'+z+'" data-i="0"':'')+'><span>'+gearLabel(z)+'</span>'+itemArt(it||{id:{head:'helmet',body:'vest',ears:'phones'}[z]})+'<b>'+(it?gearText(it):'未装备')+'</b></button>'}).join('');
@@ -34,51 +180,55 @@ function useSupply(n){
 }
 function inventory(){openLoadout()}
 function openLoadout(){
- selected=hovered=null;
- let search=mode==='search';$('modal').hidden=false;
- $('modal').innerHTML=`<div class="dialog loadout ${search?'isSearch':''}">
- <div class="invHead"><div><div class="eyebrow"><span class="bars"></span> ${search?'FIELD SEARCH':'INVENTORY'}</div><h2>${search?containerName(opened):'战术背包'}</h2></div>
- <div id="danger"></div><button class="secondary" onclick="resume()">返回战斗　<kbd>${search?'F':'Tab'}</kbd></button></div>
- <div class="manifest">
- <div class="kitRail"><div class="rackHead"><b>出战装备</b><small id="armorLabel"></small></div><div id="wearables"></div></div>
- <div class="packRail"><div class="rackHead"><b>背包 <span id="packCount"></span></b><button class="tidy" onclick="organize()">自动整理</button></div>
- <div class="cargoGrid" id="pockets" data-grid="pack"></div>
- <div class="lockTray"><div class="cargoGrid" id="vault" data-grid="safe"></div><div class="lockCopy"><b><i>▣</i> 个人保险箱</b><span id="insured"></span><p>阵亡保留 · 任务物品除外</p></div></div>
- </div>
- <div class="inspectRail">
- ${search?'<div class="rackHead"><b id="scanLabel">搜索中</b><span class="crateReadout"><b id="crateTotal"></b><i id="scanNumber"></i></span></div><div class="meter"><div id="scanProgress"></div></div><div class="cratescroll"><div class="cargoGrid" id="finds" data-grid="box"></div></div>':'<div class="rackHead"><b>物品详情</b><span>INSPECT</span></div><div class="previewItem" id="previewItem"></div>'}
- <div id="facts"></div>
- <div class="slotActions" id="slotActions"></div>
- ${search?'':'<div id="tossZone">拖到此处丢在脚边</div>'}
- </div></div>
- <div class="invFoot"><div class="para"><div class="gradeList">${grades()}</div><p id="hint">拖拽移动 · R / 右键旋转 · ${search?'点击转移 · 长按空格快速搜取':'点击选中物品'}</p></div>
- <div class="total"><small>本局搜获</small><b id="packValue"></b></div>
- ${search?'<button id="takeAll" class="primary" onclick="takeAll()"><span id="pickupLabel">拾取已发现</span> <kbd>SPACE</kbd></button>':'<button class="primary" onclick="resume()">继续行动</button>'}
- </div></div>`;
+ selected=hovered=null;activeScanEl=null;
+ if(typeof warmLootIcons==='function')warmLootIcons();
+ ensureModalObserver();ensureLoadoutDom();cleanupWarmHost();
+ loadoutDom.classList.add('dialog');
+ let search=mode==='search',m=$('modal');
+ loadoutDom.classList.toggle('pack6',dims('pack')[1]>=6);
+ configureLoadoutMode(search);
+ computeSearchCellPx();
+ if(m.firstElementChild!==loadoutDom)m.replaceChildren(loadoutDom);
+ m.hidden=false;
+ syncSearchModalClass();
  renderLoadout()
 }
 function inspectItem(it){
- if(!$('facts'))return;
+ const factsEl=uiRefs?.facts||$('facts');
+ if(!factsEl)return;
+ const prevEl=!opened&&(uiRefs?.previewItem||$('previewItem'));
  if(!it||!origin(it)){
- if(opened){const last=opened.contents.slice(0,opened.found).filter(Boolean).at(-1);if(last)return inspectItem(last)}
- $('facts').innerHTML='<p>'+(opened?'长按空格快速搜取 · 拖到保险箱可保留':'点击物品查看占地、价值和操作')+'</p>';
- if($('previewItem'))$('previewItem').innerHTML=itemArt({id:'pack'});
+ if(opened){
+  for(let k=opened.found-1;k>=0;k--)if(opened.contents[k])return inspectItem(opened.contents[k])
+ }
+ factsEl.innerHTML='<p>'+(opened?'长按空格快速搜取 · 拖到保险箱可保留':'点击物品查看占地、价值和操作')+'</p>';
+ if(prevEl)prevEl.innerHTML=itemArt({id:'pack'});
  return}
  let [w,h]=sizes(it);
- if($('previewItem'))$('previewItem').innerHTML='<div class="grade'+it.r+'">'+itemArt(it)+'</div>';
- $('facts').innerHTML='<div class="grade'+it.r+'"><strong>'+it.name+'</strong><span>'+w+' × '+h+' 格</span></div><div><span>'+(it.core?'任务物品':tiers[it.r][1])+(it.gear?' · '+gearText(it):'')+'</span><b>'+(it.core?'奖金 ⓒ '+fmt(bounty()):it.issued?'配发':'ⓒ '+fmt(it.v))+'</b></div>'
+ if(prevEl)prevEl.innerHTML='<div class="grade'+it.r+'">'+itemArt(it)+'</div>';
+ factsEl.innerHTML='<div class="grade'+it.r+'"><strong>'+it.name+'</strong><span>'+w+' × '+h+' 格</span></div><div><span>'+(it.core?'任务物品':tiers[it.r][1])+(it.gear?' · '+gearText(it):'')+'</span><b>'+(it.core?'奖金 ⓒ '+fmt(bounty()):it.issued?'配发':'ⓒ '+fmt(it.v))+'</b></div>'
 }
 function renderLoadout(){
- if(!packOpen()||!$('pockets'))return;
+ const r=uiRefs;
+ if(!packOpen()||!(r?.pockets?.isConnected||$('pockets')))return;
  if(selected&&!origin(selected))selected=null;hovered=null;
- $('wearables').innerHTML=equipMarkup();
- $('armorLabel').textContent=armorLabel();
+ if(loadoutDom)loadoutDom.classList.toggle('pack6',dims('pack')[1]>=6);
+ const wearEl=r?.wearables||$('wearables');
+ wearEl.innerHTML=equipMarkup();
+ if(r)r.bodyText=wearEl.querySelector('[data-equip=body] b');
+ const arm=armorLabel();
+ if(r)r.lastArmor=arm;
+ (r?.armorLabel||$('armorLabel')).textContent=arm;
  paintCells('pack','pockets');paintCells('safe','vault');
- $('packCount').textContent=usedCells(p.bag)+' / '+capacity();
- $('packValue').textContent='ⓒ '+fmt(haul().found);
- $('insured').textContent=usedCells(p.secure)+' / 4 格　ⓒ '+fmt(value(p.secure));
+ (r?.packCount||$('packCount')).textContent=usedCells(p.bag)+' / '+capacity();
+ (r?.packValue||$('packValue')).textContent='ⓒ '+fmt(haul().found);
+ (r?.insured||$('insured')).textContent=usedCells(p.secure)+' / 4 格　ⓒ '+fmt(value(p.secure));
  if(opened){opened.knownIndex=-1;paintCells('box','finds');searchMeters()}
- else $('danger').textContent='生命 '+Math.ceil(p.hp)+'　/　'+timer(480-elapsed);
+ else{
+  const msg='生命 '+Math.ceil(p.hp)+'　/　'+timer(480-elapsed);
+  if(r){r.lastDanger=msg;r.lastAlert=false}
+  const dEl=r?.danger||$('danger');dEl.textContent=msg;dEl.classList.remove('alert')
+ }
  inspectItem(selected);
  let z=selected&&origin(selected),actions=[];
  if(z){
@@ -94,7 +244,7 @@ function renderLoadout(){
  if(!equipped(z)&&sizes(selected)[0]!==sizes(selected)[1])actions.push(btn('旋转','rotateInPlace(origin(selected),selected)'));
  if(!opened&&!selected.core)actions.push(btn('丢弃','dropLoot(origin(selected),selected)'))
  }
- $('slotActions').innerHTML=actions.join('')
+ (r?.slotActions||$('slotActions')).innerHTML=actions.join('')
 }
 function loadSelectedAmmo(){
  if(!selected||selected.id!=='rounds')return;
@@ -151,7 +301,7 @@ function dragPreview(x,y){
  }
  $('landing')?.remove();document.querySelectorAll('.accept,.reject').forEach(e=>e.classList.remove('accept','reject'));
  let under=document.elementFromPoint(x,y),node=under?.closest('[data-grid],[data-equip],[data-gun-drop],#tossZone');
- let [w,h]=sizes(m.it,m.rot),cell=$('pockets').getBoundingClientRect().width/5;
+ let [w,h]=sizes(m.it,m.rot),cell=(uiRefs?.pockets||$('pockets')).getBoundingClientRect().width/5;
  ghost.classList.toggle('rotated',m.rot);
  Object.assign(ghost.style,{width:w*cell+'px',height:h*cell+'px',left:x-m.dx*w*cell+'px',top:y-m.dy*h*cell+'px'});
  m.plan=null;m.drop=false;m.loadAmmo=0;m.repairWith=null;
@@ -219,3 +369,4 @@ function packKey(k){
  if(!opened&&k==='KeyV'){startArmorRepair(selected?.gear==='repair'?selected:null,true);return true}
  return false
 }
+requestAnimationFrame(()=>warmSearchUI());

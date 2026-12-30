@@ -1,5 +1,5 @@
 // All short-lived effects follow the simulation clock and share geometry.
-let starTex,chipMat,caseMat,flameLight,blastLight,brassGeo;
+let starTex,chipMat,caseMat,shardMat,boltMat,flameLight,blastLight,brassGeo,shardSeed=1;
 const impactAxis=new V(0,0,1),sparkAxis=new V(0,1,0);
 function initImpact(){
  flameLight=new T.PointLight(0xffad54,0,2.4,2);blastLight=new T.PointLight(0xff7b2e,0,14,1.5);
@@ -23,13 +23,15 @@ function initImpact(){
  });
  chipMat=new T.MeshBasicMaterial({map:chip,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-3});
  brassGeo=new T.LatheGeometry([[0,-.5],[.5,-.5],[.5,-.43],[.39,-.42],[.39,-.37],[.49,-.35],[.48,.22],[.34,.33],[.34,.5],[.27,.5],[.27,.33],[0,.28]].map(v=>new T.Vector2(...v)),12);
- caseMat=new T.MeshStandardMaterial({color:0xebac50,metalness:.85,roughness:.27,emissive:0x4a2202})
+ caseMat=new T.MeshStandardMaterial({color:0xebac50,metalness:.85,roughness:.27,emissive:0x4a2202});
+ shardMat=new T.MeshStandardMaterial({color:0x2a3d4a,metalness:.62,roughness:.32,emissive:0x164a5e});
+ boltMat=new T.MeshStandardMaterial({color:0x9aa6ad,metalness:.88,roughness:.24})
 }
 // The simulation keeps individual lifetimes. Render one draw per material instead of per fragment.
 const fxBatches=new Map(),fxSpare=new Map(),sparkDir=new V();
 function prepareParts(){
  // Upload the instance buffers during deployment so the first round needs no new instanced shaders.
- for(const [shape,material,limit] of [[geom.box,flashMat,160],[geom.box,sparkMat,160],[flat,chipMat,220],[brassGeo,caseMat,52]]){
+ for(const [shape,material,limit] of [[geom.box,flashMat,160],[geom.box,sparkMat,160],[flat,chipMat,220],[brassGeo,caseMat,52],[geom.box,shardMat,96]]){
   if(fxBatches.has(material))continue;
   const part=instancePart(shape,material,limit);
   fxSpare.get(material).push(part);
@@ -120,6 +122,21 @@ function fragments(pos,count,power){
   m.scale.set(.012,.05,.012)
  }
 }
+function armorShards(pos,count=12){
+ const n=save.quality?count:Math.ceil(count*.5);
+ if(p)p.lastArmorShatter=elapsed;
+ for(let i=0;i<n;i++){
+  shardSeed=(Math.imul(shardSeed,1664525)+1013904223)>>>0;
+  const u1=shardSeed/4294967296;
+  shardSeed=(Math.imul(shardSeed,1664525)+1013904223)>>>0;
+  const u2=shardSeed/4294967296;
+  const theta=i*2.39996+u1*.7,spd=1.9+u2*3.4;
+  const vel=new V(Math.cos(theta)*spd,1.1+u1*2.6,Math.sin(theta)*spd);
+  const m=addFx(instancePart(geom.box,shardMat,96),pos,'shard',.62+u2*.38,{vel,spin:14+u1*24});
+  m.scale.set(.036+u1*.018,.048+u2*.02,.011);
+  m.rotation.set(u1*3.1,theta,u2*3.1)
+ }
+}
 function detonate(pos,size=1){
  const center=pos.clone();center.y+=.39;
  blastLight.position.copy(center);blastLight.intensity=19*size;blastLight.distance=15*size;
@@ -139,13 +156,15 @@ function animateImpact(e,d){
   if(e.vel)m.position.addScaledVector(e.vel,d);
   m.scale.setScalar(e.size+(1-k)*e.expand);m.material.opacity=e.alpha*k;
   if(e.expand)m.material.rotation+=d*.47
- }else if(e.kind==='case'||e.kind==='ember'){
+ }else if(e.kind==='case'||e.kind==='ember'||e.kind==='shard'){
   const v=e.vel;v.y-=9.81*d;m.position.addScaledVector(v,d);
-  if(m.position.y<.048){
-   m.position.y=.048;v.y=Math.abs(v.y)*.32;v.x*=.68;v.z*=.68;
-   if(e.kind==='case')e.spin*=.46
+  const floorY=e.kind==='shard'?.024:.048;
+  if(m.position.y<floorY){
+   if(e.kind==='case'&&!e.bounced){e.bounced=true;if(typeof shellClink==='function')shellClink(Math.abs(v.y))}
+   m.position.y=floorY;v.y=Math.abs(v.y)*.34;v.x*=.68;v.z*=.68;
+   if(e.spin)e.spin*=.48
   }
-  if(e.kind==='case'){m.rotateZ(d*e.spin);m.rotateX(d*e.spin*.72)}
+  if(e.kind==='case'||e.kind==='shard'){m.rotateZ(d*e.spin);m.rotateX(d*e.spin*.72)}
   else{m.quaternion.setFromUnitVectors(sparkAxis,sparkDir.copy(v).normalize());m.scale.set(.017*k,.018*v.length()*k,.017*k)}
  }else if(e.kind==='pressure'){m.scale.setScalar((1-k*k)*e.maxR);m.material.opacity=k*.55}
 }
@@ -154,7 +173,21 @@ function cycleWeapon(g){
  if(!u.magChecked){
   u.magChecked=true;const mag=g.getObjectByName('Socket_3')?.children[0];
   if(mag){u.mag=mag;u.homePos=mag.position.clone();u.homeRot=mag.rotation.clone()}
+  const wpn=g.children[0];
+  if(wpn){
+   u.wpn=wpn;u.wpnHomeZ=wpn.position.z;
+   if(boltMat&&!weapon){
+    const bolt=new T.Mesh(geom.box,boltMat);
+    bolt.position.set(.024,.02,-.088);bolt.scale.set(.015,.018,.074);
+    bolt.castShadow=false;bolt.frustumCulled=false;
+    wpn.add(bolt);u.bolt=bolt;u.boltHomeZ=-.088
+   }
+  }
  }
+ const rack=task?.t==='reload'?Math.sin(Math.PI*clamp((1-task.left/task.dur-.74)/.22,0,1)):0;
+ const blow=Math.max(p?.boltKick||0,rack);
+ if(u.wpn)u.wpn.position.z=u.wpnHomeZ+blow*(weapon?.026:.012);
+ if(u.bolt)u.bolt.position.z=u.boltHomeZ+blow*.058;
  if(!u.mag)return;
  const a=task?.t==='reload'?clamp(1-task.left/task.dur,0,1):0;
  const k=Math.sin(Math.PI*clamp((a-.12)/.48,0,1));

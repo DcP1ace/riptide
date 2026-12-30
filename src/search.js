@@ -19,6 +19,7 @@ function searchBag(){
  if(mode!=='play'||!near||near.used||near.vaultLoot&&!raidVault?.open)return;
  if(task)return notice('请先完成当前动作');
  opened=near;let b=opened;prepareBox(b);layoutCrate(b);
+ b.knownIndex=-1;b.meterIndex=-1;b.meterAt=0;
  mode='search';resetKeys();releaseView();
  b.mesh.scale.y=b.kind===2?.56:.8;
  openLoadout();sound(850,.2,.18,'noise')
@@ -31,11 +32,17 @@ if(b.found<b.contents.length){
  while(b.found<b.contents.length&&b.progress>=b.durations[b.found]){
  let idx=b.found++,it=b.contents[idx];b.progress-=b.durations[idx];
  b.windup=false;
- const grid=$('finds');
- grid.querySelector('.scanning')?.remove();
- if(it)grid.insertAdjacentHTML('beforeend',packTile(it,idx,'box'));
- if(b.found<b.contents.length)grid.insertAdjacentHTML('beforeend',packTile(b.contents[b.found],b.found,'box',false));
- if(it){reveal(it,idx);b.sweepAt=elapsed+(it.r>=4?.32:.14)}
+ const grid=uiRefs?.finds||$('finds');
+ if(activeScanEl&&activeScanEl.parentNode===grid)activeScanEl.remove();
+ else grid.querySelector('.scanning')?.remove();
+ activeScanEl=null;
+ let tile=null;
+ if(it){grid.insertAdjacentHTML('beforeend',packTile(it,idx,'box'));tile=grid.lastElementChild}
+ if(b.found<b.contents.length){
+  grid.insertAdjacentHTML('beforeend',packTile(b.contents[b.found],b.found,'box',false));
+  activeScanEl=grid.lastElementChild
+ }
+ if(it){reveal(it,idx,tile);b.sweepAt=elapsed+(it.r>=4?.32:.14)}
  positionScan()
  }
 }
@@ -47,26 +54,40 @@ if(b.found<b.contents.length){
  }
 }
 function searchMeters(){
-let b=opened,n=b.contents.length;
+let b=opened,n=b.contents.length,r=uiRefs;
 tickScan(b);
 let status=b.found===n?'搜索完成':'搜索中 '+(b.found+1)+' / '+n;
-if($('scanLabel').textContent!==status)$('scanLabel').textContent=status;
-let count=b.found<n?Math.floor(100*b.progress/b.durations[b.found])+'%':'剩余 '+countLeft(b)+' 件';if($('scanNumber').textContent!==count)$('scanNumber').textContent=count;
+const scanLbl=r?.scanLabel||$('scanLabel');
+if(scanLbl&&r?.lastStatus!==status){if(r)r.lastStatus=status;scanLbl.textContent=status}
+let count=b.found<n?Math.floor(100*b.progress/b.durations[b.found])+'%':'剩余 '+countLeft(b)+' 件';
+const scanNum=r?.scanNumber||$('scanNumber');
+if(scanNum&&r?.lastCount!==count){if(r)r.lastCount=count;scanNum.textContent=count}
 const quick=held.has('Space');
 const label=quick?'快速搜取':b.found===n?'全部拾取':'拾取已发现';
-if($('pickupLabel').textContent!==label)$('pickupLabel').textContent=label;
-if(b.knownIndex!==b.found||!$('crateTotal').textContent){
+const pickLbl=r?.pickupLabel||$('pickupLabel');
+if(pickLbl&&r?.lastPick!==label){if(r)r.lastPick=label;pickLbl.textContent=label}
+const totalEl=r?.crateTotal||$('crateTotal'),takeBtn=r?.takeAll||$('takeAll');
+if(b.knownIndex!==b.found||!totalEl?.textContent){
  const known=b.contents.slice(0,b.found).filter(Boolean);
- b.knownIndex=b.found;$('takeAll').disabled=!known.length;
- $('crateTotal').textContent='ⓒ '+fmt(value(known))
+ b.knownIndex=b.found;if(takeBtn)takeBtn.disabled=!known.length;
+ if(totalEl)totalEl.textContent='ⓒ '+fmt(value(known))
 }
-let armor=armorLabel();if($('armorLabel').textContent!==armor){$('armorLabel').textContent=armor;let body=document.querySelector('[data-equip=body] b');if(body&&p.gear.body)body.textContent=gearText(p.gear.body)}
-
+let armor=armorLabel(),armorEl=r?.armorLabel||$('armorLabel');
+if(armorEl&&r?.lastArmor!==armor){
+ if(r)r.lastArmor=armor;armorEl.textContent=armor;
+ let body=r?.bodyText||(r?.wearables||document).querySelector('[data-equip=body] b');
+ if(body&&p.gear.body)body.textContent=gearText(p.gear.body)
+}
 let k=b.found<n?(b.found+b.progress/b.durations[b.found])/n:1;
-$('scanProgress').style.transform='scaleX('+k+')';
-let msg=(damageTime>0?'受击中！按 F 返回　':p.safe&&elapsed<15?'保护 '+Math.ceil(15-elapsed)+'s　':'')+'生命 '+Math.ceil(p.hp)+'　 /　'+timer(480-elapsed);
-if($('danger').textContent!==msg)$('danger').textContent=msg;
-$('danger').classList.toggle('alert',damageTime>0);
+const progEl=r?.scanProgress||$('scanProgress');
+if(progEl)progEl.style.transform='scaleX('+k+')';
+let alertOn=damageTime>0;
+let msg=(alertOn?'受击中！按 F 返回　':p.safe&&elapsed<15?'保护 '+Math.ceil(15-elapsed)+'s　':'')+'生命 '+Math.ceil(p.hp)+'　 /　'+timer(480-elapsed);
+const dangerEl=r?.danger||$('danger');
+if(dangerEl){
+ if(r?.lastDanger!==msg){if(r)r.lastDanger=msg;dangerEl.textContent=msg}
+ if(r?.lastAlert!==alertOn){if(r)r.lastAlert=alertOn;dangerEl.classList.toggle('alert',alertOn)}
+}
 }
 function rewardPickup(b,it){
  if(it.core){

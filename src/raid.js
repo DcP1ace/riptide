@@ -50,7 +50,13 @@ shade(rootWrap,0,0,boss?2.3:1.9,boss?1.8:1.48);
 const mixer=new T.AnimationMixer(mesh),actions={};
 for(const clip of (pack.animations||[])){
 const act=mixer.clipAction(carryClip(clip,mesh));
-if(clip.name==='Death'){act.setLoop(T.LoopOnce,1);act.clampWhenFinished=true}
+if(clip.name==='Death'){
+ act.setLoop(T.LoopOnce,1);act.clampWhenFinished=true;
+ for(const [prop,modeKey] of [['FallFront','front'],['FallLeft','left'],['FallRight','right'],['FallHead','head']]){
+  const fa=mixer.clipAction(carryClip(clip,mesh,modeKey));
+  fa.setLoop(T.LoopOnce,1);fa.clampWhenFinished=true;actions[prop]=fa
+ }
+}
 else if(clip.name==='Flinch'){act.setLoop(T.LoopOnce,1);act.clampWhenFinished=false}
 else act.setLoop(T.LoopRepeat,Infinity);
 actions[clip.name]=act
@@ -67,7 +73,7 @@ next.timeScale=rate;
 if(e.animState===name)return;
 const prev=e.actions[e.animState];
 next.reset();
-if(name!=='Death'&&name!=='Flinch')next.enabled=true;
+if(!/^(Death|Fall|Flinch)/.test(name))next.enabled=true;
 next.play();
 if(prev&&prev!==next)prev.crossFadeTo(next,fade,false);
 e.animState=name
@@ -195,7 +201,7 @@ flameLight.intensity=blastLight.intensity=0;mirrorLast=lastShade=-1;
 prepareParts();practice=test;syncFieldGun(kit,g.fit);mobGroup.clear();activeMixers.length=0;effects.forEach(clearFx);effects=[];fxGroup.clear();bags=[];foes=[];grenades=[];alerts=[];raidRelays=[];raidBomb=null;raidVault=null;nearNode=null;
 if(skillGroup)skillGroup.visible=false;
 let startPen=plannedAmmoTier();
-p={...start,pen:startPen,issuedPen:startPen,freeReserve:guns[kit].cap*4,safe:true,y:0,eye:1.62,vy:0,hp:100,armor:g.armor,stamina:100,operator:save.operator,skillAt:-100,skillCooldown:0,burst:0,sideKick:0,lastShot:-2,heals:g.heal+save.meds,nades:2,bag:[],kit,yaw:0,pitch:0,primary:g,ammo:[g.cap,15],reserve:[guns[kit].cap*4,60],kills:0,eliteKills:0,bossKills:0,vaultsOpened:0,medOrRepairUsed:0,run:false,step:0,bob:0,crouch:false,swap:.34,recoil:0,vmPos:0,vmVel:0,vmPitch:0,vmPitchVel:0,vmRoll:0,vmRollVel:0,strafeTilt:0,swayX:0,swayY:0,wasAim:false,mapId:mapIdx,taskId,uplinks:0,bossDown:false,sabotaged:false,skillAnim:null,shieldFlash:0};
+p={...start,pen:startPen,issuedPen:startPen,freeReserve:guns[kit].cap*4,safe:true,y:0,eye:1.62,vy:0,hp:100,armor:g.armor,stamina:100,operator:save.operator,skillAt:-100,skillCooldown:0,burst:0,sideKick:0,lastShot:-2,heals:g.heal+save.meds,nades:2,bag:[],kit,yaw:0,pitch:0,primary:g,ammo:[g.cap,15],reserve:[guns[kit].cap*4,60],kills:0,eliteKills:0,bossKills:0,vaultsOpened:0,medOrRepairUsed:0,run:false,step:0,bob:0,crouch:false,swap:.34,recoil:0,fovKick:0,boltKick:0,shellClinks:0,vmPos:0,vmVel:0,vmPitch:0,vmPitchVel:0,vmRoll:0,vmRollVel:0,strafeTilt:0,swayX:0,swayY:0,wasAim:false,mapId:mapIdx,taskId,uplinks:0,bossDown:false,sabotaged:false,skillAnim:null,shieldFlash:0};
 if(practice){practice.grade=3;p.gear={};p.secure=[];setupTargets()}else initGear();weapon=elapsed=extract=firing=ads=damageTime=hitTime=foot=0;near=task=null;scanAt=-100;
 if(!practice){
 for(let s of spawns)newBag(s.x,s.z);newBag(core.x,core.z,taskId===0?1:0);if(taskId!==0)bags.at(-1).rich=true;
@@ -216,6 +222,7 @@ mesh.position.set(bx,0,bz);mobGroup.add(mesh);
 raidBomb={x:bx,z:bz,name:sb.name||'敌方军火点',armed:false,blown:false,timer:0,beep:0,mesh}
 }
 buildRaidVault(mapIdx);
+if(typeof warmSearchUI==='function')warmSearchUI();
 save.meds=0;save.money-=fee(kit);if(save.money<fee(kit))save.kit=0;persist()}
 $('modal').hidden=$('home').hidden=$('toast').hidden=true;view.hidden=hud.hidden=false;
 mode='play';resetKeys();resize();lock();last=performance.now();cameraTick(0);sound(210,.23,.14,'triangle',680);
@@ -368,7 +375,14 @@ line(muzOrigin,impact,tracerCol,w.quiet?.032:.045);
 if(enemy){
  const plate=enemy.plate,hp=enemy.hp;
  p.impactInfo=null;
- injure(enemy,strikePlate(enemy,w.dmg*(head?2.75:1),head),head,true);
+ const dealt=strikePlate(enemy,w.dmg*(head?2.75:1),head);
+ const broke=plate>0&&!enemy.plate;
+ markReaction(enemy,v,impact,head,w,broke);
+ if(enemy.hp>dealt&&(broke||w.kick>=.024)){
+  const push=(broke?.11:.065)*(enemy.boss?.45:1)/Math.sqrt(nPellets);
+  move(enemy,v.x*push,v.z*push)
+ }
+ injure(enemy,dealt,head,true);
  volley=addHit(volley,enemy,hp,plate,head,impact)
 }
 else if(best<124){impactMark(impact,v);sparks(impact,nPellets>1?3:9,nPellets>1?4.4:5.8);puff(impact.x,impact.y,impact.z,0xd0c1a9,nPellets>1?.85:1.5,nPellets>1?.34:.48)}
@@ -378,7 +392,14 @@ let vScale=w.vertical??1,lScale=w.lateral??1;
 let kick=w.kick*(1-.4*ads)*(p.crouch?.65:1)*(boosted(2)?.75:1)*(.84+.047*(muzzle===2?.72:1)*p.burst);
 let side=kick*(w.side?w.side/w.kick:1)*(Math.sin(p.burst*1.36)*.31+(Math.random()-.5)*.32);
 kick=Math.min(kick,1.44-p.pitch);p.pitch+=kick;p.yaw+=side;p.sideKick=side;p.recover=(p.recover||0)+kick*.9;p.drift=(p.drift||0)+side*.76;
-p.vmVel=Math.min(1.6,(p.vmVel||0)+(.42+w.kick*15)*(.6+vScale*.4));
+// Initial impulse into the shoulder + caliber-scaled micro-FOV punch & bolt cycle.
+ const punch=clamp(w.kick*46+(nPellets>1?.32:0),.34,1.52)*(p.crouch?.85:1);
+ const kickFov=((nPellets>1?2.35:clamp(.32+w.kick*62,.48,2.15)))*(muzzle===2?.78:1)*(1-ads*.38);
+ p.fovKick=clamp((p.fovKick||0)*.42+kickFov,0,3.2);
+ p.boltKick=1;
+ p.vmPos=Math.min(.066,p.vmPos+.013*punch);
+ p.vmPitch=Math.min(.098,p.vmPitch+.017*punch);
+ p.vmVel=Math.min(1.65,(p.vmVel||0)+(.42+w.kick*15)*(.6+vScale*.4));
 p.vmPitchVel=Math.min(2.8,(p.vmPitchVel||0)+(.52+w.kick*30)*vScale*(muzzle===2?.74:1));
 p.vmRollVel=clamp((p.vmRollVel||0)+side*(muzzle===2?16:32)*lScale,-1.6,1.6);
 if(!p.ammo[weapon]&&p.reserve[weapon])action('reload')
@@ -413,8 +434,26 @@ for(let e of foes){let g=e.mesh;
 if(e.hp<=0){
 e.dead+=d;
 if(e.mixer&&e.actions?.Death){
-if(e.animState!=='Death')setEnemyAnim(e,'Death',.1);
-if(e.dead<2.4)e.mixer.update(d);
+ if(!e.deathClip){
+  if(typeof clearReaction==='function')clearReaction(e);
+  e.deathClip=typeof selectDeathClip==='function'?selectDeathClip(e):'Death'
+ }
+ const clip=e.deathClip;
+ if(e.animState!==clip)setEnemyAnim(e,clip,.075,e.boss?.89:clip==='FallHead'?1.08:1);
+ if(e.dead<1.6){
+  e.mixer.update(d);
+  const tAnim=e.actions[clip].time,gain=clamp(6/(dist(e,p)+1),.08,1);
+  if(!e.kneeDrop&&tAnim>=.34){
+   e.kneeDrop=true;
+   sound(168,.13,gain*.16,'triangle',66);sound(1380,.075,gain*.1,'noise')
+  }
+  if(!e.landed&&tAnim>=(clip==='FallHead'?.56:.70)){
+   e.landed=true;
+   sound(88,.3,gain*.34,'triangle',34);sound(450,.24,gain*.28,'noise');
+   sound(1950,.11,gain*.12,'noise',0,.08);
+   puff(e.x,.12,e.z,0xbdb2a0,1.25,.4,.42)
+  }
+ }
 if(e.dead>4.5)g.visible=false;
 continue
 }
@@ -455,10 +494,11 @@ let targetAnim=e.flinch>.09&&e.actions?.Flinch?'Flinch':sight&&(moved<d*.55||e.f
 let animRate=targetAnim==='Walk'?clamp(speed/1.05,.78,1.45):targetAnim==='Run'?clamp(speed/2.2,.85,1.35):1;
 // Visibility only throttles skeleton evaluation, never aim, movement or damage.
 e.poseTime=(e.poseTime||0)+d;
-const cadence=e.flinch>0 ? 0 : !g.visible ? .12 : dis>30 ? .05 : dis>16 ? .024 : 0;
+const cadence=(e.flinch>0||e.reaction) ? 0 : !g.visible ? .12 : dis>30 ? .05 : dis>16 ? .024 : 0;
 if(e.poseTime>=cadence){
+ if(typeof clearReaction==='function')clearReaction(e);
  setEnemyAnim(e,targetAnim,targetAnim==='Flinch'?.033:.16,animRate);
- e.mixer.update(e.poseTime);e.poseTime=0
+ e.mixer.update(e.poseTime);e.poseTime=0;applyReaction(e)
 }
 }else{
 g.position.set(e.x,.018+Math.abs(Math.sin(e.walk))*.025,e.z);g.rotation.y=-e.yaw;
@@ -480,7 +520,7 @@ let swayStab=clamp(((w.disp??1)+(w.lateral??1))*.5,.52,1.15),strafeIn=p.run||p.s
 p.strafeTilt=mix(p.strafeTilt||0,strafeIn*.038*(w.strafe??1)*(1-ads*.72),1-Math.exp(-14*d));
 p.swayX=mix(p.swayX||0,0,1-Math.exp(-15*d));p.swayY=mix(p.swayY||0,0,1-Math.exp(-15*d));
 let fovRush=boosted(2)?4.5*(1-ads*.85):0;
-cam.fov=mix(75+(p.rush*5+fovRush)*motion,w.zoom,ads);cam.updateProjectionMatrix();
+cam.fov=mix(75+(p.rush*5+fovRush)*motion,w.zoom,ads)+(p.fovKick||0)*(.35+.65*motion);cam.updateProjectionMatrix();
 let rollMul=w.fit?.[1]===2?.22:.42*clamp(w.lateral??1,.6,1.2);
 cam.rotation.set(p.pitch,-p.yaw,motion*(Math.sin(p.step)*p.bob*.004*swayStab*(1-ads*.88)+p.sideKick*p.recoil*rollMul-p.strafeTilt*.14+slide*.027),'YXZ');
 cam.position.set(p.x,p.y+p.eye+motion*(Math.sin(p.step*2)*.022*p.bob*mix(1,swayStab*.14,ads)-landing*.076*(1-ads*.65)),p.z);sky.position.copy(cam.position);cam.updateMatrixWorld();
@@ -659,7 +699,7 @@ paceScene(d);
 const steps=Math.ceil(d*30-1e-6),step=d/steps;
 for(let i=0;i<steps&&(mode==='play'||mode==='search');i++){tick(step);if(mode==='search')advanceSearch(step)}
 if(mode==='end')return;
-if(mode!=='search'||Math.floor(elapsed*5)!==p.lastLootFrame){renderRaid();drawHUD();p.lastLootFrame=Math.floor(elapsed*5)}
+if(mode!=='search'){renderRaid();drawHUD()}
 }
 addEventListener('keydown',e=>{
 if(e.target.matches('input,select')&&e.code!=='Escape')return;let k=e.code;if(k==='Tab'||k==='Space')e.preventDefault();
@@ -698,6 +738,7 @@ if(nearNode.kind==='uplink'){task={t:'uplink',node:nearNode.node,left:2,dur:2};s
 else{task={t:'plant',node:nearNode.node,left:1.8,dur:1.8};mechanical(.9);sound(960,.09,.14,'sine',1420,.08)}
 return
 }
+if(!task&&near&&!near.used){renderRaid();drawHUD()}
 searchBag()
 }
 function switchGun(w){if(weapon!==w){p.tap=0;weapon=w;task=null;p.burst=0;p.recoil=0;p.swap=.27;mechanical(.63)}}

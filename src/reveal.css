@@ -1,41 +1,44 @@
-#finds .scanning{background:linear-gradient(to bottom,#ff8b3624 var(--sweep,0%),transparent var(--sweep,0%)),#192732}
-#finds .scanning:after{animation:none;top:var(--sweep,0%)}
-#finds .revealed{animation:discover .26s ease-out}
-#finds .rareTile,.displayPedestal.rareTile{animation:burst .66s ease-out}
-.rareTile:after{content:'';position:absolute;inset:0;background:linear-gradient(115deg,transparent 20%,#fff9,transparent 75%);animation:glint .75s ease-out forwards;pointer-events:none}
-@keyframes burst{from{filter:brightness(2.5);box-shadow:inset 0 0 4rem var(--tint)}}
+#finds .scanning{background:repeating-linear-gradient(0deg,#ffffff05 0 1px,transparent 1px 4px),#13242c}
+#finds .scanning:after{content:'';position:absolute;left:0;right:0;top:-100%;height:100%;width:auto;background:linear-gradient(180deg,transparent 35%,currentColor);opacity:.3;border-bottom:2px solid currentColor;box-shadow:none;animation:none;transform:translateY(calc(var(--k,0)*100%));pointer-events:none}
+#finds .scanning.signal{border-color:var(--tint);color:var(--tint)}
+#finds .scanning.signal:after{opacity:.42}
+#finds .revealed{animation:tilePop .2s ease-out}
+@keyframes tilePop{from{opacity:.5}to{opacity:1}}
+#finds .rareTile,.displayPedestal.rareTile{animation:rarePop .38s ease-out}
+.rareTile:after{content:'';position:absolute;inset:0;background:linear-gradient(115deg,transparent 22%,#fffb 50%,transparent 76%);animation:glint .72s ease-out forwards;pointer-events:none}
+@keyframes rarePop{from{opacity:.72}to{opacity:1}}
 @keyframes glint{from{transform:translateX(-125%)}to{transform:translateX(125%)}}
-#rarityFx{position:fixed;z-index:10;top:4.4vh;left:50%;transform:translateX(-50%);width:min(96vw,26rem);pointer-events:none;animation:prize 1.6s both;color:var(--tint);isolation:isolate}
-#rarityFx.grade5{animation-duration:2.1s;--tint:#ff5259}
-#edgeGlow{position:fixed;inset:0;z-index:8;pointer-events:none;box-shadow:inset 0 0 6rem #ff364350;animation:edge .94s ease-out both}
-#rarityFx i{position:absolute;top:50%;left:50%;height:2px;width:.58rem;background:#fff;border-radius:50%;box-shadow:0 0 5px 2px var(--tint);animation:fleck .87s ease-out both}
-.lootFlash{position:relative;display:flex;align-items:center;gap:1rem;background:linear-gradient(110deg,color-mix(in srgb,var(--tint) 26%,#140f0e),#0c1318 67%);border-block:1px solid var(--tint);box-shadow:0 0 2rem color-mix(in srgb,var(--tint) 35%,transparent);padding:.5rem 1.2rem;overflow:hidden}
+#rarityFx,.rarityWarm{position:fixed;z-index:10;top:4.4vh;left:50%;transform:translateX(-50%);width:min(96vw,26rem);pointer-events:none;color:var(--tint);animation:prize 1.6s both}
+#rarityFx.grade5,.rarityWarm.grade5{animation-duration:2.1s;--tint:#ff5259}
+#edgeGlow,.edgeGlowWarm{position:fixed;inset:0;z-index:8;pointer-events:none;background:radial-gradient(ellipse at center,transparent 58%,#ff364342 100%);animation:edge .94s ease-out both}
+#rarityFx i,.rarityWarm i{position:absolute;top:50%;left:50%;height:2.5px;width:.82rem;background:linear-gradient(90deg,transparent,var(--tint),#fff);border-radius:2px;animation:fleck .84s ease-out both}
+.lootFlash{position:relative;display:flex;align-items:center;gap:1rem;background:linear-gradient(110deg,color-mix(in srgb,var(--tint) 30%,#140f0e),#0c1318 68%);border:1px solid color-mix(in srgb,var(--tint) 55%,#1b2730);border-block:1.5px solid var(--tint);padding:.5rem 1.2rem;overflow:hidden}
 .lootFlash:before{content:'';position:absolute;inset:0;background:linear-gradient(105deg,transparent 30%,#fffa,transparent 69%);animation:glint .72s both}
-.lootFlash>svg{height:4.6rem;width:5.1rem;filter:drop-shadow(0 0 .65rem color-mix(in srgb,var(--tint) 53%,transparent))}
+.flashHalo{position:absolute;left:.55rem;top:50%;width:5.4rem;height:5.4rem;transform:translateY(-50%);background:radial-gradient(circle,color-mix(in srgb,var(--tint) 38%,transparent),transparent 70%);pointer-events:none}
+.lootFlash>.itemArt{position:relative;height:4.6rem;width:5.1rem;filter:none}
 .lootFlash small{letter-spacing:.18em;font-size:.77rem;font-weight:700}
 .lootFlash b{display:block;color:white;font-size:1.38rem;letter-spacing:.08em}
 .lootFlash strong{font:700 1.32rem Consolas,"Microsoft YaHei";margin-left:auto}
-.rays{position:absolute;inset:-80% -22%;background:repeating-conic-gradient(from 17deg,transparent 0deg 13deg,currentColor 14deg 15deg,transparent 16deg 23deg);mask-image:radial-gradient(ellipse,black,transparent 70%);opacity:.65;z-index:-1;animation:radialFlash .86s both}
-@keyframes radialFlash{from{transform:scale(.3) rotate(-12deg)}to{transform:scale(1.4) rotate(5deg);opacity:0}}
-@keyframes edge{to{opacity:0}}
-@keyframes prize{0%{opacity:0;transform:translate(-50%,1rem) scale(.75)}10%{opacity:1;transform:translate(-50%,0) scale(1.04)}18%,78%{opacity:1;transform:translateX(-50%)}100%{opacity:0;transform:translate(-50%,-1rem)}}
-@keyframes fleck{from{opacity:0}16%{opacity:1}to{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--tilt)) scale(.3)}}
-@media(min-width:1000px){body:has(.isSearch) #rarityFx{left:46%}}
-@media(max-width:999px){body:has(.isSearch) #rarityFx{top:12vh}}
+.rays{position:absolute;inset:-85% -24%;background:radial-gradient(50% 11% at 50% 50%,color-mix(in srgb,var(--tint) 80%,#fff),transparent),radial-gradient(10% 48% at 50% 50%,color-mix(in srgb,var(--tint) 56%,transparent),transparent),radial-gradient(45% 42% at 50% 50%,color-mix(in srgb,var(--tint) 36%,transparent),transparent);opacity:.9;z-index:-1;animation:radialFlash .86s ease-out both}
+@keyframes radialFlash{from{transform:scale(.35) rotate(-10deg);opacity:.95}to{transform:scale(1.36) rotate(5deg);opacity:0}}
+@keyframes edge{from{opacity:1}to{opacity:0}}
+@keyframes prize{0%{opacity:0;transform:translate(-50%,1rem) scale(.78)}10%{opacity:1;transform:translate(-50%,0) scale(1.03)}18%,78%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-1rem) scale(.98)}}
+@keyframes fleck{0%{opacity:0;transform:translate(0,0) rotate(var(--tilt)) scaleX(.4)}16%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--tilt)) scaleX(.25)}}
+@media(min-width:1000px){body.searchModal #rarityFx{left:46%}}
+@media(max-width:999px){body.searchModal #rarityFx{top:12vh}}
 @media(prefers-reduced-motion:reduce){#rarityFx i,#edgeGlow,.rays,.rareTile:after,.lootFlash:before{display:none}#rarityFx,#finds .revealed,.rareTile{animation:none!important}}
 
 #scanProgress{width:100%;transform-origin:left;transition:none}
 .crateReadout{display:flex;align-items:center;gap:1rem}
 .crateReadout b{color:#74efcb;font:700 .98rem Consolas,monospace}
 .crateReadout i{font-style:normal;font-variant-numeric:tabular-nums;min-width:3rem;text-align:right}
-#finds .scanning{background:repeating-linear-gradient(0deg,#ffffff05 0 1px,transparent 1px 4px),linear-gradient(to bottom,#32596266 var(--sweep,0%),transparent var(--sweep,0%)),#13242c}
-#finds .scanning.signal{border-color:var(--tint);box-shadow:inset 0 0 1.6rem color-mix(in srgb,var(--tint) 30%,transparent);color:var(--tint)}
-#finds .signal:after{background:var(--tint);box-shadow:0 0 12px var(--tint)}
-.scanArt{position:absolute;inset:9%;filter:grayscale(1) brightness(.34);opacity:.85;clip-path:inset(0 0 calc(100% - var(--sweep,0%)) 0);pointer-events:none}
-.scanArt svg,.pickupGhost svg{height:100%;width:100%}
-#finds .lens{z-index:1;filter:drop-shadow(0 2px 4px #000)}
+.scanArt{position:absolute;inset:9%;opacity:.26;clip-path:inset(0 0 calc(100% - var(--sweep,0%)) 0);pointer-events:none}
+.scanArt .itemArt,.pickupGhost .itemArt{height:100%;width:100%;filter:none}
+#finds .lens{z-index:1;filter:none}
 .lootPrice{position:absolute;right:3px;top:2px;font:bold clamp(9px,calc(var(--cell)*.155),14px) Consolas;color:var(--tint);text-shadow:0 1px 3px #000;pointer-events:none}
-.pickupGhost{position:fixed;z-index:18;pointer-events:none;width:56px;height:56px;border:1px solid var(--tint);background:#14232bdb;box-shadow:0 0 1rem color-mix(in srgb,var(--tint) 42%,transparent)}
-#finds .revealed .drawing{animation:tagIn .26s cubic-bezier(.17,.84,.31,1.28)}
-@keyframes tagIn{from{transform:scale(.64);opacity:.25}to{transform:scale(1);opacity:1}}
+.pickupGhost{position:fixed;z-index:18;pointer-events:none;width:56px;height:56px;border:1px solid var(--tint);background:#14232be6}
+#finds .revealed .drawing{animation:tagIn .24s cubic-bezier(.17,.84,.31,1.24)}
+@keyframes tagIn{from{transform:scale(.68);opacity:.3}to{transform:scale(1);opacity:1}}
 @media(max-width:850px){#finds .thin small{display:none}.crateReadout{gap:.4rem}}
+
+#modal.searchModal,#modal.loadoutModal{backdrop-filter:none;background:#030e17d4}
