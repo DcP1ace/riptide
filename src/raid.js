@@ -15,9 +15,9 @@ switch(p.taskId||0){
 case 0:return hasCore();
 case 1:return (p.uplinks||0)>=2;
 case 2:return !!p.bossDown;
-case 3:return value(recovered(true))>=taskGoalLoot();
+case 3:return haul().found>=taskGoalLoot();
 case 4:return !!p.sabotaged&&p.kills>=4;
-case 5:return elapsed<=210&&p.kills>=2&&(p.bag.length+p.secure.length)>=3;
+case 5:return elapsed<=210&&p.kills>=2&&haul().count>=3;
 default:return hasCore()}
 }
 function notice(msg,color='#edf7fb'){alerts.unshift({msg,color,at:elapsed});alerts.length=Math.min(3,alerts.length)}
@@ -169,12 +169,17 @@ bags.push(bag);safes.push(bag)
 }
 raidVault={x:cx,z:cz+2.12,cx,cz,mapId:mapIdx,name:spec.name,code:spec.code,open:false,slide:0,mesh:root,doorMesh,doorSolid,safes}
 }
+function canSwipe(v){return v&&!v.open&&dist(p,v)<3.1&&p.z>=v.z&&visible(p,{x:v.cx,z:v.cz+2.35},p.eye+p.y,1.35)}
 function findVaultKeycard(mapIdx=p?.mapId??0){
 if(!p)return null;
 const all=[...(p.bag||[]),...(p.secure||[])];
-return all.find(o=>o&&o.gear==='key'&&o.mapId===mapIdx&&(o.uses||0)>0)||all.find(o=>o&&o.id==='key'&&!o.gear)||null
+return all.find(o=>o&&o.id==='key'&&!o.gear)||all.find(o=>o&&o.gear==='key'&&o.mapId===mapIdx&&(o.uses||0)>0)||null
 }
-function lock(){try{view.requestPointerLock()?.catch(()=>{})}catch{}}
+let releasingView=false;
+function releaseView(){
+ if(document.pointerLockElement===view){releasingView=true;document.exitPointerLock()}
+}
+function lock(){if(releasingView||document.pointerLockElement===view)return;try{view.requestPointerLock()?.catch(()=>{})}catch{}}
 function resetKeys(){held.clear();aim=shoot=false;drag=null}
 function startRaid(test=null){
 if(mode!=='home')return;
@@ -189,7 +194,7 @@ for(const e of foes)e.mesh.traverse(o=>o.skeleton?.dispose());
 flameLight.intensity=blastLight.intensity=0;mirrorLast=-1;
 practice=test;syncFieldGun(kit,g.fit);mobGroup.clear();activeMixers.length=0;effects.forEach(clearFx);effects=[];fxGroup.clear();bags=[];foes=[];grenades=[];alerts=[];raidRelays=[];raidBomb=null;raidVault=null;nearNode=null;
 if(skillGroup)skillGroup.visible=false;
-let startPen=save.chamberPen||save.ready.ammo?.r||(typeof ensureLoadout==='function'&&ensureLoadout().find(o=>o?.id==='rounds')?.r)||1;
+let startPen=plannedAmmoTier();
 p={...start,pen:startPen,issuedPen:startPen,freeReserve:guns[kit].cap*4,safe:true,y:0,eye:1.62,vy:0,hp:100,armor:g.armor,stamina:100,operator:save.operator,skillAt:-100,skillCooldown:0,burst:0,sideKick:0,lastShot:-2,heals:g.heal+save.meds,nades:2,bag:[],kit,yaw:0,pitch:0,primary:g,ammo:[g.cap,15],reserve:[guns[kit].cap*4,60],kills:0,eliteKills:0,bossKills:0,vaultsOpened:0,medOrRepairUsed:0,run:false,step:0,bob:0,crouch:false,swap:.34,recoil:0,vmPos:0,vmVel:0,vmPitch:0,vmPitchVel:0,vmRoll:0,vmRollVel:0,strafeTilt:0,swayX:0,swayY:0,wasAim:false,mapId:mapIdx,taskId,uplinks:0,bossDown:false,sabotaged:false,skillAnim:null,shieldFlash:0};
 if(practice){practice.grade=3;p.gear={};p.secure=[];setupTargets()}else initGear();weapon=elapsed=extract=firing=ads=damageTime=hitTime=foot=0;near=task=null;scanAt=-100;
 if(!practice){
@@ -221,24 +226,24 @@ mode='home';$('home').hidden=false;$('modal').hidden=view.hidden=hud.hidden=true
 }
 function finish(win,reason){
 if(mode==='end'||mode==='home')return;
-stopMoving();mode='end';opened=null;resetKeys();document.exitPointerLock?.();
-let kept=recovered(win),loot=value(kept),done=win&&taskDone(true),ct=getTaskMeta(p.taskId),bonus=done?(typeof bounty==='function'?bounty(p.taskId):9000):0;
+stopMoving();mode='end';opened=null;resetKeys();releaseView();
+const summary=haul(win);let kept=summary.keep,loot=summary.found,done=win&&taskDone(true),ct=getTaskMeta(p.taskId),bonus=done?(typeof bounty==='function'?bounty(p.taskId):9000):0;
 if(done&&Array.isArray(save.doneTasks)&&!save.doneTasks.includes(p.taskId))save.doneTasks.push(p.taskId);
 for(const it of kept)if(typeof syncAmmoValue==='function')syncAmmoValue(it);
-for(const it of kept.map(({x,y,rot,...rest})=>rest)){
+for(const it of kept.map(({x,y,rot,carried,...rest})=>rest)){
 if(it.id==='rounds'&&typeof packLoadoutAmmo==='function')packLoadoutAmmo(it.r,it.count||MAX_AMMO_STACK,true);
 else save.stash.push(it)
 }
 if(win){save.wins++;save.money+=bonus;save.best=Math.max(save.best,loot+bonus);ding()}
 else sound(155,.86,.3,'triangle',37);
 save.raids++;save.kills+=p.kills;save.history.unshift({win,gun:guns[p.kit].name,map:getMapMeta(p.mapId).name,task:ct.name,time:timer(elapsed),kills:p.kills,loot:loot+bonus});save.history.length=Math.min(7,save.history.length);
-if(!practice&&typeof recordTraderRaid==='function')recordTraderRaid({win,mapId:p.mapId,kit:p.kit,fitted:!!save.fits[p.kit]?.some(Boolean),kills:p.kills,eliteKills:p.eliteKills||0,bossKills:p.bossKills||0,vaultsOpened:p.vaultsOpened||0,vaults:p.vaultsOpened||0,medOrRepairUsed:p.medOrRepairUsed||0,heals:p.medOrRepairUsed||0,loot:loot+bonus,rawLoot:loot,taskId:p.taskId,taskDone:done});
+if(!practice&&typeof recordTraderRaid==='function')recordTraderRaid({win,mapId:p.mapId,kit:p.kit,fitted:!!save.fits[p.kit]?.some(Boolean),kills:p.kills,eliteKills:p.eliteKills||0,bossKills:p.bossKills||0,vaultsOpened:p.vaultsOpened||0,vaults:p.vaultsOpened||0,medOrRepairUsed:p.medOrRepairUsed||0,heals:p.medOrRepairUsed||0,loot,rawLoot:loot,taskId:p.taskId,taskDone:done});
 persist();
-dialog(win?'成功撤离':'行动失败',win?'EXTRACTION COMPLETE':'SIGNAL LOST','<p>'+reason+'　'+(win?'战利品已存入战备库。':'背包与穿戴装备遗失，保险箱保留 '+p.secure.length+' 件。')+'</p>'+stats([['行动时间',timer(elapsed)],['击倒',p.kills],[win?'带出价值':'保住价值',fmt(loot)],['委托 · '+ct.name,done?'+'+fmt(bonus):'0']])+(kept.length?items(kept,false,true):''),btn('返回大厅','leave()')+btn('再次行动','leave();startRaid()','primary'),false)}
+debrief(win,reason,summary,bonus,ct)}
 function pause(which='pause'){
 if(practice)return quitTrial();
 if(mode==='home'||mode==='end')return;
-stopMoving();opened=null;mode=which;resetKeys();if(document.pointerLockElement)document.exitPointerLock();
+stopMoving();opened=null;mode=which;resetKeys();releaseView();
 if(which==='map')return brief();
 if(which==='bag')return inventory();
 dialog('行动暂停','PAUSED','<p>'+getMapMeta(p.mapId).name+'　 /　剩余 '+timer(480-elapsed)+'　 /　击倒 '+p.kills+'</p><div class="actions">'+btn('战术地图',"pause(\'map\')")+btn('背包',"pause(\'bag\')")+btn('系统设置','settings()')+btn('放弃行动','surrender()')+'</div>',btn('继续行动','resume()','primary'))}
@@ -338,10 +343,11 @@ if(p.reserve[weapon])action('reload');
 else if(!weapon&&!practice&&[1,2,3,4,5].some(r=>r!==p.pen&&ammoReserveFor(r)>0))cycleAmmoTier();
 else{notice('弹药耗尽　按 1 / 2 切换武器');firing=.5}
 return}
-p.safe=false;p.ammo[weapon]--;firing=60/w.rpm+Math.max(-.025,firing);gunshot(1,0,null,!!w.quiet);p.recoil=1;
+p.safe=false;spendRound();p.ammo[weapon]--;firing=60/w.rpm+Math.max(-.025,firing);gunshot(1,0,null,!!w.quiet);p.recoil=1;
 p.burst=elapsed-p.lastShot>.32?1:Math.min(p.burst+1,12);p.lastShot=elapsed;
 let baseDir=cam.getWorldDirection(new V()),o=cam.position.clone(),spread=(1-ads)*(.009+p.bob*.011)+.0007+(p.burst-1)*(.0014-.001*ads)+(p.y>0?.023:0);spread*=w.disp??1;if(p.crouch)spread*=.68;
 const nPellets=weapon?1:(w.pellets||1),muzOrigin=muzzleShot(w);
+if(practice)practice.volley=null;
 let tracerCol=w.quiet?0x9be4ff:muzzle===1?0xffe4b4:muzzle===2?0xffc875:0xffd488;
 for(let e of foes)if(e.hp>0&&dist(p,e)<(w.quiet?14:35)){e.aware=5;e.last={x:p.x,z:p.z}}
 for(let pel=0;pel<nPellets;pel++){
@@ -541,15 +547,12 @@ hitTime-=d;damageTime-=d;p.shieldFlash=Math.max(0,(p.shieldFlash||0)-d);firing=M
 if(p.skillAnim&&(p.skillAnim.t+=d)>=p.skillAnim.dur){p.skillAnim=null;if(skillGroup)skillGroup.visible=false}
 if(task?.t==='reload'){if(!task.insert&&task.left<task.dur*.4){task.insert=true;reloadFoley(1,task.mag||0)}if(!task.bolt&&task.left<task.dur*.13){task.bolt=true;reloadFoley(2,task.mag||0)}}
 if(task?.t==='repair'&&!task.mid&&task.left<1.2){task.mid=true;mechanical(.78);sound(980,.12,.14,'triangle',1420);p.skillAnim={op:3,t:.16,dur:.92,fired:false};if(skillGroup){skillGroup.visible=true;skillGadgets.forEach((g,i)=>g.visible=i===3)}}
+if(task?.t==='vault'&&(!canSwipe(task.node)||(!p.bag.includes(task.card)&&!p.secure.includes(task.card)))){task=null;notice('开锁中断 · 请携带钥匙靠近门禁')}
 if(task&&(task.left-=d)<=0){
 if(task.t==='reload'){
 if(!practice&&weapon===0){
 if(task.toPen&&task.toPen!==p.pen){
-if(p.ammo[0]>0)storeAmmoRounds(p.pen,p.ammo[0]);
-p.ammo[0]=0;p.pen=task.toPen;
-const take=consumeAmmoRounds(p.pen,Math.min(activeGun().cap,ammoReserveFor(p.pen)));
-p.ammo[0]=take;syncReserve();
-notice('已换装 '+ammoLine[p.pen-1].name+' · 备弹 '+p.reserve[0]+' 发',tiers[p.pen][2])
+swapMagazine(task.toPen)
 }else{
 syncReserve();
 const need=activeGun().cap-p.ammo[0];
@@ -574,7 +577,7 @@ notice('护甲已修补 +'+Math.ceil(gain)+' · 当前 '+Math.ceil(p.armor)+'/'+
 }}
 else if(task.t==='vault'){
 const v=task.node,card=task.card;
-if(v&&!v.open&&card&&(p.bag.includes(card)||p.secure.includes(card))){
+if(v&&!v.open&&dist(p,v)<3.1&&card&&(p.bag.includes(card)||p.secure.includes(card))){
 v.open=true;p.vaultsOpened=(p.vaultsOpened||0)+1;
 const si=solids.indexOf(v.doorSolid);if(si>=0)solids.splice(si,1);
 if(typeof grid!=='undefined')grid.length=0;
@@ -637,11 +640,11 @@ foot-=moved;if(foot<=0&&!p.y){sound(290,.14,p.crouch?.08:.21,'noise');foot=1.86}
 if(held.has('ArrowLeft'))p.yaw-=d*1.9;if(held.has('ArrowRight'))p.yaw+=d*1.9;
 if(held.has('ArrowUp'))p.pitch+=d;if(held.has('ArrowDown'))p.pitch-=d;p.pitch=clamp(p.pitch,-1.44,1.44);
 cameraTick(d);if(shoot)fire();else firing=Math.max(0,firing);tickBomb(d);if(mode==='end')return;ai(d);if(mode==='end')return;tickFX(d);
-near=null;for(let b of bags)if(!b.used&&dist(p,b)<3.05&&(!near||dist(p,b)<dist(p,near))&&visible(p,b,p.eye+p.y,.6))near=b;
+near=null;for(let b of bags)if((!b.vaultLoot||raidVault?.open)&&!b.used&&dist(p,b)<3.05&&(!near||dist(p,b)<dist(p,near))&&visible(p,b,p.eye+p.y,.6))near=b;
 nearNode=null;
 if(p.taskId===1){for(let r of raidRelays)if(!r.done&&dist(p,r)<3.1&&(!nearNode||dist(p,r)<dist(p,nearNode.node)))nearNode={kind:'uplink',node:r,label:'架设信号 · '+r.name}}
 else if(p.taskId===4&&raidBomb&&!raidBomb.armed&&!raidBomb.blown&&dist(p,raidBomb)<3.2)nearNode={kind:'plant',node:raidBomb,label:'安放脉冲炸药 · '+raidBomb.name};
-if(raidVault&&!raidVault.open&&dist(p,raidVault)<3.1&&(!nearNode||dist(p,raidVault)<dist(p,nearNode.node))){
+if(canSwipe(raidVault)&&(!nearNode||dist(p,raidVault)<dist(p,nearNode.node))){
 const hasCard=!!findVaultKeycard(p.mapId);
 nearNode={kind:'vault',node:raidVault,label:(hasCard?'刷卡开启 · ':'需要门禁卡 · ')+raidVault.name}
 }
@@ -671,6 +674,7 @@ function interactF(){
 if(nearNode&&(!near||dist(p,nearNode.node)<=dist(p,near)+.65)){
 if(task)return notice('请先完成当前动作');
 if(nearNode.kind==='vault'){
+if(!canSwipe(nearNode.node))return;
 const card=findVaultKeycard(p.mapId);
 if(!card){
 sound(210,.14,.18,'sawtooth',165);sound(175,.18,.18,'sawtooth',135,.13);
@@ -702,6 +706,10 @@ let dx=e.movementX,dy=e.movementY;
 if(!document.pointerLockElement){if(!drag)return;dx=e.clientX-drag.x;dy=e.clientY-drag.y;drag={x:e.clientX,y:e.clientY}}
 let sens=.000022*save.sens*mix(1,activeGun().power?Math.max(.22,.82/activeGun().power):.54,ads);p.yaw+=dx*sens;p.pitch=clamp(p.pitch-dy*sens,-1.44,1.44);
 p.swayX=clamp((p.swayX||0)-dx*sens*.22,-.022,.022);p.swayY=clamp((p.swayY||0)+dy*sens*.22,-.02,.02)});
-document.addEventListener('pointerlockchange',()=>{if(mode==='play'&&!document.pointerLockElement)pause()});
+document.addEventListener('pointerlockchange',()=>{
+ if(document.pointerLockElement){if(mode!=='play')releaseView();return}
+ if(releasingView){releasingView=false;if(mode==='play')lock();return}
+ if(mode==='play')pause()
+});
 addEventListener('blur',()=>{if(mode==='play'||mode==='search')pause()});
 requestAnimationFrame(frame);

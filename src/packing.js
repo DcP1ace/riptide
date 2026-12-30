@@ -46,36 +46,34 @@ function consumeAmmoRounds(r,n){
   for(const st of stacks){
    if(rem<=0)break;
    const d=Math.min(rem,st.count);
-   st.count-=d;rem-=d;
+   moveCarried(st,p,d);st.count-=d;rem-=d;
    if(st.count<=0){const idx=zone.indexOf(st);if(idx>=0)zone.splice(idx,1)}
    else if(typeof syncAmmoValue==='function')syncAmmoValue(st)
   }
  }
  if(rem>0&&r===(p.issuedPen||1)&&(p.freeReserve||0)>0){
   const d=Math.min(rem,p.freeReserve);
-  p.freeReserve-=d;rem-=d
+  p.freeReserve-=d;p.freeMag+=d;rem-=d
  }
  syncReserve();
  if(typeof packOpen==='function'&&packOpen())renderLoadout();
  return Math.round(n)-rem
 }
-function storeAmmoRounds(r,n){
+function storeAmmoRounds(r,n,carried=0){
+ const source={carried};
  if(!p||n<=0)return;
  let rem=Math.round(n);
- if(r===(p.issuedPen||1)&&!bagAmmoStacks(r).length&&(p.freeReserve||0)>0){
-  p.freeReserve+=rem;syncReserve();return
- }
  for(const zone of [p.bag,p.secure]){
   for(const st of zone){
    if(rem<=0)break;
    if(st&&st.id==='rounds'&&st.r===r&&st.count<MAX_AMMO_STACK){
     const add=Math.min(rem,MAX_AMMO_STACK-st.count);
-    st.count+=add;rem-=add;if(typeof syncAmmoValue==='function')syncAmmoValue(st)
+    moveCarried(source,st,add);st.count+=add;rem-=add;if(typeof syncAmmoValue==='function')syncAmmoValue(st)
    }
   }
  }
  while(rem>0){
-  const take=Math.min(rem,MAX_AMMO_STACK),stack=makeAmmoStack(r,take);
+  const take=Math.min(rem,MAX_AMMO_STACK),stack=makeAmmoStack(r,take);moveCarried(source,stack,take);
   let pos=firstFit(stack,p.bag,dims('pack'));
   if(pos)p.bag.push({...stack,...pos});
   else{
@@ -94,59 +92,16 @@ function storeAmmoRounds(r,n){
 }
 function initGear(){
  p.secure=[];
- const readyAmmo=save.ready.ammo;
  p.gear={head:null,body:issuedVest(p.kit),ears:null,...save.ready};
- p.armor=p.gear.body.dur;delete p.gear.ammo;save.ready={};
- const queued=typeof ensureLoadout==='function'?ensureLoadout():[];
- if(!queued.length){
-  p.issuedPen=readyAmmo?.r||1;p.pen=p.issuedPen;
-  p.freeReserve=guns[p.kit].cap*4;
-  p.ammo[0]=p.primary.cap;delete save.chamberPen;syncReserve();
-  return
- }
- const itemsToPack=[];
- for(const raw of queued){
-  if(!raw)continue;
-  const clean=(({x,y,rot,...rest})=>rest)(raw);
-  if(typeof syncAmmoValue==='function')syncAmmoValue(clean);
-  if(clean.id==='rounds'){
-   let rem=clean.count||MAX_AMMO_STACK;
-   for(const ex of itemsToPack){
-    if(rem<=0)break;
-    if(ex.id==='rounds'&&ex.r===clean.r&&ex.count<MAX_AMMO_STACK){
-     const add=Math.min(rem,MAX_AMMO_STACK-ex.count);
-     ex.count+=add;rem-=add;syncAmmoValue(ex)
-    }
-   }
-   while(rem>0){const t=Math.min(rem,MAX_AMMO_STACK);itemsToPack.push(makeAmmoStack(clean.r,t));rem-=t}
-  }else itemsToPack.push(clean)
- }
- save.loadout=[];
- for(const it of itemsToPack){
-  const pos=firstFit(it,p.bag,dims('pack'));
-  if(pos)p.bag.push({...it,...pos});
-  else if(it.id==='rounds'&&typeof packLoadoutAmmo==='function')packLoadoutAmmo(it.r,it.count,true);
-  else save.stash.push(it)
- }
- const bagTiers=[...new Set(p.bag.filter(o=>o?.id==='rounds'&&o.count>0).map(o=>o.r))];
- if(bagTiers.length){
-  const want=save.chamberPen&&bagTiers.includes(save.chamberPen)?save.chamberPen:readyAmmo?.r&&bagTiers.includes(readyAmmo.r)?readyAmmo.r:Math.max(...bagTiers);
-  p.issuedPen=1;p.pen=want;
-  p.freeReserve=bagTiers.includes(1)?0:guns[p.kit].cap*2;
-  p.ammo[0]=0;
-  const take=consumeAmmoRounds(p.pen,Math.min(p.primary.cap,ammoReserveFor(p.pen)));
-  p.ammo[0]=take
- }else{
-  p.issuedPen=readyAmmo?.r||1;p.pen=p.issuedPen;
-  p.freeReserve=guns[p.kit].cap*4;p.ammo[0]=p.primary.cap
- }
- delete save.chamberPen;syncReserve()
+ p.armor=p.gear.body.dur;save.ready={};
+ raidIssue()
 }
 function scanRange(){return 35+(p.gear.ears?.boost||0)}
-function recovered(win){return (win?[...p.bag,...Object.values(p.gear),...p.secure]:p.secure).filter(o=>o&&!o.core&&!o.issued)}
+function recovered(win){return (win?[...p.bag,...Object.values(p.gear),...p.secure,...magazineCargo()]:p.secure).filter(o=>o&&!o.core&&!o.issued)}
 function gearText(it){
  if(it.id==='rounds'||it.gear==='ammo')return it.r+'级弹 · '+(it.count??MAX_AMMO_STACK)+' 发';
  if(it.gear==='repair')return '维修 '+Math.ceil(it.pts??it.maxPts)+'/'+(it.maxPts||75);
+ if(it.id==='key')return '全战区 · 无限次';
  if(it.gear==='key')return '门禁 '+(it.uses??it.maxUses??3)+'/'+(it.maxUses||3)+'次';
  return it.guard?it.r+'级 −'+Math.round(it.guard*100)+'%':it.boost?(save.operator===0?'侦察 +'+it.boost+' m':'冷却 −10%'):it.gear==='body'?it.r+'级 '+Math.ceil(it.dur)+'/'+armorCap(it):it.core?'撤离交付':it.issued?'配发':'ⓒ '+fmt(it.v)
 }
@@ -223,7 +178,7 @@ function commitMove(plan,silent=false){
  if(merge&&other){
   const add=Math.min(MAX_AMMO_STACK-(other.count||0),it.count||MAX_AMMO_STACK);
   if(add<=0)return false;
-  other.count=(other.count||0)+add;if(typeof syncAmmoValue==='function')syncAmmoValue(other);
+  moveCarried(it,other,add);other.count=(other.count||0)+add;if(typeof syncAmmoValue==='function')syncAmmoValue(other);
   it.count=(it.count||MAX_AMMO_STACK)-add;
   if(it.count<=0)removeFrom(from,it);else if(typeof syncAmmoValue==='function')syncAmmoValue(it);
   const beforeRes=p.reserve[0];
@@ -269,14 +224,16 @@ function takeAll(){
  let b=opened;if(mode!=='search'||!b||b.found!==b.contents.length)return;
  let choices=b.contents.filter(Boolean).sort((a,b)=>Number(!!b.core)-Number(!!a.core)||b.v-a.v);
  let all=[];
- for(let it of choices){
-  let plan=null;
-  if(it.id==='rounds'){
-   const partial=p.bag.find(o=>o&&o.id==='rounds'&&o.r===it.r&&(o.count||0)<MAX_AMMO_STACK);
-   if(partial)plan={it,from:'box',to:'pack',pos:loc(partial.x,partial.y,false),other:partial,merge:true}
+ for(const it of choices){
+  const before=it.v;
+  let moved=false;
+  while(activeItem('box',it)){
+   const partial=it.id==='rounds'&&p.bag.find(o=>o.id==='rounds'&&o.r===it.r&&o.count<MAX_AMMO_STACK);
+   const plan=partial?{it,from:'box',to:'pack',other:partial,merge:true}:planMove(it,'box','pack');
+   if(!commitMove(plan,true))break;
+   moved=true
   }
-  if(!plan)plan=planMove(it,'box','pack');
-  if(commitMove(plan,true))all.push(it)
+  if(moved)all.push({v:before-(activeItem('box',it)?it.v:0)})
  }
  if(!all.length)return feedback('没有可用空间，试试整理或放入保险箱');
  finishMove('已拾取 '+all.length+' 件 · ⓒ '+fmt(value(all))+(countLeft(b)?' · 余件空间不足':''))
@@ -303,6 +260,7 @@ function prepLine(){
  return '<h3>下次出战</h3><div class="readyRow">'+fields.join('')+'</div>'
 }
 function selectSlot(z){
+ if(z==='ammo')return supply('ammo',plannedAmmoTier());
  let it=save.ready[z],current=prepared(z);
  let rows=save.stash.map((g,i)=>g.gear===z?'<div class="line"><b class="r'+g.r+'">'+g.name+'</b>'+gearText(g)+btn('装备','readyGear('+i+')')+'</div>':'').join('');
  dialog(gearLabel(z),'EQUIPMENT','<p>当前　'+(current?current.name+'　'+gearText(current):'未装备')+'</p>'+(rows||'<p>仓库暂无同类装备，可以从港区补给箱和守卫战利品中搜寻。</p>'),(it?btn('卸入仓库',"unready('"+z+"')"):'')+(supplyLines[z]?btn('护甲与弹药',`supply('${z}')`):btn('交易市场','market()'))+btn('返回战备库','armory()','primary'))
@@ -313,7 +271,7 @@ function chooseGear(i){
 }
 function readyGear(i){
  let it=save.stash[i];if(!it?.gear)return;
- if(it.gear==='key'||it.gear==='repair'){if(typeof packFromStash==='function')packFromStash(i);return}
+ if(it.gear==='ammo'||it.gear==='key'||it.gear==='repair'){if(typeof packFromStash==='function')packFromStash(i);return}
  if(it.gear==='body'&&it.dur<=0)return toast('护甲耐久已耗尽');
  save.stash.splice(i,1);if(save.ready[it.gear])save.stash.push(save.ready[it.gear]);save.ready[it.gear]=it;persist();armory();toast('下局装备 · '+it.name)
 }

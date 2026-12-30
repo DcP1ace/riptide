@@ -11,9 +11,9 @@ function getKeyCatalog(){
 function plannedAmmoTier(){
  const lo=typeof ensureLoadout==='function'?ensureLoadout():(Array.isArray(save.loadout)?save.loadout:[]);
  const stacks=lo.filter(o=>o?.id==='rounds'&&o.count>0);
- if(save.chamberPen&&stacks.some(o=>o.r===save.chamberPen))return save.chamberPen;
+ if(save.chamberPen===1||stacks.some(o=>o.r===save.chamberPen))return save.chamberPen;
  if(stacks.length)return stacks[0].r;
- return save.ready?.ammo?.r||1
+ return 1
 }
 const prepared=z=>z==='ammo'?ammoLine[plannedAmmoTier()-1]:save.ready[z]||(z==='body'?chosenVest():null);
 const gradeTag=(r,kind)=>`<b class="bulletGrade grade${r}">${r}级${kind}</b>`;
@@ -43,18 +43,23 @@ function supplyChart(it){
  const w=tune(save.kit),ammo=it.gear==='ammo',helmet=it.gear==='head';
  const rows=levels.map(r=>{
   const grade=ammo?r:it.r;
-  const loss=helmet?w.dmg*(1-helmetLine[r-1].guard):resolvePlate(w.dmg,ammo?it.r:r,grade,armorLine[grade-1].dur).loss;
-  return `<div class="grade${r}"><b>${r}级${helmet?'盔':ammo?'甲':'弹'}</b><i><em style="height:${100*loss/w.dmg}%"></em></i><strong>${loss.toFixed(1)}</strong></div>`
+  const base=w.dmg*(w.pellets||1),loss=helmet?base*(1-helmetLine[r-1].guard):resolvePlate(base,ammo?it.r:r,grade,armorLine[grade-1].dur).loss;
+  return `<div class="grade${r}"><b>${r}级${helmet?'盔':ammo?'甲':'弹'}</b><i><em style="height:${100*loss/base}%"></em></i><strong>${loss.toFixed(1)}</strong></div>`
  }).join('');
- return `<div class="plateReadout"><span>${w.name}　/　${helmet?'仅穿头盔':'满甲'}首发伤害</span><b>基础 ${w.pellets?w.dmg+'×'+w.pellets:w.dmg}</b></div><div class="plateBars">${rows}</div>`
+ return `<div class="plateReadout"><span>${w.name}　/　${helmet?'仅穿头盔':'满甲'}首发伤害${w.pellets?' · 全中':''}</span><b>基础 ${w.pellets?w.dmg+'×'+w.pellets:w.dmg}</b></div><div class="plateBars">${rows}</div>`
+}
+function ammoQuote(tier,qty){
+ const available=ensureLoadout().reduce((n,o)=>n+(o.id==='rounds'&&o.r===tier?MAX_AMMO_STACK-o.count:0),0);
+ const need=Math.ceil(Math.max(0,qty-available)/MAX_AMMO_STACK);
+ const space=Math.max(0,capacity()-usedLoadoutCells());
+ const overflow=Math.max(0,qty-available-space*MAX_AMMO_STACK);
+ return '单价 ⓒ '+fmt(ammoUnitCost(tier))+' / 发 × '+qty+' 发 · 新占 '+Math.min(need,space)+' 格 · '+(overflow?overflow+' 发转入仓库':'背包余 '+(space-need)+' 格')
 }
 function setSupplyQty(val,tier=3,fromInput=false){
- const maxStack=typeof MAX_AMMO_STACK!=='undefined'?MAX_AMMO_STACK:60;
  supplyQty=clamp(Math.round(Number(val)||1),1,300);
  if(!fromInput){supply('ammo',tier);return}
  const unit=ammoUnitCost(tier),cost=unit*supplyQty,poor=save.money<cost;
- const used=typeof usedLoadoutCells==='function'?usedLoadoutCells():0;
- if($('ammoQuote'))$('ammoQuote').textContent=`单价 ⓒ ${fmt(unit)} / 发 × ${supplyQty} 发 · 占 ${Math.ceil(supplyQty/maxStack)} 格（每格上限 ${maxStack} 发） · 背包 ${used}/${capacity()} 格`;
+ if($('ammoQuote'))$('ammoQuote').textContent=ammoQuote(tier,supplyQty);
  if($('ammoTotal'))$('ammoTotal').textContent='ⓒ '+fmt(cost);
  const tr=$('trade');
  if(tr){
@@ -66,7 +71,6 @@ function setSupplyQty(val,tier=3,fromInput=false){
 function setChamberPen(tier){
  if(mode!=='home')return;
  save.chamberPen=tier;
- if(tier===1&&save.ready?.ammo){save.stash.push(save.ready.ammo);delete save.ready.ammo}
  persist();homeUI();supply('ammo',tier);toast('已设 '+ammoLine[tier-1].name+' 为开局首发弹种')
 }
 function buyAmmoRounds(tier,qty=null){
@@ -77,7 +81,7 @@ function buyAmmoRounds(tier,qty=null){
  if(save.money<cost)return toast('余额不足');
  save.money-=cost;
  const res=typeof packLoadoutAmmo==='function'?packLoadoutAmmo(tier,n):{packed:n,stashed:0};
- save.chamberPen=tier;
+ if(res.packed>0)save.chamberPen=tier;
  let msg=`已购入 ${ammoLine[tier-1].name} ${n} 发　− ⓒ ${fmt(cost)}`;
  msg+=res?.stashed?` · 入包 ${res.packed} 发，余 ${res.stashed} 发存入仓库`:' · 已装入出战背包';
  if(fee(save.kit)>save.money){save.kit=0;msg+=' · 余额不足，已切换免费套装'}
@@ -127,7 +131,6 @@ function supply(z='ammo',r=3){
  const it=isKey?list[keyIdx]:(list.find(g=>g.r===r)||list[r-1]||list[0]),selR=it.r,itemIdx=list.indexOf(it);
  const lo=typeof ensureLoadout==='function'?ensureLoadout():(save.loadout||[]);
  const used=typeof usedLoadoutCells==='function'?usedLoadoutCells():0;
- const maxStack=typeof MAX_AMMO_STACK!=='undefined'?MAX_AMMO_STACK:60;
  const hasDisc=discountRate()<1;
  const nav=`<div class="marketNav">${btn('购买装备','market()','')+btn('出售物资','market(true)','')+btn('枪械配件','partStore()','')+btn('护甲与弹药','supply()','current')}<span>${hasDisc?'<em class="chamberPill" style="margin-right:.5rem">9折情报特权</em>':''}余额　<b>ⓒ ${fmt(save.money)}</b></span></div>`;
  const tabDefs=[['ammo','主武器弹药'],['body','护甲'],['head','头盔'],...(supplyLines.repair?[['repair','护甲维修包']]:[]),['key','门禁钥匙']];
@@ -169,12 +172,12 @@ function supply(z='ammo',r=3){
   <div class="roundPicker">
    <div class="roundPresets">${presets}</div>
    <div class="roundStep">
-    <button type="button" class="stepBtn" onclick="setSupplyQty(${Math.max(1,supplyQty-1)},${selR})">−1</button>
+    <button type="button" class="stepBtn" onclick="setSupplyQty(supplyQty-1,${selR})">−1</button>
     <input id="roundQty" type="number" min="1" max="300" value="${supplyQty}" aria-label="购买发数" oninput="setSupplyQty(this.value,${selR},true)">
-    <button type="button" class="stepBtn" onclick="setSupplyQty(${Math.min(300,supplyQty+1)},${selR})">+1</button>
+    <button type="button" class="stepBtn" onclick="setSupplyQty(supplyQty+1,${selR})">+1</button>
     ${canSetFirst?`<button type="button" class="secondary firstTierBtn" onclick="setChamberPen(${selR})">设为首发弹种</button>`:''}
    </div>
-   <div id="ammoQuote" class="ammoQuote">单价 ⓒ ${fmt(unit)} / 发${hasDisc?' (9折)':''} × ${supplyQty} 发 · 占 ${Math.ceil(supplyQty/maxStack)} 格（每格上限 ${maxStack} 发） · 背包 ${used}/${capacity()} 格</div>
+   <div id="ammoQuote" class="ammoQuote">${ammoQuote(selR,supplyQty)}</div>
   </div>
   <div class="payment">首发 ${ammoLine[plannedAmmoTier()-1].name} · 本档已备 ${inBag} 发<b id="ammoTotal">ⓒ ${fmt(cost)}</b></div>
   <button class="primary" id="trade" ${poor?'disabled':''} onclick="buyAmmoRounds(${selR})">${poor?'还差 ⓒ '+fmt(cost-save.money):'按发购买入包 · ⓒ '+fmt(cost)}</button></div>`
@@ -190,7 +193,7 @@ function supply(z='ammo',r=3){
    <div><span>库存可用维修量</span><b>${Math.ceil(pts)} 点 · 背包 ${used}/${capacity()} 格</b></div>
   </div>
   <p>${it.desc}</p>
-  ${damaged&&pts>0?`<button type="button" class="secondary repairNowBtn" onclick="quickRepairVest('supply',${selR})">用库存维修包立即修满护甲（+${Math.ceil(vCap-vest.dur)}）</button>`:''}
+  ${damaged&&pts>0?`<button type="button" class="secondary repairNowBtn" onclick="quickRepairVest('supply',${selR})">用库存维修包修补护甲（+${Math.min(pts,vCap-vest.dur).toFixed(1)}）</button>`:''}
   <div class="payment">单件售价<b>ⓒ ${fmt(it.price)}</b></div>
   <button class="primary" id="trade" ${poor?'disabled':''} onclick="buyRepairKit(${itemIdx},true)">${poor?'还差 ⓒ '+fmt(it.price-save.money):'购买维修包入包 · ⓒ '+fmt(it.price)}</button></div>`
  }else if(isKey){

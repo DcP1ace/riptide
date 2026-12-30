@@ -33,7 +33,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('url'),path=requi
  await ev('const dummy=foes[0];dummy.plate=1;strikePlate(dummy,10,false);injure(dummy,999,false);prepareBox(bags.at(-1))');
  assert(await ev('p.impactInfo.label.includes("破甲")&&bags.at(-1).contents.some(o=>o.gear)'));
  await ev('p.secure.push(makeAmmoStack(4,42));finish(true,"测试");leave()');
- assert(await ev('save.stash.some(o=>o.gear==="ammo"&&o.r===3&&o.count===30)&&save.stash.some(o=>o.gear==="ammo"&&o.r===4&&o.count===42)&&save.stash.some(o=>o.r===5&&o.dur<140)'));
+ assert(await ev('countRoundsIn(save.stash,3)===59&&save.stash.some(o=>o.gear==="ammo"&&o.r===4&&o.count===42)&&save.stash.some(o=>o.r===5&&o.dur<140)'));
  await ev('moveStashToLoadout(save.stash.findIndex(g=>g.gear==="ammo"&&g.r===4));setChamberPen(4)');
  assert(await ev('plannedAmmoTier()===4&&countRoundsIn(save.loadout,4)===42'));
  assert.deepEqual(errors,[]);console.log('PASS: 25 combinations, per-round shop, legacy saves, range, live gear, loot and extraction')

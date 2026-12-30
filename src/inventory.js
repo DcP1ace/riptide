@@ -1,7 +1,7 @@
 let moving=null,selected=null,hovered=null;
 const packOpen=()=>mode==='search'||mode==='bag';
 function feedback(s){if($('hint'))$('hint').textContent=s}
-function gearLabel(z){return {ammo:'主武器弹药',head:'头盔',body:'护甲',ears:'耳机',repair:'护甲维修包'}[z]}
+function gearLabel(z){return {ammo:'主武器弹药',head:'头盔',body:'护甲',ears:'耳机',repair:'护甲维修包',key:'门禁卡'}[z]}
 function origin(it){return ['pack','safe','box',...equipKeys].find(z=>activeItem(z,it))}
 function tileBadge(it,z){
  if(it.id==='rounds')return '<em class="tileMeta">×'+(it.count??MAX_AMMO_STACK)+'发</em>';
@@ -52,7 +52,7 @@ function openLoadout(){
  ${search?'':'<div id="tossZone">拖到此处丢在脚边</div>'}
  </div></div>
  <div class="invFoot"><div class="para"><div class="gradeList">${grades()}</div><p id="hint">拖拽移动 · R / 右键旋转 · ${search?'点击转移，战斗继续':'点击选中物品'}</p></div>
- <div class="total"><small>携带估价</small><b id="packValue"></b></div>
+ <div class="total"><small>本局搜获</small><b id="packValue"></b></div>
  ${search?'<button id="takeAll" class="primary" onclick="takeAll()">全部拾取 <kbd>SPACE</kbd></button>':'<button class="primary" onclick="resume()">继续行动</button>'}
  </div></div>`;
  renderLoadout()
@@ -74,7 +74,7 @@ function renderLoadout(){
  $('armorLabel').textContent=armorLabel();
  paintCells('pack','pockets');paintCells('safe','vault');
  $('packCount').textContent=usedCells(p.bag)+' / '+capacity();
- $('packValue').textContent='ⓒ '+fmt(value(recovered(true)));
+ $('packValue').textContent='ⓒ '+fmt(haul().found);
  $('insured').textContent=usedCells(p.secure)+' / 4 格　ⓒ '+fmt(value(p.secure));
  if(opened){paintCells('box','finds');searchMeters()}
  else $('danger').textContent='生命 '+Math.ceil(p.hp)+'　/　'+timer(480-elapsed);
@@ -112,7 +112,7 @@ function splitAmmoStack(it=selected){
  if(!pos&&z==='safe'){destZ='pack';pos=firstFit(probe,p.bag,dims('pack'))}
  if(!pos)return feedback('没有空闲格子可放置拆分出的弹药');
  it.count-=half;syncAmmoValue(it);
- const piece={...probe,...pos};
+ const piece={...probe,...pos};moveCarried(it,piece,half);
  listOf(destZ).push(piece);selected=piece;syncReserve();
  sound(680,.1,.12,'triangle',520);renderLoadout();
  feedback('已拆分为 '+it.count+' 发 + '+half+' 发')

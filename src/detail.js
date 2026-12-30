@@ -122,7 +122,7 @@ let tx=Math.round(target.x),tz=Math.round(target.z),x=Math.round(e.x),z=Math.rou
 if(!grid.length){for(let j=-57;j<=57;j++)for(let i=-53;i<=53;i++)grid.push(solids.some(b=>b.lo<2&&i>b.l-.42&&i<b.r+.42&&j>b.t-.42&&j<b.b+.42)?1:0)}
 let id=(i,j)=>(j+57)*107+i+53,from=id(x,z),to=id(tx,tz);
 let prev=new Int32Array(grid.length).fill(-1),queue=[from],best=from,score=Infinity;prev[from]=from;
-for(let k=0;k<queue.length&&k<5000;k++){
+for(let k=0;k<queue.length;k++){
 let a=queue[k],dx=a%107-53-tx,dz=Math.floor(a/107)-57-tz,s=dx*dx+dz*dz;
 if(s<score){best=a;score=s}if(a===to)break;
 for(let b of [a-1,a+1,a-107,a+107])if(prev[b]===-1&&!grid[b]&&Math.abs(a%107-b%107)<2){prev[b]=a;queue.push(b)}

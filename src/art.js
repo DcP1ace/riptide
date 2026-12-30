@@ -14,7 +14,7 @@ function sprite(id){
 }
 function inspectCatalog(i){
  const it=fieldItems[i], [w,h]=sizes(it);
- let html='<div class="heroLoot grade'+it.r+'"><div class="displayPedestal">'+itemArt(it)+'</div><div class="specs"><div class="rarityName">◆ '+tiers[it.r][0]+' · '+tiers[it.r][1]+'</div><h2>'+it.name+'</h2><div class="line">常规估价<b>ⓒ '+fmt(it.v)+'</b></div><div class="line">背包占地<b>'+w+' × '+h+' 格</b></div><div class="line">个人保险箱<b>'+(w<=2&&h<=2?'可以放入':'尺寸过大')+'</b></div>'+(it.gear?'<div class="line">'+gearLabel(it.gear)+'<b>'+gearText(it)+'</b></div>':'')+'</div></div>';
+ let html='<div class="heroLoot grade'+it.r+'"><div class="displayPedestal">'+itemArt(it)+'</div><div class="specs"><div class="rarityName">◆ '+tiers[it.r][0]+' · '+tiers[it.r][1]+'</div><h2>'+it.name+'</h2><div class="line">常规估价<b>ⓒ '+fmt(it.v)+'</b></div><div class="line">背包占地<b>'+w+' × '+h+' 格</b></div><div class="line">个人保险箱<b>'+(w<=2&&h<=2?'可以放入':'尺寸过大')+'</b></div>'+(it.gear||it.id==='key'?'<div class="line">'+(it.id==='key'?'通用密钥':gearLabel(it.gear))+'<b>'+gearText(it)+'</b></div>':'')+'</div></div>';
  dialog('物资详情','FIELD INDEX　 /　 '+String(i+1).padStart(2,'0')+' OF '+fieldItems.length,html,(it.r>=4?btn('预览声光','previewRare('+i+')'):'')+btn('上一件','inspectCatalog('+(i+fieldItems.length-1)%fieldItems.length+')')+btn('下一件','inspectCatalog('+(i+1)%fieldItems.length+')')+btn('返回图鉴','backToItems()','primary'))
 }
 let lastShelf=null;

@@ -69,7 +69,7 @@ const traderDefs=[
   perk:'满级特权：商店按发买弹与购买门禁钥匙永久享 9 折优惠',
   quests:[
    {
-    title:'物资筹措',goal:'上交仓库内 2 件蓝色稀有以上（r ≥ 2）搜刮物资',max:2,submitMinR:2,
+    title:'物资筹措',goal:'上交 2 件蓝色及以上战利品（保留密钥）',max:2,submitMinR:2,
     cur:tr=>Math.min(2,tr.submitted[1]),
     rewardText:'ⓒ 8,500 · 炼厂裂解密钥卡 · 便携护甲维修包',
     rewards:['ⓒ 8,500','炼厂裂解密钥卡 (3/3次)','便携护甲维修包'],
@@ -93,7 +93,7 @@ const traderDefs=[
     }
    },
    {
-    title:'赤潮机密',goal:'上交仓库内 1 件金色传说或红色绝密物资（r ≥ 4）',max:1,submitMinR:4,
+    title:'赤潮机密',goal:'上交 1 件金色或红色战利品（保留密钥）',max:1,submitMinR:4,
     cur:tr=>Math.min(1,tr.submitted[1]),
     rewardText:'ⓒ 28,000 · 孤岛地堡最高密钥 · 永久弹药/钥匙 9 折特权',
     rewards:['ⓒ 28,000','孤岛地堡最高密钥 (红卡)','永久特权：弹药与钥匙 9 折'],
@@ -132,7 +132,7 @@ const traderDefs=[
     }
    },
    {
-    title:'绝境专家',goal:'单局成功撤离带出总价值 ≥ ⓒ 25,000',max:25000,
+    title:'绝境专家',goal:'单局撤离带出新搜获物资 ≥ ⓒ 25,000',max:25000,
     cur:tr=>Math.min(25000,tr.bestRaid),
     rewardText:'ⓒ 30,000 · 5级堡垒甲 · 5级赤潮弹 ×60发',
     rewards:['ⓒ 30,000','5级堡垒甲 (140耐久)','5级赤潮弹 ×60发'],
@@ -146,7 +146,7 @@ const traderDefs=[
  }
 ];
 function eligibleTraderItems(minR){
- return save.stash.map((it,idx)=>({it,idx})).filter(({it})=>it&&!it.core&&!it.issued&&!it.gear&&(it.r||1)>=minR).sort((a,b)=>(a.it.v||0)-(b.it.v||0))
+ return save.stash.map((it,idx)=>({it,idx})).filter(({it})=>it&&!it.core&&!it.issued&&!it.gear&&it.id!=='key'&&(it.r||1)>=minR).sort((a,b)=>(a.it.v||0)-(b.it.v||0))
 }
 function traderQuestReadyCount(){
  const tr=ensureTraders();

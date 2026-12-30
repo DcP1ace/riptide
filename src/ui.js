@@ -18,7 +18,7 @@ const guns=[
 {name:'VX-9',type:'冲锋枪',cost:1600,dmg:27,rpm:970,cap:40,zoom:59,kick:.007,load:1.48,armor:75,heal:3},
 {name:'LR-62',type:'精确射手步枪',cost:2800,dmg:88,rpm:270,cap:16,zoom:31,kick:.028,load:2.15,armor:95,heal:3},
 {name:'P-12',type:'手枪',dmg:28,rpm:375,cap:15,zoom:62,kick:.019,load:1.25},
-{name:'SG-12',type:'战术霰弹枪',cost:2200,dmg:16,pellets:8,rpm:210,cap:8,zoom:55,kick:.032,load:2.05,armor:85,heal:3},
+{name:'SG-12',type:'战术霰弹枪',cost:2200,dmg:16,pellets:8,rpm:210,cap:8,zoom:55,kick:.032,load:2.05,armor:95,heal:3},
 {name:'MG-24',type:'轻机枪',cost:3400,dmg:39,rpm:760,cap:65,zoom:48,kick:.014,load:2.85,armor:100,heal:3}];
 function rifle(n){
 if(n===4)return '<svg viewBox="0 0 270 82" fill="#adbdc3" stroke="#172329" stroke-width="1.4"><path d="M8 27h48v13H36L14 58H6z M48 30h26v7H48z M68 22h76v22H94l-7 25-15-1 8-24-12-2z M142 23h88v9h-88z M142 33h80v8h-80z M230 24h18v7h-18z M70 18h148v4H70z"/><path fill="#5d727c" d="M74 26h62v10H74z M150 34h56v6h-56z"/><path fill="#e5563d" d="M84 28h5v8h-5zm8 0h5v8h-5zm8 0h5v8h-5zm8 0h5v8h-5zm8 0h5v8h-5z"/><path fill="#ffd27d" d="M84 34h5v2h-5zm8 0h5v2h-5zm8 0h5v2h-5zm8 0h5v2h-5zm8 0h5v2h-5z"/></svg>';
@@ -29,7 +29,7 @@ const taskDefs=[
 {id:0,num:'01',name:'黑匣回收',base:9000,tag:'核心回收',short:'从中控区带出加密黑匣',desc:'潜入主控核心打开橙色保险箱，带出加密黑匣并撤离。拾取黑匣会惊动两名精锐增援。'},
 {id:1,num:'02',name:'信标架设',base:11500,tag:'电子侦察',short:'激活 2 处战区中继信标',desc:'前往战区两处通讯中继终端按 F 完成信号上传（每处 2 秒），并活着撤离。'},
 {id:2,num:'03',name:'斩首行动',base:13500,tag:'高危猎杀',short:'击倒战区重装指挥官',desc:'定位并消灭由精锐护卫的重装首领，搜刮其战利品并成功撤离。'},
-{id:3,num:'04',name:'样本搜集',base:10500,tag:'高值搜刮',short:'单局带出高估价物资',desc:'单局成功撤离时，背包与保险箱带出的物资总估价达到 ⓒ 12,000（封锁行动 ⓒ 22,000）。'},
+{id:3,num:'04',name:'样本搜集',base:10500,tag:'高值搜刮',short:'单局带出高估价物资',desc:'单局成功撤离时，本局新搜获的物资总估价达到 ⓒ 12,000（封锁行动 ⓒ 22,000）。'},
 {id:4,num:'05',name:'爆破清剿',base:14500,tag:'特种破坏',short:'引爆军火点并击倒 4 名守卫',desc:'在敌方军火囤积点按 F 安放脉冲炸药将其摧毁，并在本局至少击倒 4 名守卫后撤离。'},
 {id:5,num:'06',name:'极速突围',base:12500,tag:'限时突袭',short:'3分30秒内携战利品撤离',desc:'在开局 03:30 内击倒至少 2 名敌人并携带至少 3 件物资完成闪电撤离。'}
 ];
@@ -39,7 +39,7 @@ const fallbackMapMeta=[
 {num:'03',name:'断桥货运站',en:'BROKEN RAILYARD',time:'22:15',summary:'深夜探照灯切割的铁路编组场，坍塌高架断桥横跨装甲货运列车线。',hazard:'夜间照明 · 车厢狭长通道',exits:[{name:'西侧隧道口'},{name:'东站货运月台'}],accent:'#6ec8ff',cardBg:'#111d2d'},
 {num:'04',name:'孤岛雷达站',en:'AEGIS ATOLL',time:'05:50',summary:'破晓海雾中的悬崖军事雷达站，设核心地堡、雷达穹顶与海岸停机坪。',hazard:'开阔射界 · 战壕掩体推进',exits:[{name:'停机坪撤离点'},{name:'南岸快艇点'}],accent:'#65ffcc',cardBg:'#112829'}
 ];
-let save={licenses:[true,false,false,true,false,false],meds:0,operator:0,map:0,task:0,doneTasks:[],loadout:[],chamberPen:1,money:5000,kit:0,difficulty:0,stash:[],wins:0,raids:0,kills:0,best:0,sens:100,vol:48,quality:1,history:[],ready:{},mods:[false,false,false]},key='riptide.local.1',mode='home',messageTimer;
+let save={licenses:[true,false,false,true,false,false],meds:0,operator:0,map:0,task:0,doneTasks:[],loadout:[],chamberPen:null,money:5000,kit:0,difficulty:0,stash:[],wins:0,raids:0,kills:0,best:0,sens:100,vol:48,quality:1,history:[],ready:{},mods:[false,false,false]},key='riptide.local.1',mode='home',messageTimer;
 try{Object.assign(save,JSON.parse(localStorage.getItem(key)))}catch{}
 save.licenses=[true,false,false,true,false,false].map((d,i)=>i===0||i===3?true:Boolean(Array.isArray(save.licenses)&&save.licenses[i]));
 if(![0,1,2,4,5].includes(save.kit))save.kit=0;
@@ -123,7 +123,7 @@ const vest=chosenVest(),vCap=armorCap(vest),damagedVest=vest&&vest.dur<vCap;
 const damagedStash=save.stash.findIndex(g=>g?.gear==='body'&&g.dur<armorCap(g));
 const repairBtn=damagedVest?btn(`修补护甲 (${Math.ceil(vest.dur)}/${vCap})`,'armoryRepairVest(-1)','secondary repairQuick'):damagedStash>=0?btn('修补仓库护甲',`armoryRepairVest(${damagedStash})`,'secondary repairQuick'):'';
 const grid=lo.length?'<div class="itemGrid loadoutTray">'+lo.map((it,idx)=>itemCard(it,'unloadToStash('+idx+')','移回仓库')).join('')+'</div>':'<p class="trayEmpty">暂未携带占格弹药、门禁卡或维修包（默认配发 1 级普通弹备弹；按发购买的弹药、钥匙卡与修甲包将在此占格入局）。</p>';
-return `<div class="trayHead"><h3>下局背包物资　<span>${used} / ${capacity()} 格</span></h3><div class="trayActions">${repairBtn}${btn('门禁钥匙',"supply('key',1)")}${btn('补充弹药 / 修甲包',"supply('ammo')")}</div></div>${grid}`}
+return `<div class="trayHead"><h3>下局背包物资　<span>${used} / ${capacity()} 格</span></h3><div class="trayActions">${repairBtn}${btn('门禁钥匙',"supply('key',"+(save.map+1)+")")}${btn('补充弹药 / 修甲包',"supply('ammo')")}</div></div>${grid}`}
 function unloadToStash(idx){
 if(mode!=='home')return;
 if(typeof moveLoadoutToStash==='function')moveLoadoutToStash(idx);
@@ -151,13 +151,13 @@ if(backToIdx>=0&&save.stash[backToIdx]?.gear==='repair')inspectStashSupply(backT
 toast(res.msg||`护甲已修补 +${Math.ceil(res.gain)}`)}
 function inspectStashSupply(i){
 const it=save.stash[i];if(!it)return;
-const isRepair=it.gear==='repair',isKey=it.gear==='key',vest=chosenVest(),canFix=isRepair&&vest&&vest.dur<armorCap(vest);
+const isRepair=it.gear==='repair',isKey=it.gear==='key'||it.id==='key',vest=chosenVest(),canFix=isRepair&&vest&&vest.dur<armorCap(vest);
 const maxStack=typeof MAX_AMMO_STACK!=='undefined'?MAX_AMMO_STACK:60;
 const copy=isKey?`${gearText(it)}　·　占 ${sizes(it).join(' × ')} 格（可放入 2×2 保险箱）。带入对应战区后靠近机密钥匙房按 F 即可刷卡解锁金红物资室。`:isRepair?`${gearText(it)}　·　占 ${sizes(it).join(' × ')} 格。带入战局后可按 V 修补受损护甲，也可直接在此修补当前护甲。`:`${gearText(it)}　·　占 ${sizes(it).join(' × ')} 格（单格上限 ${maxStack} 发）。带入战局后可按 B 切换不同等级子弹。`;
 dialog(it.name,'SUPPLY',items([it],false,true)+`<p>${copy}</p>`,btn('返回','armory()')+btn('出售　ⓒ '+fmt(it.v),'sell('+i+')')+(canFix?btn(`修补当前护甲 (${Math.ceil(vest.dur)}/${armorCap(vest)})`,`armoryRepairVest(-1,${i})`):'')+btn('带入出战背包','packFromStash('+i+')','primary'))}
 function armory(){
 const armoryGuns=[0,1,2,4,5];
-dialog('出战套装','LOADOUT &nbsp; / &nbsp; ⓒ '+fmt(save.money),'<div class="cards armoryCards">'+armoryGuns.map(i=>{const g=guns[i],vestTier=[1,2,3,1,3,4][i]||3,dmgTxt=g.pellets?g.dmg+'×'+g.pellets:g.dmg;return '<button class="option '+(i===save.kit?'selected':'')+'" onclick="equip('+i+')">'+rifle(i)+'<b>'+g.name+' · '+g.type+'</b><p>伤害 '+dmgTxt+'　弹匣 '+tune(i).cap+'<br>射速 '+g.rpm+' / 分<br>配发 '+vestTier+'级甲 · '+g.armor+'　医疗包 ×'+(g.heal+save.meds)+'</p><div class="armoryFit'+(save.fits[i]?.some(Boolean)?'':' stockFit')+'"><span>'+fitLabel(i)+'</span><small>'+fitSummary(i)+'</small></div><h3>'+(fee(i)?'ⓒ '+fmt(g.cost)+' / 局':i?'永久配发':'免费配发')+'</h3>'+(i===save.kit?'✓ 已装备 · '+fitLabel(i)+'':'选择套装')+'</button>'}).join('')+'</div>'+'<div class="audition">'+guns.map((g,i)=>btn('试听 '+g.name,'audioOn();gunshot(1,0,'+i+')')).join('')+btn('护甲与弹药','supply()')+'</div>'+prepLine()+loadoutTrayMarkup()+'<h3>仓库　'+save.stash.length+' 件</h3>'+items(save.stash,true)+'<p>点击仓库防具可穿戴出战，点击弹药、门禁卡或维修包可装入出战背包（局内按 B 切弹、按 V 修甲、靠近机密钥匙房按 F 刷卡）。每局另配手枪和两枚手雷。</p>',btn('联络人','tradersDialog()')+btn('交易市场','market()')+btn('物资图鉴','showcase(false)')+(save.stash.length?btn('搜索仓库','showcase(true)'):'')+btn('改枪台','bench()')+(save.stash.length?btn('全部出售　ⓒ '+fmt(value(save.stash)),'sell(-1)'):'')+btn('完成','dismiss()','primary'))}
+dialog('出战套装','LOADOUT &nbsp; / &nbsp; ⓒ '+fmt(save.money),'<div class="cards armoryCards">'+armoryGuns.map(i=>{const g=guns[i],vestTier=[1,2,3,1,3,4][i]||3,dmgTxt=g.pellets?g.dmg+'×'+g.pellets:g.dmg;return '<button class="option '+(i===save.kit?'selected':'')+'" onclick="equip('+i+')">'+rifle(i)+'<b>'+g.name+' · '+g.type+'</b><p>伤害 '+dmgTxt+'　弹匣 '+tune(i).cap+'<br>射速 '+g.rpm+' / 分<br>配发 '+vestTier+'级甲 · '+g.armor+'　医疗包 ×'+(g.heal+save.meds)+'</p><div class="armoryFit'+(save.fits[i]?.some(Boolean)?'':' stockFit')+'"><span>'+fitLabel(i)+'</span><small>'+fitSummary(i)+'</small></div><h3>'+(fee(i)?'ⓒ '+fmt(g.cost)+' / 局':i?'永久配发':'免费配发')+'</h3>'+(i===save.kit?'✓ 已装备 · '+fitLabel(i)+'':'选择套装')+'</button>'}).join('')+'</div>'+'<div class="audition">'+guns.map((g,i)=>btn('试听 '+g.name,'audioOn();gunshot(1,0,'+i+')')).join('')+btn('护甲与弹药','supply()')+'</div>'+prepLine()+preflight()+loadoutTrayMarkup()+'<h3>仓库　'+save.stash.length+' 件</h3>'+items(save.stash,true)+'<p>点击仓库防具可穿戴出战，点击弹药、门禁卡或维修包可装入出战背包（局内按 B 切弹、按 V 修甲、靠近机密钥匙房按 F 刷卡）。每局另配手枪和两枚手雷。</p>',btn('联络人','tradersDialog()')+btn('交易市场','market()')+btn('物资图鉴','showcase(false)')+(save.stash.length?btn('搜索仓库','showcase(true)'):'')+btn('改枪台','bench()')+(save.stash.length?btn('全部出售　ⓒ '+fmt(value(save.stash)),'sell(-1)'):'')+btn('完成','dismiss()','primary'))}
 function equip(i){if(!guns[i]||i===3)return;if(save.money<fee(i))return toast('余额不足，可出售仓库物资或完成军械官任务解锁配发权');save.kit=i;persist();homeUI();armory()}
 const value=a=>a.reduce((v,b)=>v+b.v,0);
 function sell(i){let sum=value(i<0?save.stash.splice(0):save.stash.splice(i,1));save.money+=sum;persist();homeUI();armory();toast('出售成功　+ '+fmt(sum))}

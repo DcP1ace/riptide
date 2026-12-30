@@ -27,9 +27,9 @@ let id=p?.taskId||0;
 if(id===0)return [hasCore()?'✓ 黑匣已回收':'◇ 回收黑匣 · 中控箱',hasCore()?green:orange];
 if(id===1){let n=p.uplinks||0;return [n>=2?'✓ 信标 2/2 已激活':'◇ 信标架设 · '+n+' / 2 处',n>=2?green:'#6ee7ff']}
 if(id===2)return [p.bossDown?'✓ 首领已击倒':'◇ 斩首行动 · 猎杀首领',p.bossDown?green:'#ff6d52'];
-if(id===3){let v=value(recovered(true)),need=taskGoalLoot();return [(v>=need?'✓ ':'◇ ')+'样本 ⓒ '+fmt(v)+' / '+fmt(need),v>=need?green:orange]}
+if(id===3){let v=haul().found,need=taskGoalLoot();return [(v>=need?'✓ ':'◇ ')+'样本 ⓒ '+fmt(v)+' / '+fmt(need),v>=need?green:orange]}
 if(id===4){let ok=p.sabotaged&&p.kills>=4;return [ok?'✓ 爆破清剿已达成':'◇ 爆破'+(p.sabotaged?'✓':raidBomb?.armed?'起爆':'0/1')+' · 敌 '+Math.min(4,p.kills)+'/4',ok?green:orange]}
-let cnt=p.bag.length+p.secure.length,ok=elapsed<=210&&p.kills>=2&&cnt>=3;
+let cnt=haul().count,ok=elapsed<=210&&p.kills>=2&&cnt>=3;
 return [elapsed>210?'✕ 极速突围已超时':ok?'✓ 达标 · 剩 '+timer(210-elapsed):'◇ '+timer(210-elapsed)+' · 敌'+Math.min(2,p.kills)+'/2 物'+Math.min(3,cnt)+'/3',elapsed>210?'#ff6248':ok?green:orange]
 }
 function drawSkillHUD(c,W,H,X,Y){
@@ -184,7 +184,7 @@ let repPts=[...p.bag,...p.secure].reduce((n,o)=>n+(o?.gear==='repair'?Math.ceil(
 let armorDamaged=p.gear.body&&p.armor<armorCap(p.gear.body)-.5;
 rect(38,H-116,271,83);rect(38,H-116,4,83,p.hp<33?'#ff6152':green);
 txt('✚  '+Math.ceil(p.hp),56,H-80,25);txt(p.armor?p.gear.body.r+'级甲  '+Math.ceil(p.armor):p.gear.body?'已破甲':'无护甲',184,H-81,16,plateColor);bar(57,H-67,114,6,p.hp/100,green);bar(183,H-67,105,6,p.armor/(armorCap(p.gear.body)||1),plateColor);bar(57,H-48,231,3,p.stamina/100,'#d7e2e7');
-txt('Tab　背包 '+usedCells(p.bag)+'/'+capacity()+' 格　保 '+usedCells(p.secure)+'/4'+'　 ⓒ '+fmt(value(recovered(true))),40,H-131,16);
+txt('Tab　背包 '+usedCells(p.bag)+'/'+capacity()+' 格　保 '+usedCells(p.secure)+'/4'+'　 搜获 ⓒ '+fmt(haul().found),40,H-131,16);
 rect(W-270,H-116,233,83);rect(W-41,H-116,4,83,tiers[round][2]);
 const gunMode=(activeGun().pellets||1)>1?(activeGun().power?activeGun().power+'× ':'')+'霰弹 '+activeGun().pellets+'弹丸':(!weapon&&p.kit===5?(activeGun().power?activeGun().power+'× ':'')+'弹链全自动':activeGun().power?activeGun().power+'× 自动':'全自动');
 txt(activeGun().name,W-252,H-80,22);txt(gunMode,W-252,H-55,13,'#b7cdd5');

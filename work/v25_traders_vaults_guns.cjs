@@ -33,6 +33,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('url'),path=requi
   assert.equal(sgRange.ammo,7);
   assert.equal(sgRange.shots,8);
   assert(sgRange.hits>=2&&sgRange.pelletsOnPaper===sgRange.hits);
+  assert(await ev('practice.lastImpact.hits===practice.hits&&Math.abs(practice.lastImpact.loss-resolvePlate(16*practice.hits,p.pen,practice.grade,95).loss)<1e-6'));
   await press('Tab');
   await wait('mode==="home"&&!practice');
 

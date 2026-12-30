@@ -1,0 +1,28 @@
+.dialog:has(.raidReport){width:min(92vw,62rem);padding:1.5rem 1.85rem}
+.dialog:has(.raidReport) h2{margin-bottom:.3rem}
+.raidReport>small{color:#b1c5cf;font-size:.96rem}
+.haulStats,.contactTrack{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem;margin-top:1rem}
+.haulStats>div,.contactTrack button{background:#071217ab;border:var(--border);padding:.85rem 1rem;position:relative;color:#b9cdd8;font-size:.92rem}
+.haulStats>div:first-child{border-color:#5ce6c06b;background:linear-gradient(125deg,#14554d7d,#122127)}
+.haulStats b{font:700 1.8rem Consolas;display:block;color:#f1f8fa;margin-top:.4rem}
+.haulStats>div:first-child b{color:var(--g)}.haulStats>div:last-child b{color:#ffcb76}
+.contactTrack button{display:flex;gap:.4rem;align-items:center;justify-content:space-between;text-align:left;flex-wrap:wrap}
+.contactTrack button:hover{border-color:var(--accent)}
+.contactTrack b{color:var(--accent)}
+.contactTrack i{height:2px;position:absolute;bottom:0;left:0;background:var(--accent)}
+.raidReport .itemGrid{max-height:30vh;overflow:auto;scrollbar-width:thin;grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr))}
+.dialog:has(.raidReport) .actions{margin-top:1.2rem;flex-wrap:wrap;gap:.6rem}
+@media(max-width:620px){
+ .dialog:has(.raidReport){padding:1rem}
+ .haulStats,.contactTrack{gap:.33rem}
+ .haulStats>div,.contactTrack button{padding:.6rem .4rem;font-size:.82rem}
+ .haulStats b{font-size:1.12rem}
+ .raidReport .itemGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .dialog:has(.raidReport) .actions button{flex:1 1 45%;white-space:nowrap;padding:0 .4rem}
+}
+.preflight{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin:.6rem 0}
+.preflight button{text-align:left;padding:.72rem .9rem;border:var(--border);background:linear-gradient(115deg,#21323c,#0b161d)}
+.preflight button:hover{border-color:var(--o)}
+.preflight small{display:block;color:#a8bac4;font-size:.82rem;margin-bottom:.25rem}
+.preflight b{font-size:.97rem}
+@media(max-width:490px){.preflight button{padding:.45rem}.preflight small{font-size:.78rem}}

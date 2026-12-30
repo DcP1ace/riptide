@@ -28,7 +28,7 @@ const keyLine=[
 ];
 const supplyLines={body:armorLine,head:helmetLine,ammo:ammoLine,repair:repairLine,key:keyLine};
 const asItem=({price,desc,...item})=>item;
-const fieldItems=catalog.concat(gearDefs,...[armorLine,helmetLine,ammoLine,repairLine].flat().filter(it=>it.price&&!gearDefs.some(g=>it.id===g.id&&it.r===g.r)).map(asItem));
+const fieldItems=catalog.concat(gearDefs,...[armorLine,helmetLine,ammoLine,repairLine,keyLine].flat().filter(it=>!gearDefs.some(g=>it.id===g.id&&it.r===g.r)).map(it=>syncAmmoValue(asItem(it))));
 function syncAmmoValue(it){
  if(!it)return it;
  if(it.id==='rounds'||it.gear==='ammo'){
@@ -169,6 +169,12 @@ const armorCap=it=>it?armorLine[it.r-1].dur:0;
 const ammoClass=(n=weapon)=>n?1:p.pen;
 const armorLabel=()=>p.gear.body?p.gear.body.r+'级甲 '+Math.ceil(p.armor)+'/'+armorCap(p.gear.body):'无护甲';
 ensureLoadout();
+// Migrate the old whole-raid ammo slot exactly once, including partially used stacks.
+if(save.ready.ammo){
+ const old=syncAmmoValue(save.ready.ammo);
+ delete save.ready.ammo;
+ if(packLoadoutAmmo(old.r,old.count).packed)save.chamberPen=old.r
+}
 for(const g of [...save.stash,...save.loadout,...Object.values(save.ready)]){
  if(!g)continue;
  if(g.id==='vest'||g.id==='helmet')g.name=supplyLines[g.gear][g.r-1].name;

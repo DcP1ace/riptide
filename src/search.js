@@ -16,10 +16,10 @@ if(b.kind===1)b.contents[0]={name:'加密黑匣',r:4,v:0,core:true,id:'case'};
 b.durations=b.contents.map(it=>it.core?1.25:[0,.62,.81,1.04,1.49,2.04][it.r]+.045*(area(it)-1));
 b.found=0;b.progress=0;b.extra=false}
 function searchBag(){
- if(mode!=='play'||!near||near.used)return;
+ if(mode!=='play'||!near||near.used||near.vaultLoot&&!raidVault?.open)return;
  if(task)return notice('请先完成当前动作');
  opened=near;let b=opened;prepareBox(b);layoutCrate(b);
- mode='search';resetKeys();if(document.pointerLockElement)document.exitPointerLock();
+ mode='search';resetKeys();releaseView();
  b.mesh.scale.y=b.kind===2?.56:.8;
  openLoadout();sound(850,.2,.18,'noise')
 }

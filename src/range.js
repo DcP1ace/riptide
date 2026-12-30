@@ -31,7 +31,8 @@ function registerShot(o,v,d){
  const bull=offset<.17;
  const impact=resolvePlate(p.primary.dmg,p.pen,practice.grade,target.dur);
  target.dur-=impact.wear;
- practice.lastImpact={...impact,dur:target.dur};
+ const prior=practice.volley;
+ practice.lastImpact=practice.volley={loss:(prior?.loss||0)+impact.loss,wear:(prior?.wear||0)+impact.wear,hits:(prior?.hits||0)+1,tag:prior?.tag==='破甲'?'破甲':impact.tag,dur:target.dur};
  practice.hits++;if(bull)practice.heads=(practice.heads||0)+1;
  practice.group=practice.group||[];
  practice.group.push({x:clamp((point.x-target.x)/.71,-1,1),y:clamp((1.62-point.y)/.71,-1,1),bull});
@@ -55,7 +56,7 @@ function swapTrial(){
 function quitTrial(){
  if(!practice)return;
  const {i,s,v}=practice;
- practice=null;resetKeys();leave();document.exitPointerLock?.();bench(i,s,v)
+ practice=null;resetKeys();leave();releaseView();bench(i,s,v)
 }
 function drawRange(c,W,H,rect,txt,bar){
  const {shots,hits,targets,original}=practice,heads=practice.heads||0,grp=practice.group||[],w=p.primary;
@@ -91,7 +92,7 @@ function drawRange(c,W,H,rect,txt,bar){
  });
  txt('爆头 / 十环  '+heads,cx,323,12.5,heads?orange:'#8aa5b1','center');
  txt('按 B 切换清零对比',cx,345,11.5,'#7f9aa6','center');
- const adsMs=Math.round(3000/(w.aimRate||16)),baseMs=Math.round(3000/[16,23,11][p.kit]);
+ const adsMs=Math.round(Math.log(10)*1000/w.aimRate),baseMs=Math.round(Math.log(10)*1000/tune(p.kit,defaultFit()).aimRate);
  const vPct=Math.round((w.vertical??1)*100),hPct=Math.round((w.lateral??1)*100),dPct=Math.round((w.disp??1)*100),cPct=Math.round((w.center??1)*100);
  const rows=[
  ['开镜耗时',adsMs+' ms',adsMs/360,adsMs<baseMs?green:adsMs>baseMs?orange:white],
@@ -108,13 +109,13 @@ function drawRange(c,W,H,rect,txt,bar){
  const tailTag=cPct!==100?' · 回正 '+cPct+'%':Math.round((w.strafe??1)*100)!==100?' · 机动 '+Math.round((w.strafe??1)*100)+'%':'';
  txt(muzTag+tailTag,164,345,12,w.quiet||cPct>100?green:'#9cb7c3');
  c.restore();
- const testGrade=practice.grade,example=resolvePlate(w.dmg,p.pen,testGrade,armorLine[testGrade-1].dur);
+ const testGrade=practice.grade,example=resolvePlate(w.dmg*(w.pellets||1),p.pen,testGrade,armorLine[testGrade-1].dur);
  rect(W-275,119,243,125);
  txt('T　'+p.pen+'级弹',W-254,148,16,tiers[p.pen][2]);
  txt('Y　'+testGrade+'级甲',W-146,148,16,tiers[testGrade][2]);
- txt('满甲首发　伤害 '+example.loss.toFixed(1)+'　磨损 '+example.wear.toFixed(1),W-254,177,14);
+ txt((w.pellets?'全中　伤害 ':'满甲首发　伤害 ')+example.loss.toFixed(1)+'　磨损 '+example.wear.toFixed(1),W-254,177,14);
  const recent=practice.lastImpact;
- txt(recent?(recent.tag||'无甲')+'　伤害 '+recent.loss.toFixed(1)+'　余甲 '+Math.ceil(recent.dur):'命中靶纸可查看剩余耐久',W-254,202,14,recent?green:'#a3c2cf');
+ txt(recent?(w.pellets?recent.hits+'中':recent.tag||'无甲')+'　伤害 '+recent.loss.toFixed(1)+'　余甲 '+Math.ceil(recent.dur):'命中靶纸可查看剩余耐久',W-254,202,14,recent?green:'#a3c2cf');
  txt('T / Y 切换等级　X 重置靶甲',W-254,229,13,'#a3c2cf');
  rect(W-275,30,243,80);txt('B　切换原厂 / 试装',W-254,61,16);txt('Tab　返回改枪台',W-254,91,16);
  rect(33,H-102,295,66);txt('左键射击　右键瞄准　R 换弹',50,H-75,16);txt('不限备弹　·　不消耗港币和装备',50,H-51,14,'#a3c2cf');
