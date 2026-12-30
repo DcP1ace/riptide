@@ -33,12 +33,12 @@ let cnt=haul().count,ok=elapsed<=210&&p.kills>=2&&cnt>=3;
 return [elapsed>210?'✕ 极速突围已超时':ok?'✓ 达标 · 剩 '+timer(210-elapsed):'◇ '+timer(210-elapsed)+' · 敌'+Math.min(2,p.kills)+'/2 物'+Math.min(3,cnt)+'/3',elapsed>210?'#ff6248':ok?green:orange]
 }
 function drawSkillHUD(c,W,H,X,Y){
-if(boosted(2)){
+if(boosted(2)||(p.tacPose||0)>.22){
 c.save();c.translate(X,Y);
-let pulse=.55+.45*Math.sin(elapsed*18);
+let tacOnly=!boosted(2),pulse=.55+.45*Math.sin(elapsed*18),str=tacOnly?(p.tacPose||0)*.55:1;
 for(let i=0;i<18;i++){
-let a=i*Math.PI/9+.14*Math.sin(elapsed*3+i),r1=Math.min(W,H)*(.34+(i%3)*.04),r2=r1+48+(i%2)*28;
-c.strokeStyle='rgba(255,155,80,'+(.14+.14*pulse)+')';c.lineWidth=1.8+(i%2);
+let a=i*Math.PI/9+.14*Math.sin(elapsed*3+i),r1=Math.min(W,H)*(.36+(i%3)*.04),r2=r1+(tacOnly?34:48)+(i%2)*24;
+c.strokeStyle=(tacOnly?'rgba(195,238,255,':'rgba(255,155,80,')+((.11+.13*pulse)*str)+')';c.lineWidth=1.5+(i%2);
 c.beginPath();c.moveTo(Math.cos(a)*r1,Math.sin(a)*r1);c.lineTo(Math.cos(a)*r2,Math.sin(a)*r2);c.stroke()
 }
 c.restore()
@@ -147,10 +147,11 @@ if(e.plate)bar(a.x-(e.boss?31:21),a.y+7,e.boss?62:42,3,e.plate/armorLine[e.grade
 bar(a.x-(e.boss?31:21),a.y,e.boss?62:42,e.boss?5:4,e.hp/e.max,e.boss?'#ffb443':'#ff6d4a')}}
 }
 let curGun=activeGun(),optic=curGun.fit?.[0]||0,dispK=curGun.disp??1;
+const curModel=typeof models!=='undefined'?models[weapon?3:p.kit]:null;
 let bloom=Math.max(0,1-(elapsed-p.lastShot)*3.4)*p.burst*1.4+p.recoil*6.5*(curGun.vertical??1);
 let rawGap=(8.5+p.bob*9.5+(p.y>0?15:0)+bloom)*dispK*(p.crouch?.68:1)*(1-ads*.68);
 p.hudGap=p.hudGap===undefined?rawGap:mix(p.hudGap,rawGap,1-Math.exp(-29*(elapsed-p.gapAt)));p.gapAt=elapsed;
-let spread=p.hudGap,hipFade=clamp(1-ads/.82,0,1),tight=dispK<.92||p.crouch;
+let spread=p.hudGap,hipFade=clamp(1-ads/.82,0,1)*(1-clamp((p.inspect||0)*3,0,1)),tight=dispK<.92||p.crouch;
 scopeOverlay(c,W,H,optic);
 c.save();c.translate(X,Y);
 if(hipFade>.02&&!p.run&&!task){
@@ -162,12 +163,12 @@ if(dispK<.91)stroke(spread,-2.2,spread,2.2,finCol,1.2)
 }
 c.globalAlpha=1
 }
-if(!task&&!p.run){
-let dotAlpha=optic?clamp(1-(ads-.52)/.2,0,1):1;
+if(!task&&!p.run&&(p.inspect||0)<=0){
+let dotAlpha=optic?clamp(1-(ads-.52)/.2,0,1):(curModel?.userData?.isGLB?clamp(1-(ads-.68)/.24,0,1):1);
 if(dotAlpha>.02){
 c.globalAlpha=dotAlpha;
-if(!optic&&ads>.65){c.fillStyle='#ff4a2745';c.beginPath();c.arc(0,0,5.2,0,7);c.fill()}
-c.fillStyle=!optic&&ads>.65?'#ff4a27':white;c.beginPath();c.arc(0,0,!optic&&ads>.65?2.25:1.75,0,7);c.fill();
+if(!optic&&ads>.65&&!curModel?.userData?.isGLB){c.fillStyle='#ff4a2745';c.beginPath();c.arc(0,0,5.2,0,7);c.fill()}
+c.fillStyle=!optic&&ads>.65?'#ff4a27':white;c.beginPath();c.arc(0,0,!optic&&ads>.65?2.05:1.75,0,7);c.fill();
 c.globalAlpha=1
 }
 }
@@ -198,6 +199,8 @@ txt('B 切弹',W-258,H-129,12.5,avail.length>1?green:'#9bb4bf');
 txt(chips,W-48,H-129,12.5,tiers[round][2],'right')
 }
 txt('1 主武器　2 手枪　R 换弹　击倒 '+p.kills,W-39,weapon?H-131:H-157,14.5,white,'right');
+const codState=(p.tacSprint||0)>0?'⚡ 战术冲刺中':(p.inspect||0)>0?'◆ 武器检视中':'I 检视　·　双击Shift / X 战术冲刺';
+txt(codState,W-39,weapon?H-151:H-177,12.5,(p.tacSprint||0)>0||(p.inspect||0)>0?green:'#9cb8c4','right');
 let ready=cooldown(),active=remaining(),skill=ability();let quickY=W<1020?H-185:H-76;
 const quickItems=[
 ['H　医疗 '+p.heals,white],
@@ -217,7 +220,7 @@ rect(X-wBox/2,Y+65,wBox,39);txt('F　'+label,X,Y+91,17,promptNode?(nearNode.kind
 if(extract>0)evacuationHUD(c,X,Y+117,rect,txt);
 else if(task){
 let isSwitch=task?.t==='reload'&&task.toPen&&task.toPen!==p.pen;
-let tLabel=task.t==='heal'?'正在治疗':task.t==='repair'?'正在修补护甲':task.t==='vault'?'正在刷卡解锁机密室':task.t==='uplink'?'正在上传信标信号':task.t==='plant'?'正在安放脉冲炸药':isSwitch?'更换 '+task.toPen+'级弹':'更换弹匣';
+let tLabel=task.t==='heal'?'正在治疗':task.t==='repair'?'正在修补护甲':task.t==='vault'?'正在刷卡解锁机密室':task.t==='uplink'?'正在上传信标信号':task.t==='plant'?'正在安放脉冲炸药':isSwitch?'更换 '+task.toPen+'级弹':task.dry?'空仓换弹上膛':'战术快速换弹';
 let barCol=task?.t==='repair'?'#8fcaff':task?.t==='vault'?'#ffd257':isSwitch?tiers[task.toPen][2]:green;
 rect(X-128,Y+117,256,51);txt(tLabel,X,Y+143,16,white,'center');bar(X-108,Y+154,216,4,1-task.left/task.dur,barCol)
 }

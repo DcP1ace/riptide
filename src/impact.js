@@ -1,5 +1,14 @@
 // All short-lived effects follow the simulation clock and share geometry.
-let starTex,chipMat,caseMat,shardMat,boltMat,flameLight,blastLight,brassGeo,shardSeed=1;
+let starTex,chipMat,caseMat,shardMat,boltMat,flameLight,blastLight,brassGeo,shardSeed=1,gunSmokeSeed=2463534242;
+function nextSmokeRand(){gunSmokeSeed=(Math.imul(gunSmokeSeed,1664525)+1013904223)>>>0;return gunSmokeSeed/4294967296}
+function barrelSmokeWisp(pos,scale=1){
+ if(!save.quality||(!mistTex&&!smokeTex))return;
+ const r1=nextSmokeRand(),r2=nextSmokeRand(),r3=nextSmokeRand();
+ const mat=new T.SpriteMaterial({map:mistTex||smokeTex,color:0xc9d5dc,opacity:.22*scale,transparent:true,rotation:r1*6.283,depthWrite:false});
+ const vel=new V((r2-.5)*.14,.22+r3*.18,(r1-.5)*.14);
+ const m=addFx(new T.Sprite(mat),pos,'burst',.68+r2*.34,{size:.038*scale,alpha:.22*scale,vel,expand:.15*scale});
+ m.scale.setScalar(.038*scale)
+}
 const impactAxis=new V(0,0,1),sparkAxis=new V(0,1,0);
 function initImpact(){
  flameLight=new T.PointLight(0xffad54,0,2.4,2);blastLight=new T.PointLight(0xff7b2e,0,14,1.5);
@@ -88,6 +97,8 @@ function muzzleShot(w){
   if(save.quality)spriteBurst(pos,mistTex,0xe5ddd2,.052,.44,quiet?.12:.46,new V(.08,.14,0),false,.106)
  }
  flameLight.position.copy(pos);flameLight.intensity=quiet?0:2.65;
+ p.barrelHeat=Math.min(1,(p.barrelHeat||0)+((w.pellets||1)>1?.44:.2));
+ if(save.quality&&p.burst>=3&&!(ads>.86&&w.power>=2))barrelSmokeWisp(pos,quiet?.72:1);
  const forward=cam.getWorldDirection(new V());
  if(save.quality){
   const origin=new V(.04,.018,-.109).applyMatrix4(gun.matrixWorld);
@@ -168,15 +179,32 @@ function animateImpact(e,d){
   else{m.quaternion.setFromUnitVectors(sparkAxis,sparkDir.copy(v).normalize());m.scale.set(.017*k,.018*v.length()*k,.017*k)}
  }else if(e.kind==='pressure'){m.scale.setScalar((1-k*k)*e.maxR);m.material.opacity=k*.55}
 }
+function smoothStep01(x){x=clamp(x,0,1);return x*x*(3-2*x)}
+function bellCurve(a,s,e){
+ if(a<=s||a>=e)return 0;
+ const u=(a-s)/(e-s);
+ return Math.sin(Math.PI*u)
+}
+function resetNodePose(node){
+ if(!node?.userData?.homePos)return;
+ node.position.copy(node.userData.homePos);
+ if(node.userData.homeRot)node.rotation.copy(node.userData.homeRot)
+}
 function cycleWeapon(g){
- const u=g.userData;
+ const u=g.userData,idx=u.gunIdx??(weapon?3:p?.kit??0),pistol=idx===3,shotgun=idx===4,lmg=idx===5;
  if(!u.magChecked){
-  u.magChecked=true;const mag=g.getObjectByName('Socket_3')?.children[0];
+  u.magChecked=true;
+  const sockMag=g.getObjectByName('Socket_3')?.children[0]||null;
+  const mag=sockMag||u.animMag||null;
   if(mag){u.mag=mag;u.homePos=mag.position.clone();u.homeRot=mag.rotation.clone()}
+  if(u.animMag&&u.animMag!==mag&&!u.animMag.userData.homePos){u.animMag.userData.homePos=u.animMag.position.clone();u.animMag.userData.homeRot=u.animMag.rotation.clone()}
   const wpn=g.children[0];
   if(wpn){
    u.wpn=wpn;u.wpnHomeZ=wpn.position.z;
-   if(boltMat&&!weapon){
+   if(u.animBolt){
+    if(!u.animBolt.userData.homePos){u.animBolt.userData.homePos=u.animBolt.position.clone();u.animBolt.userData.homeRot=u.animBolt.rotation.clone()}
+    u.bolt=u.animBolt;u.boltHomeZ=u.animBolt.userData.homePos.z
+   }else if(boltMat&&!pistol){
     const bolt=new T.Mesh(geom.box,boltMat);
     bolt.position.set(.024,.02,-.088);bolt.scale.set(.015,.018,.074);
     bolt.castShadow=false;bolt.frustumCulled=false;
@@ -184,13 +212,151 @@ function cycleWeapon(g){
    }
   }
  }
- const rack=task?.t==='reload'?Math.sin(Math.PI*clamp((1-task.left/task.dur-.74)/.22,0,1)):0;
- const blow=Math.max(p?.boltKick||0,rack);
- if(u.wpn)u.wpn.position.z=u.wpnHomeZ+blow*(weapon?.026:.012);
- if(u.bolt)u.bolt.position.z=u.boltHomeZ+blow*.058;
- if(!u.mag)return;
- const a=task?.t==='reload'?clamp(1-task.left/task.dur,0,1):0;
- const k=Math.sin(Math.PI*clamp((a-.12)/.48,0,1));
- u.mag.position.copy(u.homePos);u.mag.rotation.copy(u.homeRot);
- u.mag.position.y-=.26*k;u.mag.position.x-=.118*k;u.mag.rotation.z+=.46*k
+ // 1. True 3D Holographic / Reflex Collimator Parallax on Reticle_3D
+ if(u.reticle3D){
+  const hp=u.reticle3D.userData.homePos||(u.reticle3D.userData.homePos=u.reticle3D.position.clone());
+  const w=typeof activeGun==='function'?activeGun():null;
+  const px=clamp(((p?.swayX||0)*1.45-(p?.sideKick||0)*(p?.recoil||0)*1.15-(p?.vmRoll||0)*.24)*ads,-.0125,.0125);
+  const py=clamp((-(p?.swayY||0)*1.45-((p?.vmPitch||0)*.34+((w?.kick||.012)*(p?.recoil||0)*1.65)))*ads,-.0095,.0095);
+  u.reticle3D.position.set(hp.x+px,hp.y+py,hp.z);
+  u.reticle3D.visible=ads>.08
+ }
+ const isReload=task?.t==='reload',a=isReload?clamp(1-task.left/task.dur,0,1):0,dry=!!task?.dry;
+ const ammoNow=p?.ammo?.[pistol?1:0]??1;
+ // Reset articulated nodes to rest before applying procedural offsets
+ if(u.mag){u.mag.position.copy(u.homePos);u.mag.rotation.copy(u.homeRot)}
+ if(u.animMag&&u.animMag!==u.mag)resetNodePose(u.animMag);
+ resetNodePose(u.animHandle);
+ resetNodePose(u.animShell);
+ if(u.animShell)u.animShell.visible=false;
+ resetNodePose(u.armL);
+ resetNodePose(u.armR);
+
+ // 2. Bolt / Slide / Pump Forend & Charging Handle kinematics
+ const pumpT=shotgun&&p?elapsed-(p.pumpAt??-9):9;
+ const postPump=(!isReload&&shotgun&&pumpT>.045&&pumpT<.26)?Math.sin(Math.PI*(pumpT-.045)/.215):0;
+ const emptyLock=(!shotgun&&!lmg&&ammoNow===0&&(!isReload||(dry&&a<.80)))?1:0;
+ let rackWave=0,handleWave=0;
+ if(isReload){
+  if(shotgun&&dry)rackWave=bellCurve(a,.76,.95);
+  else if(lmg){rackWave=bellCurve(a,.79,.95);handleWave=rackWave}
+  else if(dry){
+   rackWave=a<.80?1:Math.max(0,1-(a-.80)/.05);
+   handleWave=pistol?bellCurve(a,.75,.86):bellCurve(a,.72,.86)
+  }
+ }
+ const boltTravel=shotgun?Math.max(postPump,rackWave):Math.max(p?.boltKick||0,emptyLock,rackWave);
+ const maxBoltZ=pistol?.036:shotgun?.072:lmg?.062:.054;
+ if(u.wpn)u.wpn.position.z=u.wpnHomeZ+(p?.boltKick||0)*(pistol?.022:.011);
+ if(u.bolt){
+  if(u.animBolt)resetNodePose(u.animBolt);
+  u.bolt.position.z=u.boltHomeZ+boltTravel*maxBoltZ
+ }
+ if(u.animHandle){
+  if(pistol)u.animHandle.rotation.x-=handleWave*.35;
+  else u.animHandle.position.z+=handleWave*.048
+ }
+
+ // 3. Multi-Stage COD Reload Choreography (Magazines, Belt-Box, Shells & Split Left Arm)
+ const armL=u.armL;
+ if(isReload){
+  if(shotgun){
+   // SG-12: cradle receiver & feed 3 12ga shells upward through bottom loading gate, then rack pump on dry!
+   const reach=smoothStep01(a/.12)*(1-smoothStep01((a-(dry?.73:.88))/.11));
+   let feedLift=0,feedFwd=0;
+   for(const [s0,s1] of [[.14,.31],[.33,.50],[.52,.69]]){
+    const cyc=bellCurve(a,s0,s1);
+    if(cyc>0){
+     feedLift=cyc;feedFwd=smoothStep01((a-s0)/(s1-s0));
+     if(u.animShell){
+      u.animShell.visible=true;
+      const sh=u.animShell.userData.homePos;
+      u.animShell.position.set(sh.x+.01*(1-feedFwd),sh.y-.075*(1-cyc)+.018*feedFwd,sh.z+.03*(1-feedFwd)-.035*feedFwd)
+     }
+    }
+   }
+   const pumpRack=dry?bellCurve(a,.76,.95):0;
+   if(armL){
+    const hp=armL.userData.homePos,hr=armL.userData.homeRot;
+    armL.position.set(
+     hp.x+.042*reach,
+     hp.y-.095*reach+.062*feedLift,
+     hp.z+.165*reach-.038*feedLift+pumpRack*.072
+    );
+    armL.rotation.set(hr.x-.28*reach+.24*feedLift,hr.y+.18*reach,hr.z-.32*reach)
+   }
+  }else if(lmg){
+   // MG-24: unlatch belt box, seat fresh box, sweep hand across top feed tray, rack side charging handle
+   const pull=a<.34?smoothStep01((a-.08)/.22):a<.56?1-smoothStep01((a-.36)/.18):0;
+   const slap=bellCurve(a,.52,.61);
+   for(const mNode of [u.mag,u.animMag]){
+    if(!mNode)continue;
+    const mh=mNode===u.mag?u.homePos:mNode.userData.homePos,mr=mNode===u.mag?u.homeRot:mNode.userData.homeRot;
+    mNode.position.set(mh.x-.085*pull,mh.y-.27*pull+.012*slap,mh.z+.03*pull);
+    mNode.rotation.set(mr.x,mr.y,mr.z+.36*pull)
+   }
+   const tray=bellCurve(a,.58,.77),traySweep=clamp((a-.58)/.19,0,1);
+   const rack=bellCurve(a,.79,.95);
+   if(armL){
+    const hp=armL.userData.homePos,hr=armL.userData.homeRot;
+    const boxGrab=smoothStep01(a/.10)*(1-smoothStep01((a-.54)/.08));
+    armL.position.set(
+     hp.x-.05*pull+tray*(-.045+.11*traySweep)+rack*.055,
+     hp.y-.08*boxGrab-.21*pull+tray*.135+rack*.04,
+     hp.z+.15*boxGrab+tray*.145+rack*.21
+    );
+    armL.rotation.set(hr.x-.32*pull+tray*.28,hr.y+tray*(.24-.48*traySweep),hr.z-.22*boxGrab+tray*.42)
+   }
+  }else{
+   // Rifles / SMG / DMR (0,1,2) & Pistol (3: P-12)
+   const outEnd=dry?.33:.38,inStart=dry?.36:.41,inEnd=dry?.58:.68;
+   const pull=a<outEnd?smoothStep01((a-.08)/(outEnd-.08)):a<inEnd?1-smoothStep01((a-inStart)/(inEnd-inStart)):0;
+   const seatTap=bellCurve(a,inEnd-.05,inEnd+.06);
+   const dropY=pistol?.23:.29,dropX=pistol?.035:.115;
+   for(const mNode of [u.mag,u.animMag]){
+    if(!mNode)continue;
+    const mh=mNode===u.mag?u.homePos:mNode.userData.homePos,mr=mNode===u.mag?u.homeRot:mNode.userData.homeRot;
+    mNode.position.set(mh.x-dropX*pull,mh.y-dropY*pull+.01*seatTap,mh.z+(pistol?.055:.035)*pull);
+    mNode.rotation.set(mr.x+(pistol?.18:.08)*pull,mr.y,mr.z+(pistol?.16:.44)*pull)
+   }
+   if(armL){
+    const hp=armL.userData.homePos,hr=armL.userData.homeRot;
+    const toMag=smoothStep01(a/.11)*(1-smoothStep01((a-(inEnd+.02))/.10));
+    const slapBolt=dry?bellCurve(a,.66,.87):0;
+    armL.position.set(
+     hp.x+(.038*toMag-.075*pull)+(pistol?.02:.048)*slapBolt,
+     hp.y-(pistol?.055:.075)*toMag-dropY*.86*pull+.016*seatTap+(pistol?.045:.082)*slapBolt,
+     hp.z+(pistol?.065:.165)*toMag+.035*pull+(pistol?.045:.205)*slapBolt
+    );
+    armL.rotation.set(
+     hr.x-.36*pull+.18*slapBolt,
+     hr.y+.14*toMag-.22*slapBolt,
+     hr.z-.26*toMag+.38*slapBolt
+    )
+   }
+  }
+  return
+ }
+
+ // 4. Non-reload Left-Arm Choreography: SG-12 Post-Shot Pump, COD Tac-Sprint One-Handed Drop & Weapon Inspect Cradle
+ if(armL&&p){
+  const hp=armL.userData.homePos,hr=armL.userData.homeRot;
+  const tac=(p.tacPose||0)*(1-ads);
+  const insp=(p.inspect||0)>0?2.45-p.inspect:-1;
+  const inspEnv=insp>=0?smoothStep01(insp/.26)*(1-smoothStep01((insp-2.12)/.31)):0;
+  const inspFlip=insp>=0?smoothStep01((insp-1.08)/.34):0;
+  if(postPump>0||tac>.005||inspEnv>.005){
+   const swing=Math.sin(p.step*1.15)*tac;
+   armL.position.set(
+    hp.x-.085*tac+inspEnv*(.032-.075*inspFlip),
+    hp.y-.255*tac+Math.abs(swing)*.032-inspEnv*(.058+.035*inspFlip),
+    hp.z+postPump*.072+.165*tac+swing*.035+inspEnv*(.115+.03*inspFlip)
+   );
+   armL.rotation.set(
+    hr.x-.46*tac+swing*.18-inspEnv*.22,
+    hr.y+.22*tac+inspEnv*(.26-.44*inspFlip),
+    hr.z-.32*tac+inspEnv*(.28-.52*inspFlip)
+   )
+  }
+ }
 }

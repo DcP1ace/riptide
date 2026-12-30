@@ -201,7 +201,7 @@ flameLight.intensity=blastLight.intensity=0;mirrorLast=lastShade=-1;
 prepareParts();practice=test;syncFieldGun(kit,g.fit);mobGroup.clear();activeMixers.length=0;effects.forEach(clearFx);effects=[];fxGroup.clear();bags=[];foes=[];grenades=[];alerts=[];raidRelays=[];raidBomb=null;raidVault=null;nearNode=null;
 if(skillGroup)skillGroup.visible=false;
 let startPen=plannedAmmoTier();
-p={...start,pen:startPen,issuedPen:startPen,freeReserve:guns[kit].cap*4,safe:true,y:0,eye:1.62,vy:0,hp:100,armor:g.armor,stamina:100,operator:save.operator,skillAt:-100,skillCooldown:0,burst:0,sideKick:0,lastShot:-2,heals:g.heal+save.meds,nades:2,bag:[],kit,yaw:0,pitch:0,primary:g,ammo:[g.cap,15],reserve:[guns[kit].cap*4,60],kills:0,eliteKills:0,bossKills:0,vaultsOpened:0,medOrRepairUsed:0,run:false,step:0,bob:0,crouch:false,swap:.34,recoil:0,fovKick:0,boltKick:0,shellClinks:0,vmPos:0,vmVel:0,vmPitch:0,vmPitchVel:0,vmRoll:0,vmRollVel:0,strafeTilt:0,swayX:0,swayY:0,wasAim:false,mapId:mapIdx,taskId,uplinks:0,bossDown:false,sabotaged:false,skillAnim:null,shieldFlash:0};
+p={...start,pen:startPen,issuedPen:startPen,freeReserve:guns[kit].cap*4,safe:true,y:0,eye:1.62,vy:0,hp:100,armor:g.armor,stamina:100,operator:save.operator,skillAt:-100,skillCooldown:0,burst:0,sideKick:0,lastShot:-2,heals:g.heal+save.meds,nades:2,bag:[],kit,yaw:0,pitch:0,primary:g,ammo:[g.cap,15],reserve:[guns[kit].cap*4,60],kills:0,eliteKills:0,bossKills:0,vaultsOpened:0,medOrRepairUsed:0,run:false,step:0,bob:0,crouch:false,swap:.34,recoil:0,fovKick:0,boltKick:0,shellClinks:0,tacSprint:0,tacPool:2.8,tacPose:0,tacPending:0,tacFromX:false,lastShiftTap:-9,inspect:0,inspectFlip:false,pumpAt:-9,barrelHeat:0,smokeNext:0,vmPos:0,vmVel:0,vmPitch:0,vmPitchVel:0,vmRoll:0,vmRollVel:0,strafeTilt:0,swayX:0,swayY:0,wasAim:false,mapId:mapIdx,taskId,uplinks:0,bossDown:false,sabotaged:false,skillAnim:null,shieldFlash:0};
 if(practice){practice.grade=3;p.gear={};p.secure=[];setupTargets()}else initGear();weapon=elapsed=extract=firing=ads=damageTime=hitTime=foot=0;near=task=null;scanAt=-100;
 if(!practice){
 for(let s of spawns)newBag(s.x,s.z);newBag(core.x,core.z,taskId===0?1:0);if(taskId!==0)bags.at(-1).rich=true;
@@ -229,7 +229,7 @@ mode='play';resetKeys();resize();lock();last=performance.now();cameraTick(0);sou
 notice((practice?'港区试射场':m.name+' · '+getTaskMeta(taskId).name)+'　·　Q '+ability().skill+'　·　M 地图','#8ef5d1')
 }
 function leave(){
-endAirlift();
+endAirlift();if(typeof setVmLights==='function')setVmLights(false);
 mode='home';$('home').hidden=false;$('modal').hidden=view.hidden=hud.hidden=true;homeUI()
 }
 function finish(win,reason){
@@ -269,9 +269,10 @@ if(weapon!==0){weapon=0;p.burst=0;p.recoil=0;p.swap=.18}
 if(rr===p.pen&&p.ammo[0]>0){const m='当前已装填 '+ammoLine[rr-1].name;fromUI?feedback(m):notice(m,tiers[rr][2]);return false}
 if(ammoReserveFor(rr)<=0){const m='背包中暂无 '+ammoLine[rr-1].name;fromUI?feedback(m):notice(m,'#ff866b');return false}
 if(fromUI&&typeof packOpen==='function'&&packOpen())resume();
-let w=p.primary,mag=w.fit?.[3]||0;
-task={t:'reload',toPen:rr,left:w.load,dur:w.load,mag};
-reloadFoley(0,mag);
+let w=p.primary,mag=w.fit?.[3]||0,dur=+(w.load*1.08).toFixed(3);
+p.inspect=0;p.tacSprint=0;
+task={t:'reload',toPen:rr,left:dur,dur,mag,dry:true,gunIdx:p.kit};
+reloadFoley(0,mag,p.kit,true);
 notice('正在换装 '+ammoLine[rr-1].name+'…',tiers[rr][2]);
 return true
 }
@@ -298,12 +299,24 @@ if(skillGroup){skillGroup.visible=true;skillGadgets.forEach((g,i)=>g.visible=i==
 mechanical(.85,0);sound(1350,.18,.18,'noise',1350,.06);mechanical(.7,.22);
 return true
 }
+function startWeaponInspect(){
+if(!p||mode!=='play'||task||shoot||aim||p.run||p.slide>0||p.swap>0||p.skillAnim||ads>.25)return false;
+p.inspect=2.45;p.inspectFlip=false;
+if(typeof inspectFoley==='function')inspectFoley(0);
+return true
+}
 function action(t){
 if(task)return;
-let w=activeGun();
+p.inspect=0;
+let w=activeGun(),gIdx=weapon?3:p.kit;
 if(t==='reload'){
 if(!weapon&&!practice)syncReserve();
-if(p.ammo[weapon]<w.cap&&p.reserve[weapon]>0){let mag=w.fit?.[3]||0;task={t,left:w.load,dur:w.load,mag};reloadFoley(0,mag);return}
+if(p.ammo[weapon]<w.cap&&p.reserve[weapon]>0){
+ let mag=w.fit?.[3]||0,dry=p.ammo[weapon]===0||gIdx===5;
+ let dur=dry&&gIdx!==5?+(w.load*1.12).toFixed(3):w.load;
+ task={t,left:dur,dur,mag,dry,gunIdx:gIdx};
+ reloadFoley(0,mag,gIdx,dry);return
+}
 if(!weapon&&!practice&&p.ammo[0]<w.cap){
 const alt=[1,2,3,4,5].map(k=>((p.pen-1+k)%5)+1).find(r=>r!==p.pen&&ammoReserveFor(r)>0);
 if(alt){switchAmmoTier(alt,false);return}
@@ -313,7 +326,7 @@ if(t==='repair')startArmorRepair()
 }
 function toss(){
 if(!p.nades)return notice('手雷耗尽');if(task||p.swap>0)return notice('动作完成后再投掷');
-p.safe=false;p.nades--;let mesh=ball(fxGroup,0x485032,p.x,p.eye+p.y,p.z,.16,.19,.16),vel=cam.getWorldDirection(new V()).multiplyScalar(17);vel.y+=4.6;
+p.inspect=0;p.safe=false;p.nades--;let mesh=ball(fxGroup,0x485032,p.x,p.eye+p.y,p.z,.16,.19,.16),vel=cam.getWorldDirection(new V()).multiplyScalar(17);vel.y+=4.6;
 grenades.push({mesh,vel,life:1.75});sound(3200,.12,.2,'noise')}
 function tickBomb(d){
 for(let i=grenades.length-1;i>=0;i--){let b=grenades[i],v=b.vel,q=b.mesh.position;v.y-=14*d;
@@ -343,8 +356,8 @@ a[axis]=clamp(a[axis],axis==='x'?-53: -57,axis==='x'?53:57);
 for(let b of solids)if(b.lo<2.8&&a.x>b.l-r&&a.x<b.r+r&&a.z>b.t-r&&a.z<b.b+r){a[axis]=axis==='x'?x:z;break}
 }return Math.hypot(a.x-x,a.z-z)}
 function fire(){
-if(task||firing>0||p.swap>0||p.run||p.slide||p.carry>.16)return;
-p.tap=0;
+if(task||firing>0||p.swap>0||p.run||p.slide||p.carry>.16||(p.tacPose||0)>.18)return;
+p.tap=0;p.inspect=0;p.tacSprint=0;
 let w=activeGun(),muzzle=w.fit?.[1]||0;
 if(!p.ammo[weapon]){
 if(!weapon&&!practice)syncReserve();
@@ -397,6 +410,7 @@ kick=Math.min(kick,1.44-p.pitch);p.pitch+=kick;p.yaw+=side;p.sideKick=side;p.rec
  const kickFov=((nPellets>1?2.35:clamp(.32+w.kick*62,.48,2.15)))*(muzzle===2?.78:1)*(1-ads*.38);
  p.fovKick=clamp((p.fovKick||0)*.42+kickFov,0,3.2);
  p.boltKick=1;
+ if(!weapon&&p.kit===4&&p.ammo[0]>0){p.pumpAt=elapsed;if(typeof pumpFoley==='function')pumpFoley(.55,.065)}
  p.vmPos=Math.min(.066,p.vmPos+.013*punch);
  p.vmPitch=Math.min(.098,p.vmPitch+.017*punch);
  p.vmVel=Math.min(1.65,(p.vmVel||0)+(.42+w.kick*15)*(.6+vScale*.4));
@@ -509,23 +523,51 @@ if(g.children[2])g.children[2].rotation.x=-Math.sin(e.walk)*.49
 }}
 function cameraTick(d){
 let w=activeGun(),wantAim=aim&&!task&&!p.run&&p.swap<=0;
+if(wantAim)p.inspect=0;
 if(wantAim!==!!p.wasAim){
 p.wasAim=wantAim;
 if(d>0){p.vmRollVel=(p.vmRollVel||0)+(wantAim?-.26:.18)/Math.sqrt(w.center??1);if(w.fit?.some(Boolean))sound(wantAim?520:390,.035,.032,'triangle',wantAim?760:280)}
 }
 ads=mix(ads,wantAim?1:0,1-Math.exp(-(w.aimRate??24)*d));
 settleGun(w,d);
-const motion=clamp(save.motion/100,0,1),landing=Math.sin(Math.PI*p.land/.24)*(p.land/.24),run=p.carry*(1-ads),slide=p.skid*(1-ads);
+const motion=clamp(save.motion/100,0,1),landing=Math.sin(Math.PI*p.land/.24)*(p.land/.24),run=p.carry*(1-ads),tac=(p.tacPose||0)*(1-ads),slide=p.skid*(1-ads);
 let swayStab=clamp(((w.disp??1)+(w.lateral??1))*.5,.52,1.15),strafeIn=p.run||p.slide?0:clamp((p.vx*Math.cos(p.yaw)+p.vz*Math.sin(p.yaw))/4.6,-1,1);
 p.strafeTilt=mix(p.strafeTilt||0,strafeIn*.038*(w.strafe??1)*(1-ads*.72),1-Math.exp(-14*d));
 p.swayX=mix(p.swayX||0,0,1-Math.exp(-15*d));p.swayY=mix(p.swayY||0,0,1-Math.exp(-15*d));
-let fovRush=boosted(2)?4.5*(1-ads*.85):0;
+let fovRush=(boosted(2)?4.5*(1-ads*.85):0)+tac*2.6;
 cam.fov=mix(75+(p.rush*5+fovRush)*motion,w.zoom,ads)+(p.fovKick||0)*(.35+.65*motion);cam.updateProjectionMatrix();
 let rollMul=w.fit?.[1]===2?.22:.42*clamp(w.lateral??1,.6,1.2);
-cam.rotation.set(p.pitch,-p.yaw,motion*(Math.sin(p.step)*p.bob*.004*swayStab*(1-ads*.88)+p.sideKick*p.recoil*rollMul-p.strafeTilt*.14+slide*.027),'YXZ');
-cam.position.set(p.x,p.y+p.eye+motion*(Math.sin(p.step*2)*.022*p.bob*mix(1,swayStab*.14,ads)-landing*.076*(1-ads*.65)),p.z);sky.position.copy(cam.position);cam.updateMatrixWorld();
-let index=weapon?3:p.kit;models.forEach((m,i)=>m.visible=index===i&&!(ads>.86&&w.power>=2));
-let magW=[1,.76,1.08,1.36][w.fit?.[3]||0],dip=task?Math.sin(Math.PI*(task.left/task.dur))*(task.t==='reload'?magW:1):0;
+cam.rotation.set(p.pitch,-p.yaw,motion*(Math.sin(p.step)*p.bob*.004*(1+tac*.45)*swayStab*(1-ads*.88)+p.sideKick*p.recoil*rollMul-p.strafeTilt*.14+slide*.027),'YXZ');
+cam.position.set(p.x,p.y+p.eye+motion*(Math.sin(p.step*2)*.022*(1+tac*.38)*p.bob*mix(1,swayStab*.14,ads)-landing*.076*(1-ads*.65)),p.z);sky.position.copy(cam.position);cam.updateMatrixWorld();
+let index=weapon?3:p.kit,curModel=models[index],u=curModel?.userData||{};
+const scopedHide=ads>.86&&w.power>=2;
+models.forEach((m,i)=>m.visible=index===i&&!scopedHide);
+if(typeof setVmLights==='function')setVmLights((mode==='play'||mode==='search')&&!scopedHide&&!airlift);
+let magW=[1,.76,1.08,1.36][w.fit?.[3]||0],isReload=task?.t==='reload';
+let dip=task?Math.sin(Math.PI*(task.left/task.dur))*(isReload?magW*.32:1):0;
+let rlX=0,rlY=0,rlZ=0,rlPitch=0,rlYaw=0,rlRoll=0;
+if(isReload){
+ const ra=clamp(1-task.left/task.dur,0,1),rEnv=smoothStep01(ra/.13)*(1-smoothStep01((ra-.88)/.12));
+ const isSG=index===4,isLMG=index===5,isPis=index===3,rDry=!!task.dry;
+ const seatJolt=bellCurve(ra,isSG?.22:.51,isSG?.68:.63)*(isSG?Math.abs(Math.sin(ra*16))*.5:1);
+ const boltSlap=rDry?bellCurve(ra,.74,.88):0;
+ const traySlap=isLMG?bellCurve(ra,.68,.78):0;
+ rlX=(isPis?-.045:-.03)*rEnv+.018*boltSlap;
+ rlY=(isPis?.038:isSG?.026:.014)*rEnv+.022*seatJolt-.024*traySlap;
+ rlZ=(isPis?.055:.025)*rEnv-.016*boltSlap;
+ rlPitch=(isPis?.24:isSG?.16:isLMG?-.08:.12)*rEnv+.085*seatJolt-.11*traySlap-.06*boltSlap;
+ rlYaw=(isSG?.24:.12)*rEnv-.14*boltSlap;
+ rlRoll=(isSG?.64:isPis?.52:isLMG?.32:.42)*rEnv-(rDry&&!isSG&&!isLMG?.62*boltSlap:0)
+}
+let inX=0,inY=0,inZ=0,inPitch=0,inYaw=0,inRoll=0;
+if((p.inspect||0)>0){
+ const it=2.45-p.inspect;
+ const p1=smoothStep01(it/.26)*(1-smoothStep01((it-.96)/.28));
+ const p2=smoothStep01((it-1.06)/.28)*(1-smoothStep01((it-2.08)/.34));
+ inX=-.085*p1-.045*p2;inY=.072*p1+.054*p2;inZ=.055*p1+.042*p2;
+ inPitch=.22*p1+.14*p2;inYaw=.32*p1-.28*p2;inRoll=.66*p1-.56*p2
+}
+const tacSwing=Math.sin(p.step*1.15)*tac,tacBounce=Math.abs(Math.cos(p.step*1.15))*tac;
 let sk=p.skillAnim,skPose=0,skCant=0,skDrop=0;
 if(sk&&skillGroup){
 let u=clamp(sk.t/sk.dur,0,1),env=u<.22?u/.22:u>.74?(1-u)/.26:1;
@@ -575,27 +617,63 @@ p.vmPitchVel=(p.vmPitchVel||0)+.92;p.vmRollVel=(p.vmRollVel||0)-.36
 }
 }else if(skillGroup)skillGroup.visible=false;
 p.recoil*=Math.exp(-d*([18,25,12,19,14,16][index]||16));
-let autoSight=models[index]?.userData?.sightY;
-let adsY=autoSight!=null?-autoSight:(weapon?-.103:w.fit?.[0]===1?-.153:-.15),bobK=swayStab*mix(1,.08,ads)*motion;
+let autoSight=u.sightY,adsX=-(u.sightX||0);
+let adsY=autoSight!=null?-autoSight:(weapon?-.103:w.fit?.[0]===1?-.153:-.15);
+let adsZ=weapon?-.29:u.has3DReticle&&w.fit?.[0]===1?clamp(-(u.opticZ??-.08)-.285,-.31,-.195):!w.fit?.[0]&&u.isGLB?-.285:-.33;
+let bobK=swayStab*mix(1,.08,ads)*motion;
 weaponGroup.position.set(
-mix(.225,0,ads)+skCant*.16-run*.038+Math.sin(p.step)*p.bob*(.018+run*.014)*bobK+(p.swayX||0)*(1-ads*.86),
-mix(-.23,adsY,ads)-skDrop+Math.cos(p.step*2)*p.bob*.018*bobK+Math.sin(elapsed*1.9)*.003*swayStab*motion*(1-ads*.88)+(p.swayY||0)*(1-ads*.86)-dip*(task?.t==="reload"?.055:.245)-p.swap*.75-run*.065-slide*.032-motion*(landing*.052+p.vy*.004)*(1-ads*.86),
-mix(-.425,-.33,ads)+(p.recoil*([.055,.04,.078,.05,.088,.062][index]||.06)+(p.vmPos||0)*.38)*(1-.38*ads)
+mix(.225,adsX,ads)+skCant*.16+rlX+inX-run*.038+tac*.052+tacSwing*.028+Math.sin(p.step)*p.bob*(.018+run*.014)*bobK+(p.swayX||0)*(1-ads*.86),
+mix(-.23,adsY,ads)-skDrop+rlY+inY+tac*.078-tacBounce*.034+Math.cos(p.step*2)*p.bob*.018*bobK+Math.sin(elapsed*1.9)*.003*swayStab*motion*(1-ads*.88)+(p.swayY||0)*(1-ads*.86)-dip*(isReload?.055:.245)-p.swap*.75-run*.065*(1-tac*.7)-slide*.032-motion*(landing*.052+p.vy*.004)*(1-ads*.86),
+mix(-.425,adsZ,ads)+rlZ+inZ+tac*.036+(p.recoil*([.055,.04,.078,.05,.088,.062][index]||.06)+(p.vmPos||0)*.38)*(1-.38*ads)
 );
 weaponGroup.scale.setScalar(.31);weaponGroup.position.multiplyScalar(.31);
 let adsSteady=1-ads*(w.fit?.[0]===1?.78:.58);
 weaponGroup.rotation.set(
-((.01+.012*(w.vertical??1)+w.kick*2.1)*p.recoil+(p.vmPitch||0)*.28)*adsSteady-dip*(task?.t==="reload"?.14:.56)-skDrop*1.4-run*.24-p.swap-motion*(landing*.083+p.vy*.006)*(1-ads*.9),
-.03*(1-ads)+run*.36-skCant*.38-(p.swayX||0)*1.1*(1-ads*.85),
-.035*(1-ads)+dip*.87+skCant*1.02+run*.20+slide*.25+p.sideKick*p.recoil*(w.fit?.[1]===2?1.8:2.8)-(p.strafeTilt||0)+(p.vmRoll||0)*(1-ads*.65)
+((.01+.012*(w.vertical??1)+w.kick*2.1)*p.recoil+(p.vmPitch||0)*.28)*adsSteady+rlPitch+inPitch+tac*1.16-tacBounce*.12-dip*(isReload?.14:.56)-skDrop*1.4-run*.24*(1-tac)-p.swap-motion*(landing*.083+p.vy*.006)*(1-ads*.9),
+.03*(1-ads)+rlYaw+inYaw+run*.36*(1-tac*.55)+tac*.16+tacSwing*.12-skCant*.38-(p.swayX||0)*1.1*(1-ads*.85),
+.035*(1-ads)+rlRoll+inRoll+dip*.42+skCant*1.02+run*.20*(1-tac*.6)-tac*.26+slide*.25+p.sideKick*p.recoil*(w.fit?.[1]===2?1.8:2.8)-(p.strafeTilt||0)+(p.vmRoll||0)*(1-ads*.65)
 );
-models[index].userData.flare.visible=false;cycleWeapon(models[index]);
+curModel.userData.flare.visible=false;cycleWeapon(curModel);
 }
 function tick(d){
 if(dist(p,start)>3.25)p.safe=false;elapsed+=d;tickAbility(d);if(!practice&&elapsed>=480)return finish(false,'撤离窗口已关闭');
 hitTime-=d;damageTime-=d;p.shieldFlash=Math.max(0,(p.shieldFlash||0)-d);firing=firing>0?firing-d:0;p.swap=Math.max(0,p.swap-d);
-if(p.skillAnim&&(p.skillAnim.t+=d)>=p.skillAnim.dur){p.skillAnim=null;if(skillGroup)skillGroup.visible=false}
-if(task?.t==='reload'){if(!task.insert&&task.left<task.dur*.4){task.insert=true;reloadFoley(1,task.mag||0)}if(!task.bolt&&task.left<task.dur*.13){task.bolt=true;reloadFoley(2,task.mag||0)}}
+if(p.skillAnim){
+ p.inspect=0;
+ if((p.skillAnim.t+=d)>=p.skillAnim.dur){p.skillAnim=null;if(skillGroup)skillGroup.visible=false}
+}
+if(task)p.inspect=0;
+if((p.inspect||0)>0){
+ p.inspect=Math.max(0,p.inspect-d);
+ if(!p.inspectFlip&&2.45-p.inspect>=1.08){p.inspectFlip=true;if(typeof inspectFoley==='function')inspectFoley(1)}
+}
+if((p.barrelHeat||0)>0){
+ p.barrelHeat=Math.max(0,p.barrelHeat-d*.68);
+ if(!shoot&&p.barrelHeat>.34&&elapsed-p.lastShot>.08&&elapsed>(p.smokeNext||0)&&!(ads>.86&&activeGun().power>=2)){
+  p.smokeNext=elapsed+.14;
+  const fl=models[weapon?3:p.kit]?.userData?.flare;
+  if(fl&&typeof barrelSmokeWisp==='function')barrelSmokeWisp(fl.getWorldPosition(new V()),p.barrelHeat*.85)
+ }
+}
+if(task?.t==='reload'){
+ const ra=1-task.left/task.dur,rg=task.gunIdx??(weapon?3:p.kit);
+ if(rg===4){
+  for(const [flag,at] of [['sh1',.24],['sh2',.43],['sh3',.61]]){
+   if(!task[flag]&&ra>=at){task[flag]=true;reloadFoley(3,task.mag||0,4,task.dry);p.vmPitchVel=(p.vmPitchVel||0)+.32;p.vmRollVel=(p.vmRollVel||0)+.18}
+  }
+ }else if(!task.insert&&ra>=(task.dry?.52:.58)){
+  task.insert=true;reloadFoley(1,task.mag||0,rg,task.dry);
+  p.vmPitchVel=(p.vmPitchVel||0)+.48;p.vmPos=Math.max(-.02,(p.vmPos||0)-.012)
+ }
+ if(rg===5&&!task.tray&&ra>=.70){
+  task.tray=true;reloadFoley(4,task.mag||0,5,true);
+  p.vmPitchVel=(p.vmPitchVel||0)-.52;p.vmRollVel=(p.vmRollVel||0)-.22
+ }
+ if(task.dry&&!task.bolt&&ra>=(rg===5?.84:.79)){
+  task.bolt=true;reloadFoley(2,task.mag||0,rg,true);
+  p.vmPos=Math.max(-.03,(p.vmPos||0)-.016);p.vmPitchVel=(p.vmPitchVel||0)-.36
+ }
+}
 if(task?.t==='repair'&&!task.mid&&task.left<1.2){task.mid=true;mechanical(.78);sound(980,.12,.14,'triangle',1420);p.skillAnim={op:3,t:.16,dur:.92,fired:false};if(skillGroup){skillGroup.visible=true;skillGadgets.forEach((g,i)=>g.visible=i===3)}}
 if(task?.t==='vault'&&(!canSwipe(task.node)||(!p.bag.includes(task.card)&&!p.secure.includes(task.card)))){task=null;notice('开锁中断 · 请携带钥匙靠近门禁')}
 if(task&&(task.left-=d)<=0){
@@ -709,15 +787,22 @@ if(mode==='end')return;
 if(mode==='search'){if(k==='Space'){held.add(k);takeAll()}else if(['Escape','Tab','KeyF'].includes(k))resume();else if(k==='KeyP')pause();return}
 if(mode!=='play'){if(['Escape','KeyP','Tab','KeyM'].includes(k))resume();return}
 held.add(k);
+if(k==='ShiftLeft'||k==='ShiftRight'){
+ const gap=elapsed-(p.lastShiftTap??-9);p.lastShiftTap=elapsed;
+ if(gap>=0&&gap<=.36)engageTacSprint(false)
+}
 if(k==='Space')p.jumpBuffer=.105;
 if(k==='KeyC'||k==='ControlLeft'||k==='ControlRight')beginSlide();
+if(k==='KeyI')startWeaponInspect();
 if(practice){if(["KeyT","KeyY","KeyX"].includes(k))resetRangeArmor(k);if(k==="KeyB")swapTrial();if(k==="Tab"||k==="Escape"||k==="KeyP")quitTrial();if(k==="KeyR")action("reload");return}
+if(k==='KeyX')engageTacSprint(true);
 if(k==='KeyP'||k==='Escape')pause();
 if(k==='Tab')pause('bag');if(k==='KeyM')pause('map');
 if(k==='KeyR')action('reload');if(k==='KeyH')action('heal');if(k==='KeyB')cycleAmmoTier();if(k==='KeyV')startArmorRepair();if(k==='KeyQ')useSkill();if(k==='KeyG')toss();if(k==='KeyF')interactF();
 if(k==='Digit1'||k==='Digit2')switchGun(k==='Digit2'?1:0)
 });
 function interactF(){
+if(p)p.inspect=0;
 if(nearNode&&(!near||dist(p,nearNode.node)<=dist(p,near)+.65)){
 if(task)return notice('请先完成当前动作');
 if(nearNode.kind==='vault'){
@@ -741,7 +826,7 @@ return
 if(!task&&near&&!near.used){renderRaid();drawHUD()}
 searchBag()
 }
-function switchGun(w){if(weapon!==w){p.tap=0;weapon=w;task=null;p.burst=0;p.recoil=0;p.swap=.27;mechanical(.63)}}
+function switchGun(w){if(weapon!==w){p.tap=0;p.inspect=0;p.tacSprint=0;weapon=w;task=null;p.burst=0;p.recoil=0;p.swap=.27;mechanical(.63)}}
 addEventListener('keyup',e=>held.delete(e.code));
 view.onwheel=()=>{if(!practice&&mode==='play'&&p.swap<=0)switchGun(1-weapon)};
 view.oncontextmenu=e=>e.preventDefault();

@@ -53,25 +53,64 @@ function gunshot(gain=1,pan=0,preview=null,quiet=null){
  else if(fit?.[1]===1)sound(2840,.048,.045*gain,'sine',2420,.008,pan);
  extraFoley();lowAmmo()
 }
-function reloadFoley(stage,mag=0){
+function reloadFoley(stage,mag=0,gunIdx=-1,dry=true){
+ const g=gunIdx>=0?gunIdx:(typeof weapon!=='undefined'&&weapon?3:typeof p==='object'&&p?p.kit:0);
+ if(stage===3){
+  // SG-12 12ga shell brass-latch feed click
+  sound(1840,.048,.14,'triangle',1120);sound(3280,.032,.09,'sine',2640,.012);sound(240,.055,.13,'sine',110,.008);
+  return
+ }
+ if(stage===4){
+  // MG-24 disintegrating brass belt drape + feed-tray top cover slam
+  for(let k=0;k<4;k++)sound(3420+k*290,.034,.075,'triangle',2280+k*180,k*.026,.12);
+  mechanical(1.15,.11);sound(142,.095,.22,'sine',54,.115);
+  return
+ }
+ if(g===3&&stage===2){
+  // P-12 crisp steel pistol slide release snap
+  sound(2960,.045,.16,'triangle',1740);sound(1420,.055,.15,'sine',620,.01);mechanical(.68,.006);
+  return
+ }
+ if(g===4&&stage===2){
+  pumpFoley(.95);return
+ }
  if(!mag){
- if(stage===0)mechanical(.85);
- else if(stage===1)mechanical(1.3);
- else{mechanical(.75);sound(2180,.14,.3,'noise')}
+ if(stage===0){mechanical(.85);sound(1520,.038,.09,'triangle',880,.012)}
+ else if(stage===1){mechanical(1.3);sound(196,.062,.16,'sine',78,.014)}
+ else if(dry){mechanical(.82);sound(2480,.052,.15,'triangle',1340,.008);sound(2180,.13,.28,'noise')}
  return
  }
  if(mag===1){
  if(stage===0){mechanical(.76);sound(1680,.038,.11,'triangle',920,.01)}
  else if(stage===1){mechanical(1.12);sound(1920,.042,.13,'sine',1180,.014)}
- else{mechanical(.72);sound(2650,.11,.26,'noise');sound(1480,.045,.1,'triangle',860,.018)}
+ else if(dry){mechanical(.76);sound(2650,.11,.26,'noise');sound(1780,.045,.13,'triangle',920,.012)}
  }else if(mag===2){
  if(stage===0)mechanical(.92);
  else if(stage===1){mechanical(1.35);sound(185,.07,.16,'sine',72,.02)}
- else{mechanical(.8);sound(2120,.14,.3,'noise')}
+ else if(dry){mechanical(.84);sound(2360,.05,.14,'triangle',1260,.01);sound(2120,.14,.3,'noise')}
  }else{
  if(stage===0){mechanical(1.05);sound(148,.11,.22,'sine',52,.018)}
  else if(stage===1){mechanical(1.45);sound(126,.13,.26,'triangle',46,.015);sound(940,.065,.12,'sine',610,.05)}
- else{mechanical(.92);sound(1860,.16,.34,'noise');sound(162,.08,.18,'sine',64,.02)}
+ else if(dry){mechanical(.95);sound(1860,.16,.34,'noise');sound(162,.08,.18,'sine',64,.02)}
+ }
+}
+function pumpFoley(level=.82,delay=0){
+ sound(2340,.048,.14*level,'triangle',1180,delay);
+ sound(310,.065,.15*level,'sine',115,delay+.01);
+ sound(2780,.052,.16*level,'triangle',1640,delay+.085);
+ sound(240,.06,.14*level,'sine',96,delay+.092)
+}
+function tacSprintFoley(){
+ sound(210,.095,.12,'triangle',86);
+ sound(1320,.055,.07,'sine',760,.015)
+}
+function inspectFoley(phase=0){
+ if(!phase){
+  sound(420,.075,.085,'triangle',220);
+  sound(1860,.042,.065,'sine',1240,.035)
+ }else{
+  sound(360,.08,.08,'triangle',195);
+  sound(2240,.038,.06,'sine',1580,.03)
  }
 }
 function mechanical(level=1,delay=0){

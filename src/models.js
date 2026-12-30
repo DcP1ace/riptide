@@ -1,33 +1,44 @@
-let models=[],soldierBase,eliteBase,skillGroup,skillGadgets=[],hvtBase,relayBase,bombBase,bulletGeo=new T.SphereGeometry(1,6,4),sparkMat=basic(0xffc462),flashMat=basic(0xffe697),smokeTex,bagsBase;
+let models=[],soldierBase,eliteBase,skillGroup,skillGadgets=[],hvtBase,relayBase,bombBase,vmLights=null,bulletGeo=new T.SphereGeometry(1,6,4),sparkMat=basic(0xffc462),flashMat=basic(0xffe697),smokeTex,bagsBase;
+function rememberNodePose(node){
+ if(node&&!node.userData.homePos){node.userData.homePos=node.position.clone();node.userData.homeRot=node.rotation.clone()}
+ return node
+}
 function gunModel(idx,fit=save.fits[idx],display=false){
 let pistol=idx===3;
 let customWpn=typeof glbBank!=='undefined'?glbBank.customGuns?.[idx]:null;
 let glbWpn=customWpn?customWpn.clone(true):(typeof cloneGLBAsset==='function'?cloneGLBAsset('weapons','Weapon_'+idx):null);
 if(glbWpn){
 let g=new T.Group();g.add(glbWpn);
-let sightY=.105,flashPos=new V(0,.03,-.32);
+let sightX=0,sightY=.105,opticZ=-.08,flashPos=new V(0,.03,-.32),reticle3D=null,has3DReticle=false;
 if(!pistol){
 const meta=mountGLBSockets(g,glbWpn,idx,fit);
-sightY=meta.sightY;flashPos=meta.flashPos
+sightX=meta.sightX||0;sightY=meta.sightY;opticZ=meta.opticZ??-.08;flashPos=meta.flashPos;reticle3D=meta.reticle3D||null;has3DReticle=!!meta.has3DReticle
 }else{
 g.updateMatrixWorld(true);
 const inv=g.matrixWorld.clone().invert();
 let trit=null;glbWpn.traverse(o=>{if(o.isMesh&&/tritium/i.test(o.material?.name||''))trit=o});
 const wb=new T.Box3().setFromObject(trit||glbWpn);
-if(!wb.isEmpty()){wb.applyMatrix4(inv);sightY=trit?(wb.min.y+wb.max.y)*.5:Math.max(.055,wb.max.y-.01);flashPos.set(0,.035,-.19)}
+if(!wb.isEmpty()){wb.applyMatrix4(inv);sightX=(wb.min.x+wb.max.x)*.5;sightY=trit?(wb.min.y+wb.max.y)*.5:Math.max(.055,wb.max.y-.01);flashPos.set(0,.035,-.19)}
 const fSock=typeof findGLBChild==='function'?findGLBChild(glbWpn,'Socket_Flash'):null;
 if(fSock){fSock.getWorldPosition(flashPos);flashPos.applyMatrix4(inv)}
 }
+const findPart=name=>rememberNodePose(typeof findGLBChild==='function'?findGLBChild(glbWpn,name):null);
+const animBolt=findPart('Anim_Bolt'),animHandle=findPart('Anim_Handle'),animMag=findPart('Anim_Mag'),animShell=findPart('Anim_Shell');
 if(!customWpn)stampGun(g,idx);
+let armL=null,armR=null,arms=null;
 if(!display){
-const arms=typeof cloneGLBAsset==='function'?cloneGLBAsset('weapons',pistol?'FPS_Arms_Pistol':'FPS_Arms_Rifle',false):null;
-if(arms)g.add(arms);
+arms=typeof cloneGLBAsset==='function'?cloneGLBAsset('weapons',pistol?'FPS_Arms_Pistol':'FPS_Arms_Rifle',false):null;
+if(arms){
+ g.add(arms);
+ armL=rememberNodePose(typeof findGLBChild==='function'?findGLBChild(arms,'Arm_L'):arms.getObjectByName('Arm_L'));
+ armR=rememberNodePose(typeof findGLBChild==='function'?findGLBChild(arms,'Arm_R'):arms.getObjectByName('Arm_R'))
+}
 g.traverse(o=>{if(o.isMesh){o.castShadow=false;o.frustumCulled=false}})
 }else{
 g.traverse(o=>{if(o.isMesh)o.castShadow=false})
 }
 let flare=piece(g,'cone',flashMat,flashPos.x,flashPos.y,flashPos.z,.118,.27,.118,-Math.PI/2);flare.visible=false;
-g.userData.flare=flare;g.userData.fitted=fit?.join();g.userData.sightY=sightY;g.userData.isGLB=true;
+Object.assign(g.userData,{flare,fitted:fit?.join(),gunIdx:idx,sightX,sightY,opticZ,reticle3D,has3DReticle,animBolt,animHandle,animMag,animShell,arms,armL,armR,isGLB:true});
 return g
 }
 let g=new T.Group(),metal=0x2d363c,black=0x141b20,grey=0x596365,stock=[0x474f50,0x28363d,0x7a7056,0x2f3a3f][idx],len=[.33,.185,.43,.02][idx],end=-.24-len;
@@ -240,8 +251,20 @@ let mesh=new T.Mesh(new T.TorusGeometry(1,.045,8,48),new T.MeshBasicMaterial({co
 mesh.rotation.x=Math.PI/2;mesh.position.set(x,y,z);fxGroup.add(mesh);
 effects.push({mesh,maxR,time:.95,life:.95,ring:true})
 }
+function setVmLights(on){
+ if(!vmLights)return;
+ vmLights.visible=!!on
+}
 function buildModels(){
 models=guns.map((_,i)=>gunModel(i));models.forEach(m=>weaponGroup.add(m));
+if(!vmLights&&cam){
+ vmLights=group(cam);
+ const mk=(hex,intensity,dist,x,y,z)=>{const l=new T.PointLight(hex,intensity,dist,2);l.position.set(x,y,z);vmLights.add(l);return l};
+ mk(0xd8eeff,1.28,.62,-.18,.23,.04);
+ mk(0xfff1de,.92,.64,.22,.13,-.16);
+ mk(0xffb478,.46,.58,0,-.22,-.18);
+ vmLights.visible=false
+}
 skillGroup=group(cam);skillGroup.scale.setScalar(.34);skillGroup.visible=false;
 skillGadgets=[0,1,2,3].map(buildSkillGadget);skillGadgets.forEach(m=>skillGroup.add(m));
 soldierBase=soldier();eliteBase=soldier(true);buildMissionProps();

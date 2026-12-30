@@ -1,6 +1,50 @@
 // Zero-dependency glTF 2.0 binary (.glb) loader, PBR texture decoder, SkeletonUtils.clone & custom GLB importer.
-const glbBank={weapons:null,characters:null,customGuns:{},customParts:{},ready:false};
+const glbBank={weapons:null,characters:null,customGuns:{},customParts:{},customChars:{},ready:false};
 let glbRefreshTimer=null;
+function syncCustomCharAction(cc,want){
+ if(!cc?.mixer||!cc.actions)return;
+ const key=/^(Fall|Death)/.test(want)?'Death':(cc.actions[want]?want:'Idle');
+ if(cc.state===key)return;
+ const next=cc.actions[key]||cc.actions.Idle;
+ if(!next)return;
+ const prev=cc.actions[cc.state];
+ next.reset();
+ if(key==='Death'){next.setLoop(THREE.LoopOnce,1);next.clampWhenFinished=true}
+ else if(key==='Flinch'){next.setLoop(THREE.LoopOnce,1);next.clampWhenFinished=false}
+ else next.setLoop(THREE.LoopRepeat,Infinity);
+ next.enabled=true;next.play();
+ if(prev&&prev!==next)prev.crossFadeTo(next,.14,false);
+ cc.state=key
+}
+function ensureCharMixerHook(){
+ if(typeof THREE==='undefined'||!THREE.AnimationMixer||THREE.AnimationMixer.prototype._rtCharHook)return;
+ const proto=THREE.AnimationMixer.prototype,origUpdate=proto.update,origSetTime=proto.setTime;
+ proto.update=function(dt){
+  const res=origUpdate.call(this,dt);
+  const cc=this._root?.userData?.customChar;
+  if(cc?.mixer&&cc.mixer!==this){
+   const acts=this._actions;
+   if(Array.isArray(acts)){
+    for(let i=acts.length-1;i>=0;i--){
+     const a=acts[i];
+     if(a&&a.isRunning?.()&&a._clip?.name){syncCustomCharAction(cc,a._clip.name);break}
+    }
+   }
+   origUpdate.call(cc.mixer,dt)
+  }
+  return res
+ };
+ if(typeof origSetTime==='function'){
+  proto.setTime=function(t){
+   const res=origSetTime.call(this,t);
+   const cc=this._root?.userData?.customChar;
+   if(cc?.mixer&&cc.mixer!==this)origSetTime.call(cc.mixer,t);
+   return res
+  }
+ }
+ proto._rtCharHook=true
+}
+ensureCharMixerHook();
 function scheduleGLBRefresh(){
  clearTimeout(glbRefreshTimer);
  glbRefreshTimer=setTimeout(()=>{
@@ -8,6 +52,7 @@ function scheduleGLBRefresh(){
   if(typeof studio!=='undefined'&&studio&&typeof mode!=='undefined'&&mode==='home'&&!$('modal')?.hidden){
    if($('rigScene')&&studio.refresh)studio.refresh();else if($('supplyList')?.dataset.side==='mods')studio.refreshStore?.();else studio.paint?.()
   }
+  if(typeof inspection!=='undefined'&&inspection)inspection.dirty=true
  },45)
 }
 function makeFallbackCanvas(hex){
@@ -21,6 +66,7 @@ function b64ToArrayBuffer(b64){
  return out.buffer
 }
 function parseGLB(buffer){
+ ensureCharMixerHook();
  const TR=THREE;
  const raw=buffer instanceof ArrayBuffer?buffer:buffer.buffer.slice(buffer.byteOffset,buffer.byteOffset+buffer.byteLength);
  const dv=new DataView(raw);
@@ -125,37 +171,57 @@ function parseGLB(buffer){
   const m=matIdx!==undefined?gltf.materials?.[matIdx]:null,pbr=m?.pbrMetallicRoughness||{};
   const cf=pbr.baseColorFactor||[1,1,1,1];
   const mrTex=loadTex(pbr.metallicRoughnessTexture,false);
+  const nmTex=loadTex(m?.normalTexture,false,true);
+  const aoTex=loadTex(m?.occlusionTexture,false);
+  const mName=m?.name||'';
+  const metVal=pbr.metallicFactor??(m?1:.15);
+  const rghVal=pbr.roughnessFactor??(m?1:.65);
+  const rClamped=Math.max(0,Math.min(1,rghVal));
+  const mClamped=Math.max(0,Math.min(1,metVal));
+  const isMetal=/METAL|STEEL|BRASS|GOLD|CHROME|ALLOY|IRON|TITAN|BOLT|BARREL|SLIDE|RAIL|PLATE|OPTIC|GLASS|GOGGLE|VISOR|RECEIVER|MUZZLE|SHROUD/i.test(mName)&&!/VEST|CORDURA|BDU|SUIT|CAMO/i.test(mName)||(!mrTex&&mClamped>=.48);
+  const isFabric=/FABRIC|CLOTH|BDU|SUIT|VEST|CORDURA|KEVLAR|BALACLAVA|BACKPACK|STRAP|PUTTY|GLOVE|BOOT|POLYMER|TAC_BLACK|GRIP|STOCK|CAMO|SOFTSHELL|HOOD|RIG|POUCH|BELT|SKIN/i.test(mName)||(!mrTex&&mClamped<.30);
+  // Authentic COD: Modern Warfare ACES HDR IBL response: 0.98..1.24 for metals, 0.56..0.74 for matte tactical fabrics
+  const envInt=isMetal?(mrTex?1.12:(1.24-.26*rClamped)):isFabric?(mrTex?.65:(.74-.18*rClamped)):(.68+.46*mClamped*(1-.32*rClamped));
   const params={
-   name:m?.name||'',
+   name:mName,
    color:new TR.Color(cf[0],cf[1],cf[2]),
    opacity:cf[3]??1,
-   metalness:pbr.metallicFactor??(m?1:.15),
-   roughness:pbr.roughnessFactor??(m?1:.65),
+   metalness:metVal,
+   roughness:rghVal,
    map:loadTex(pbr.baseColorTexture,true),
    roughnessMap:mrTex,
    metalnessMap:mrTex,
-   normalMap:loadTex(m?.normalTexture,false,true),
-   aoMap:loadTex(m?.occlusionTexture,false),
+   normalMap:nmTex,
+   aoMap:aoTex,
    emissive:m?.emissiveFactor?new TR.Color(m.emissiveFactor[0],m.emissiveFactor[1],m.emissiveFactor[2]):new TR.Color(0x000000),
    emissiveMap:loadTex(m?.emissiveTexture,true),
    emissiveIntensity:m?.extensions?.KHR_materials_emissive_strength?.emissiveStrength??1,
    side:m?.doubleSided?TR.DoubleSide:TR.FrontSide,
    vertexColors:!!hasColor,
-   envMapIntensity:1.2
+   envMapIntensity:envInt
   };
-  if(m?.normalTexture?.scale!==undefined)params.normalScale=new TR.Vector2(m.normalTexture.scale,m.normalTexture.scale);
-  if(m?.occlusionTexture?.strength!==undefined)params.aoMapIntensity=m.occlusionTexture.strength;
+  if(nmTex){
+   const ns=m?.normalTexture?.scale??1;
+   params.normalScale=new TR.Vector2(ns,ns)
+  }
+  if(aoTex)params.aoMapIntensity=m?.occlusionTexture?.strength??.88;
   if(m?.alphaMode==='BLEND'){params.transparent=true;params.depthWrite=false}
   else if(m?.alphaMode==='MASK')params.alphaTest=m.alphaCutoff??.5;
-  params.envMapIntensity=.84;
-  if(/MAT_(GUARD|ELITE|BOSS|TAC_BLACK|BALACLAVA|BACKPACK|PELICAN|VAULT|C4|GUNMETAL)/.test(params.name)&&!/GLOW|PATCH|CRIMSON|GOLD|ORANGE/.test(params.name)){
-   params.color.convertSRGBToLinear();params.envMapIntensity=.26;
-  }
   const mat=new TR.MeshStandardMaterial(params);
+  mat.customProgramCacheKey=()=>'cod_pbr_v3';
   mat.onBeforeCompile=sh=>{
    sh.fragmentShader=sh.fragmentShader.replace(
     '#include <aomap_fragment>',
-    '#include <aomap_fragment>\nreflectedLight.directDiffuse*=0.34;\nreflectedLight.indirectDiffuse*=0.36;'
+    `#include <aomap_fragment>
+    #ifdef USE_AOMAP
+     reflectedLight.directDiffuse*=mix(1.0,ambientOcclusion,0.36);
+     reflectedLight.directSpecular*=mix(1.0,ambientOcclusion,0.24);
+    #endif
+    {
+     float codNdotV=saturate(dot(geometry.normal,geometry.viewDir));
+     float codRim=pow(1.0-codNdotV,3.8)*(1.0-0.52*material.roughness)*mix(0.08,0.22,metalnessFactor);
+     reflectedLight.indirectSpecular+=(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse+vec3(0.05,0.07,0.09))*codRim;
+    }`
    )
   };
   matCache.set(key,mat);return mat
@@ -167,7 +233,12 @@ function parseGLB(buffer){
   if(at.TEXCOORD_0!==undefined)geo.setAttribute('uv',new TR.Float32BufferAttribute(Float32Array.from(readAccessor(at.TEXCOORD_0)),2));
   if(at.TEXCOORD_1!==undefined)geo.setAttribute('uv2',new TR.Float32BufferAttribute(Float32Array.from(readAccessor(at.TEXCOORD_1)),2));
   else if(at.TEXCOORD_0!==undefined&&gltf.materials?.[prim.material]?.occlusionTexture)geo.setAttribute('uv2',geo.getAttribute('uv'));
-  if(at.TANGENT!==undefined)geo.setAttribute('tangent',new TR.Float32BufferAttribute(Float32Array.from(readAccessor(at.TANGENT)),4));
+  let hasValidTangent=false;
+  if(at.TANGENT!==undefined){
+   const tArr=Float32Array.from(readAccessor(at.TANGENT));
+   geo.setAttribute('tangent',new TR.Float32BufferAttribute(tArr,4));
+   hasValidTangent=tArr.length>0
+  }
   let hasColor=false;
   if(at.COLOR_0!==undefined){
    const cAcc=gltf.accessors[at.COLOR_0],item=TSIZE[cAcc.type];
@@ -197,6 +268,7 @@ function parseGLB(buffer){
   if(!geo.getAttribute('normal'))geo.computeVertexNormals();
   geo.computeBoundingBox();geo.computeBoundingSphere();
   const mat=buildMat(prim.material,hasColor);
+  if(hasValidTangent&&mat.normalMap)mat.vertexTangents=true;
   const mesh=isSkinned?new TR.SkinnedMesh(geo,mat):new TR.Mesh(geo,mat);
   mesh.name=name;mesh.castShadow=mesh.receiveShadow=true;
   if(isSkinned)mesh.frustumCulled=false;
@@ -309,6 +381,151 @@ function findGLBChild(root,name){
  root.traverse(o=>{if(!hit&&o.name===name)hit=o});
  return hit
 }
+function isLikelyCharacterGLB(parsed){
+ if(!parsed)return false;
+ if(parsed.byName.has('Char_Rig'))return true;
+ let hasHumanoidBone=false,hasWeaponSocket=false;
+ parsed.nodes.forEach(n=>{
+  const nm=n.name||'';
+  if(/^Socket_[0-4]$|^Weapon_\d|^Part_\d/.test(nm))hasWeaponSocket=true;
+  if(/^(mixamorig:?|Bip01_|DEF-)?(Hips|Pelvis|Spine|Chest|Neck|Head|UpperLeg|Thigh|Foot)/i.test(nm))hasHumanoidBone=true;
+  if(n.userData?.riptideKind==='character')hasHumanoidBone=true;
+  if(n.userData?.riptideKind==='weapon')hasWeaponSocket=true
+ });
+ return hasHumanoidBone&&!hasWeaponSocket
+}
+function buildCustomCharTemplate(parsed,tier){
+ const TR=THREE;
+ let subject=parsed.root;
+ if(parsed.byName.has('Char_Rig')){
+  subject=cloneSkinned(parsed.byName.get('Char_Rig'));
+  const variants=['Mesh_Guard','Mesh_Elite','Mesh_Boss'],want=variants[tier]||variants[0];
+  let hasVar=false;subject.traverse(o=>{if(variants.includes(o.name))hasVar=true});
+  if(hasVar)subject.traverse(o=>{if(variants.includes(o.name)){const show=o.name===want;o.visible=show;o.traverse(c=>{c.visible=show})}})
+ }else{
+  // Strip unrelated Prop_* world nodes if present at root
+  const keep=subject.children.filter(c=>!/^Prop_/.test(c.name||''));
+  if(keep.length&&keep.length<subject.children.length){
+   const sub=new TR.Group();keep.forEach(c=>sub.add(c));subject=sub
+  }
+ }
+ subject.updateMatrixWorld(true);
+ // Detect whether character faces +Z (standard glTF/Mixamo) or already -Z (Riptide Char_Rig / convert_custom_model)
+ let needFlipZ=false,markedNegZ=false,toeZ=null,ankleZ=null,noseZ=null,headZ=null;
+ const wp=new TR.Vector3();
+ subject.traverse(o=>{
+  const nm=o.name||'';
+  if(o.userData?.riptideForward==='-Z'||nm==='Weapon_Bone'||nm==='Char_Rig')markedNegZ=true;
+  if(o.isBone){
+   o.getWorldPosition(wp);
+   if(/toe|foot/i.test(nm)&&!/leg|calf|shin/i.test(nm))toeZ=toeZ===null?wp.z:(toeZ+wp.z)*.5;
+   if(/ankle|lowerleg|calf|shin/i.test(nm))ankleZ=ankleZ===null?wp.z:(ankleZ+wp.z)*.5;
+   if(/nose|jaw|chin|eye/i.test(nm))noseZ=noseZ===null?wp.z:(noseZ+wp.z)*.5;
+   if(/^head$/i.test(nm)||/mixamorig:?head$/i.test(nm))headZ=wp.z
+  }
+ });
+ if(!markedNegZ){
+  if(toeZ!==null&&ankleZ!==null&&toeZ>ankleZ+.025)needFlipZ=true;
+  else if(noseZ!==null&&headZ!==null&&noseZ>headZ+.015)needFlipZ=true
+ }
+ const orient=new TR.Group();
+ if(needFlipZ)orient.rotation.y=Math.PI;
+ orient.add(subject);
+ orient.updateMatrixWorld(true);
+ const box=new TR.Box3();
+ orient.traverse(o=>{
+  if(!o.isMesh||!o.visible)return;
+  let vis=true,p=o.parent;while(p){if(!p.visible){vis=false;break}p=p.parent}
+  if(!vis)return;
+  if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();
+  if(o.geometry.boundingBox){
+   const b=o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld);
+   box.union(b)
+  }
+ });
+ if(box.isEmpty())box.setFromObject(orient);
+ const sz=box.getSize(new TR.Vector3()),ctr=box.getCenter(new TR.Vector3());
+ const rawH=sz.y>1e-4?sz.y:(Math.max(sz.x,sz.y,sz.z)||1);
+ const scale=1.82/rawH;
+ const holder=new TR.Group();holder.name='CustomCharTemplate_'+tier;
+ const norm=new TR.Group();norm.name='CustomCharNorm';
+ norm.scale.setScalar(scale);
+ norm.position.set(-ctr.x*scale,-box.min.y*scale,-ctr.z*scale);
+ norm.add(orient);
+ holder.add(norm);
+ holder.updateMatrixWorld(true);
+ let hasSkin=false;holder.traverse(o=>{if(o.isSkinnedMesh){hasSkin=true;o.frustumCulled=false}});
+ holder.userData={
+  isCustomChar:true,
+  tier,
+  hasSkin,
+  animations:parsed.animations||[],
+  height:1.82
+ };
+ return holder
+}
+function instantiateCustomCharacter(tier,hostRig){
+ ensureCharMixerHook();
+ const TR=THREE,tpl=glbBank.customChars?.[tier];
+ if(!tpl||!hostRig)return null;
+ const inst=tpl.userData?.hasSkin?cloneSkinned(tpl):tpl.clone(true);
+ inst.name='CustomCharVisual';
+ inst.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;if(o.isSkinnedMesh)o.frustumCulled=false}});
+ const clips=tpl.userData?.animations||[];
+ if(clips.length>0){
+  const subMixer=new TR.AnimationMixer(inst);
+  const pick=re=>clips.find(c=>re.test(c.name||''))||null;
+  const idleClip=pick(/idle|stand|wait|breath|ready/i)||clips[0];
+  const walkClip=pick(/walk|patrol|move|march|stride/i)||pick(/run|jog/i)||idleClip;
+  const runClip=pick(/run|sprint|jog|charge|dash/i)||walkClip;
+  const aimClip=pick(/aim|shoot|fire|combat|ads|attack/i)||idleClip;
+  const flinchClip=pick(/flinch|hit|hurt|damage|stagger|react/i)||aimClip;
+  const deathClip=pick(/death|die|dead|fall|down|ko|collapse/i)||flinchClip;
+  const map={Idle:idleClip,Walk:walkClip,Run:runClip,Aim:aimClip,Flinch:flinchClip,Death:deathClip};
+  const actions={};
+  for(const [k,cl] of Object.entries(map)){
+   if(!cl)continue;
+   const act=subMixer.clipAction(cl);
+   if(k==='Death'){act.setLoop(TR.LoopOnce,1);act.clampWhenFinished=true}
+   else if(k==='Flinch'){act.setLoop(TR.LoopOnce,1);act.clampWhenFinished=false}
+   else act.setLoop(TR.LoopRepeat,Infinity);
+   actions[k]=act
+  }
+  hostRig.add(inst);
+  const cc={root:inst,mixer:subMixer,actions,state:''};
+  hostRig.userData.customChar=cc;
+  syncCustomCharAction(cc,'Idle');
+  subMixer.update(.001);
+  return inst
+ }
+ // Fallback for static / un-animated custom character GLBs: attach cleanly in bind space to Char_Rig Hips / Chest
+ hostRig.updateMatrixWorld(true);
+ const anchor=hostRig.getObjectByName('Hips')||hostRig.getObjectByName('Chest')||hostRig;
+ if(anchor!==hostRig)inst.applyMatrix4(anchor.matrixWorld.clone().invert());
+ anchor.add(inst);
+ hostRig.userData.customChar={root:inst,mixer:null,actions:null,state:'Static',anchor:anchor.name};
+ return inst
+}
+function hotSwapRaidCustomChars(tier){
+ if(typeof foes==='undefined'||!Array.isArray(foes)||!foes.length||typeof buildRiggedEnemy!=='function')return;
+ for(const e of foes){
+  const eTier=e.boss?2:e.strong?1:0;
+  if(tier!==null&&tier!==undefined&&eTier!==tier)continue;
+  if(e.hp<=0)continue;
+  const parent=e.mesh?.parent;if(!parent)continue;
+  const pos=e.mesh.position.clone(),rotY=e.mesh.rotation.y;
+  const idx=typeof activeMixers!=='undefined'?activeMixers.indexOf(e.mixer):-1;
+  if(idx>=0)activeMixers.splice(idx,1);
+  e.mesh.traverse(o=>o.skeleton?.dispose());
+  parent.remove(e.mesh);
+  const rigged=buildRiggedEnemy(e.strong,e.boss);
+  if(rigged){
+   rigged.mesh.position.copy(pos);rigged.mesh.rotation.y=rotY;
+   parent.add(rigged.mesh);
+   e.mesh=rigged.mesh;e.mixer=rigged.mixer;e.actions=rigged.actions;e.animState=rigged.animState;e.detailed=-1
+  }
+ }
+}
 function refreshAllGLBModels(){
  glbBank.ready=!!(glbBank.weapons||glbBank.characters);
  if(typeof thumbs!=='undefined')thumbs.clear();
@@ -320,9 +537,10 @@ function refreshAllGLBModels(){
  }
  if(typeof studio!=='undefined'&&studio?.paint)studio.paint();
  if(typeof mode!=='undefined'&&mode==='home'&&typeof $==='function'&&!$('modal')?.hidden&&$('rigScene')&&typeof bench==='function'){
-  const gBtn=document.querySelector('[data-gun].on,[data-gun].sel'),mBtn=document.querySelector('[data-mount].on,[data-mount].sel'),cBtn=document.querySelector('[data-choice].on,[data-choice].sel');
+  const gBtn=document.querySelector('[data-gun].on,[data-gun].sel,[data-gun].current'),mBtn=document.querySelector('[data-mount].on,[data-mount].sel,.chosenMount'),cBtn=document.querySelector('[data-choice].on,[data-choice].sel,.focusMod');
   if(gBtn)bench(+gBtn.dataset.gun,mBtn?+mBtn.dataset.mount:0,cBtn?+cBtn.dataset.choice:undefined)
  }
+ if(typeof inspection!=='undefined'&&inspection&&typeof refreshInspectionActors==='function')refreshInspectionActors()
 }
 function bootGLBAssets(){
  try{
@@ -351,22 +569,47 @@ window.importCustomGLB=async function(input,target=null,slotArg=null,choiceArg=n
   const buf=input instanceof ArrayBuffer?input:ArrayBuffer.isView(input)?input.buffer.slice(input.byteOffset,input.byteOffset+input.byteLength):typeof input?.arrayBuffer==='function'?await input.arrayBuffer():null;
   if(!buf)throw Error('未读取到有效的 GLB 二进制数据');
   const parsed=parseGLB(buf);
-  let gunIdx=typeof save!=='undefined'?save.kit:0,slotIdx=slotArg,choiceIdx=choiceArg,asPart=false;
+  let gunIdx=typeof save!=='undefined'?save.kit:0,slotIdx=slotArg,choiceIdx=choiceArg,asPart=false,asChar=false;
+  let charTier=typeof inspection!=='undefined'&&inspection?inspection.tier:1;
   if(typeof target==='number')gunIdx=target;
   else if(typeof target==='string'){
    const low=target.toLowerCase();
-   if(low.startsWith('part')){const m=low.match(/(\d+)_(\d+)/);if(m){slotIdx=+m[1];choiceIdx=+m[2];asPart=true}}
+   if(low==='auto'){asChar=isLikelyCharacterGLB(parsed)}
+   else if(/^(char|actor|operator|enemy|foe|tier)/.test(low)){
+    asChar=true;const m=low.match(/([0-2])/);if(m)charTier=+m[1]
+   }else if(low.startsWith('part')){const m=low.match(/(\d+)_(\d+)/);if(m){slotIdx=+m[1];choiceIdx=+m[2];asPart=true}}
    else if(low.startsWith('weapon_')||low.startsWith('gun')){const m=low.match(/(\d+)/);if(m)gunIdx=+m[1]}
   }else if(target&&typeof target==='object'){
-   gunIdx=target.gun??target.gunIdx??target.i??gunIdx;
-   slotIdx=target.slot??target.slotIdx??target.s??slotIdx;
-   choiceIdx=target.choice??target.v??choiceIdx;
+   const tType=String(target.type||target.kind||'').toLowerCase();
    const nm=String(target.name||'');
-   if(target.type==='part'||target.asPart||/^(part_|optic|scope|sight|muzzle|silencer|suppressor|grip|mag|drum|stock)/i.test(nm))asPart=true
+   if(tType==='character'||tType==='char'||tType==='actor'||tType==='operator'||target.asChar||target.character||target.tier!==undefined||target.charTier!==undefined){
+    asChar=true;
+    charTier=target.tier??target.charTier??charTier
+   }else if(tType==='auto'){
+    asChar=isLikelyCharacterGLB(parsed)
+   }else{
+    gunIdx=target.gun??target.gunIdx??target.i??gunIdx;
+    slotIdx=target.slot??target.slotIdx??target.s??slotIdx;
+    choiceIdx=target.choice??target.v??choiceIdx;
+    if(tType==='part'||target.asPart||/^(part_|optic|scope|sight|muzzle|silencer|suppressor|grip|mag|drum|stock)/i.test(nm))asPart=true
+   }
+  }else if(target===null&&typeof mode!=='undefined'&&mode==='inspect'){
+   asChar=true
+  }
+  if(asChar){
+   const tier=Math.max(0,Math.min(2,Number.isFinite(+charTier)?Math.trunc(+charTier):1));
+   const charHolder=buildCustomCharTemplate(parsed,tier);
+   glbBank.customChars[tier]=charHolder;
+   if(typeof kitCache!=='undefined'&&kitCache?.delete)kitCache.delete(tier);
+   hotSwapRaidCustomChars(tier);
+   refreshAllGLBModels();
+   const tierLabel=['港区守卫','中控精锐','重装首领'][tier]||('Tier '+tier);
+   if(typeof toast==='function')toast('✓ 已载入自定义角色 GLB（'+tierLabel+' · 1.82m）');
+   return charHolder
   }
   const model=parsed.root;model.updateMatrixWorld(true);
   const box=new TR.Box3().setFromObject(model),sz=box.getSize(new TR.Vector3()),ctr=box.getCenter(new TR.Vector3());
-  const maxDim=Math.max(sz.x,sz.y,sz.z)||1,goal=asPart?.19:[.68,.5,.84,.23][gunIdx]||.68;
+  const maxDim=Math.max(sz.x,sz.y,sz.z)||1,goal=asPart?.19:[.68,.5,.84,.23,.82,.94][gunIdx]||.68;
   const holder=new TR.Group(),norm=new TR.Group();
   model.position.sub(ctr);norm.add(model);
   if(maxDim>goal*1.85||maxDim<goal*.32)norm.scale.setScalar(goal/maxDim);
@@ -388,9 +631,32 @@ window.importCustomGLB=async function(input,target=null,slotArg=null,choiceArg=n
   return null
  }
 };
+window.resetCustomCharGLB=function(tier=null){
+ if(tier===null||tier===undefined){
+  glbBank.customChars={};
+  if(typeof kitCache!=='undefined'&&kitCache?.clear)kitCache.clear();
+  hotSwapRaidCustomChars(null)
+ }else{
+  const k=Math.max(0,Math.min(2,Math.trunc(+tier)||0));
+  delete glbBank.customChars[k];
+  if(typeof kitCache!=='undefined'&&kitCache?.delete)kitCache.delete(k);
+  hotSwapRaidCustomChars(k)
+ }
+ refreshAllGLBModels();
+ if(typeof toast==='function')toast('已恢复默认战术干员角色模型')
+};
 window.pickCustomGLB=function(gunIdx=typeof save!=='undefined'?save.kit:0,slotIdx=null,choiceIdx=null){
  const inp=document.createElement('input');
  inp.type='file';inp.accept='.glb,.gltf,model/gltf-binary';
- inp.onchange=async()=>{if(inp.files?.[0])await window.importCustomGLB(inp.files[0],{gun:gunIdx,slot:slotIdx,choice:choiceIdx})};
+ let opts={gun:gunIdx,slot:slotIdx,choice:choiceIdx};
+ if(gunIdx&&typeof gunIdx==='object')opts=gunIdx;
+ else if(typeof gunIdx==='string'&&/^(char|actor|operator|tier|auto)/i.test(gunIdx))opts=gunIdx;
+ else if(typeof mode!=='undefined'&&mode==='inspect'&&slotIdx===null&&choiceIdx===null&&arguments.length===0){
+  opts={type:'character',tier:typeof inspection!=='undefined'&&inspection?inspection.tier:1}
+ }
+ inp.onchange=async()=>{if(inp.files?.[0])await window.importCustomGLB(inp.files[0],opts)};
  inp.click()
+};
+window.pickCustomCharGLB=function(tier=typeof inspection!=='undefined'&&inspection?inspection.tier:1){
+ return window.pickCustomGLB({type:'character',tier})
 };

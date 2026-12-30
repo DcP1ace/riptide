@@ -112,16 +112,27 @@ function mountGLBSockets(root,wpn,idx,fit){
  }
  root.updateMatrixWorld(true);
  const inv=root.matrixWorld.clone().invert();
- let sightY=.134;
+ let sightX=0,sightY=.134,opticZ=-.08,reticle3D=null;
  if(opticNode){
-  let aimPrim=null;
+  reticle3D=typeof findGLBChild==='function'?findGLBChild(opticNode,'Reticle_3D'):null;
+  if(!reticle3D)opticNode.traverse(o=>{if(!reticle3D&&/reticle_3d/i.test(o.name||''))reticle3D=o});
   opticNode.traverse(o=>{
-   if(o.isMesh&&/reticle|tritium|optic_glass/i.test(o.material?.name||'')&&(!aimPrim||/reticle|tritium/i.test(o.material?.name||'')))aimPrim=o
+   if(!o.isMesh)return;
+   const mName=o.material?.name||'';
+   if(/optic_glass/i.test(mName)){o.material.depthWrite=false;o.renderOrder=10}
+   if(o===reticle3D||/reticle/i.test(mName)){o.material.depthWrite=false;o.renderOrder=12}
+  });
+  if(reticle3D)reticle3D.userData.homePos=reticle3D.position.clone();
+  let aimPrim=reticle3D;
+  if(!aimPrim)opticNode.traverse(o=>{
+   if(o.isMesh&&/reticle|tritium|optic_glass/i.test((o.name||'')+' '+(o.material?.name||''))&&(!aimPrim||/reticle|tritium/i.test((o.name||'')+' '+(o.material?.name||''))))aimPrim=o
   });
   const targetObj=aimPrim||opticNode,ob=new T.Box3().setFromObject(targetObj);
   if(!ob.isEmpty()){
    ob.applyMatrix4(inv);
-   sightY=aimPrim?(ob.min.y+ob.max.y)*.5:ob.min.y+(ob.max.y-ob.min.y)*(fit[0]===1?.54:.6)
+   sightX=(ob.min.x+ob.max.x)*.5;
+   sightY=aimPrim?(ob.min.y+ob.max.y)*.5:ob.min.y+(ob.max.y-ob.min.y)*(fit[0]===1?.54:.6);
+   opticZ=(ob.min.z+ob.max.z)*.5
   }
  }
  let flashPos=new V(0,.02,-.56);
@@ -131,7 +142,7 @@ function mountGLBSockets(root,wpn,idx,fit){
   const mb=new T.Box3().setFromObject(muzzleNode);
   if(!mb.isEmpty()){mb.applyMatrix4(inv);flashPos.z=Math.min(flashPos.z,mb.min.z-.06)}
  }
- return {sightY,flashPos}
+ return {sightX,sightY,opticZ,flashPos,reticle3D,has3DReticle:!!reticle3D}
 }
 function disposeGun(g){
  g.removeFromParent();g.traverse(o=>{if(o.userData.merged){o.geometry.dispose();o.material.dispose()}})

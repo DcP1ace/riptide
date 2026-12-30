@@ -1,12 +1,26 @@
 // Player motion uses seconds and world-space metres. Input edges are consumed once.
 function clearMotion(){
  p.vx=p.vz=p.speed=p.carry=p.rush=p.slide=p.skid=p.land=p.jumpBuffer=p.tap=p.fovKick=p.boltKick=0;
+ p.tacSprint=p.tacPose=p.tacPending=p.inspect=0;p.tacPool=2.8;p.tacFromX=p.inspectFlip=false;
  p.run=false;p.bob=p.strafeTilt=p.swayX=p.swayY=0
 }
+function engageTacSprint(fromX=false){
+ if(!p||mode!=='play')return false;
+ p.inspect=0;
+ if(p.crouch||p.slide>0||task||p.swap>0||aim||shoot||p.stamina<=18||(p.tacPool??2.8)<=.35)return false;
+ p.lastShot=Math.min(p.lastShot??-2,elapsed-.17);
+ if(held.has('KeyW')&&!held.has('KeyS')){
+  p.tacSprint=Math.min(2.8,p.tacPool??2.8);p.tacPending=0;p.tacFromX=fromX;
+  if(typeof tacSprintFoley==='function')tacSprintFoley();
+  return true
+ }
+ p.tacPending=.28;p.tacFromX=fromX;
+ return false
+}
 function pressFire(){
- shoot=true;
+ shoot=true;p.inspect=0;p.tacSprint=0;p.tacPending=0;
  if(task||p.swap>0||firing>0)return;
- if(p.run||p.slide||p.carry>.16){
+ if(p.run||p.slide||p.carry>.16||(p.tacPose||0)>.18){
   p.tap=.15;
   return
  }
@@ -15,6 +29,7 @@ function pressFire(){
 }
 function beginSlide(){
  const v=Math.hypot(p.vx,p.vz);
+ p.inspect=0;p.tacSprint=0;p.tacPending=0;
  if(!held.has('KeyW')||!p.run||p.y||p.vy||v<5.6||p.stamina<12||task||p.swap||shoot||aim||p.tap||elapsed<(p.slideReady||0))return;
  p.slide=.5;p.slideReady=elapsed+1.05;
  p.vx*=8.6/v;p.vz*=8.6/v;
@@ -39,9 +54,22 @@ function motionTick(d){
  }else p.land=Math.max(0,p.land-d);
  p.crouch=!p.y&&(low||p.slide>0);
  p.eye=mix(p.eye,p.slide?.89:p.crouch?1.04:1.62,1-Math.exp(-(p.slide?21:16)*d));
- const boost=boosted(2),shift=held.has('ShiftLeft')||held.has('ShiftRight');
+ const boost=boosted(2),shiftKey=held.has('ShiftLeft')||held.has('ShiftRight');
+ if((p.tacPending||0)>0){
+  p.tacPending=Math.max(0,p.tacPending-d);
+  if(f>0&&(shiftKey||p.tacFromX)&&!p.crouch&&!ready&&!task&&p.stamina>18){
+   p.tacSprint=Math.min(2.8,p.tacPool??2.8);p.tacPending=0;
+   if(typeof tacSprintFoley==='function')tacSprintFoley()
+  }
+ }
+ const shift=shiftKey||((p.tacSprint||0)>0&&f>0);
  p.run=shift&&f>0&&!p.crouch&&!ready&&!task&&p.stamina>(p.run?0:15);
- const speed=(p.run?7.6:p.crouch?2.2:aim?2.65*(activeGun().strafe??1):4.6)*(task?.62:1)*(boost?1.3:1);
+ if(!p.run||ready||task||p.swap>0||p.slide>0||p.crouch||f<=0||p.stamina<=18){p.tacSprint=0;p.tacFromX=false}
+ if(p.run&&(p.tacSprint||0)>0){p.tacSprint=Math.max(0,p.tacSprint-d);p.tacPool=p.tacSprint;if(!p.tacSprint)p.tacFromX=false}
+ else if(!p.run)p.tacPool=Math.min(2.8,(p.tacPool??2.8)+d*1.15);
+ if(p.run||ready||task||p.slide>0)p.inspect=0;
+ const isTac=p.run&&(p.tacSprint||0)>0;
+ const speed=(p.run?7.6*(isTac?1.13:1):p.crouch?2.2:aim?2.65*(activeGun().strafe??1):4.6)*(task?.62:1)*(boost?1.3:1);
  const ox=p.x,oz=p.z;
  if(p.slide){
   const v=Math.hypot(p.vx,p.vz),dt=Math.min(d,p.slide);
@@ -66,17 +94,18 @@ function motionTick(d){
  p.speed=moved/d;
  if(!dx)p.vx=0;if(!dz)p.vz=0;
  if(p.speed<.05){p.run=false;p.slide=0}
- p.stamina=clamp(p.stamina+(p.slide?0:p.run&&!boost?-15:10)*d,0,100);
+ p.stamina=clamp(p.stamina+(p.slide?0:p.run&&!boost?(isTac?-21:-15):10)*d,0,100);
  const sprint=p.run?clamp(p.speed/7,0,1):0;
  p.rush=mix(p.rush,sprint,1-Math.exp(-11*d));
  const raise=clamp((activeGun().aimRate??24)*1.9,21,42);
  p.carry=mix(p.carry,sprint,1-Math.exp(-(ready?raise:p.run?14:19)*d));
+ p.tacPose=mix(p.tacPose||0,isTac?1:0,1-Math.exp(-(ready?34:isTac?18:16)*d));
  p.skid=mix(p.skid,p.slide?1:0,1-Math.exp(-(ready?30:17)*d));
  const stepping=!p.y&&!p.slide&&p.speed>.08;
  if(stepping){
-  p.step+=moved*1.79;foot-=moved;
+  p.step+=moved*(isTac?1.96:1.79);foot-=moved*(isTac?1.12:1);
   if(foot<=0){
-   sound(p.run?240:290,.115,p.crouch?.065:p.run?.2:.14,'noise');
+   sound(isTac?215:p.run?240:290,.115,p.crouch?.065:isTac?.24:p.run?.2:.14,'noise');
    foot+=Math.PI/1.79
   }
  }

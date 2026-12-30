@@ -7,8 +7,9 @@ _site/
 dist/
 node_modules/
 
-# Blender procedural texture build cache & Python bytecode
+# Blender procedural texture / CC0 mesh build caches & Python bytecode
 scripts/_tex_cache/
+scripts/_cc0_cache/
 scripts/__pycache__/
 *.pyc
 
