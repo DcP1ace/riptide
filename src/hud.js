@@ -149,7 +149,7 @@ bar(a.x-(e.boss?31:21),a.y,e.boss?62:42,e.boss?5:4,e.hp/e.max,e.boss?'#ffb443':'
 let curGun=activeGun(),optic=curGun.fit?.[0]||0,dispK=curGun.disp??1;
 let bloom=Math.max(0,1-(elapsed-p.lastShot)*3.4)*p.burst*1.4+p.recoil*6.5*(curGun.vertical??1);
 let rawGap=(8.5+p.bob*9.5+(p.y>0?15:0)+bloom)*dispK*(p.crouch?.68:1)*(1-ads*.68);
-p.hudGap=p.hudGap===undefined?rawGap:mix(p.hudGap,rawGap,.32);
+p.hudGap=p.hudGap===undefined?rawGap:mix(p.hudGap,rawGap,1-Math.exp(-29*(elapsed-p.gapAt)));p.gapAt=elapsed;
 let spread=p.hudGap,hipFade=clamp(1-ads/.82,0,1),tight=dispK<.92||p.crouch;
 scopeOverlay(c,W,H,optic);
 c.save();c.translate(X,Y);

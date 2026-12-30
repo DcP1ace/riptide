@@ -1,4 +1,11 @@
 let practice=null;
+function rangeEntry(){
+ const i=save.kit;
+ dialog('港区试射场','FREE PRACTICE　 /　'+guns[i].name,
+ '<p>使用当前配装，不消耗港币或装备。按 B 对比原厂手感，按 Tab 返回改枪台。</p><div class="guide">'+
+ ['冲刺|Shift + W','冲刺中滑铲|C','跳跃|空格','瞄准 / 射击|右键 / 左键'].map(x=>'<div class="line"><span>'+x.split('|')[0]+'</span><kbd>'+x.split('|')[1]+'</kbd></div>').join('')+'</div>',
+ btn('改枪台','bench()')+btn('进入试射场','trial('+i+',0,'+save.fits[i][0]+')','primary'))
+}
 function trial(i,s,v){
  if(mode!=='home')return;
  const fit=save.fits[i].slice();fit[s]=v;
@@ -51,6 +58,7 @@ function swapTrial(){
  p.primary=tune(p.kit,fit);syncFieldGun(p.kit,fit);
  p.ammo[0]=p.primary.cap;p.burst=p.recover=p.recoil=p.drift=p.pitch=p.yaw=p.x=0;p.z=start.z;
  p.vmPos=p.vmVel=p.vmPitch=p.vmPitchVel=p.vmRoll=p.vmRollVel=0;
+ clearMotion();p.slideReady=p.y=p.vy=ads=0;p.lastShot=-2;p.eye=1.62;p.crouch=false;p.stamina=100;
  p.swap=.24;task=null;shoot=false;firing=0;hitTime=0;mechanical(.7)
 }
 function quitTrial(){
@@ -118,6 +126,8 @@ function drawRange(c,W,H,rect,txt,bar){
  txt(recent?(w.pellets?recent.hits+'中':recent.tag||'无甲')+'　伤害 '+recent.loss.toFixed(1)+'　余甲 '+Math.ceil(recent.dur):'命中靶纸可查看剩余耐久',W-254,202,14,recent?green:'#a3c2cf');
  txt('T / Y 切换等级　X 重置靶甲',W-254,229,13,'#a3c2cf');
  rect(W-275,30,243,80);txt('B　切换原厂 / 试装',W-254,61,16);txt('Tab　返回改枪台',W-254,91,16);
+ const state=p.slide?'滑铲':p.y?'腾空':p.crouch?'蹲伏':p.run?'冲刺':p.speed<.05?'静止':aim?'瞄准移动':'移动';
+ rect(33,H-148,295,42);txt(state+'   '+p.speed.toFixed(1)+' m/s',50,H-121,15,accent);txt(p.slide?'空格起跳 · 右键开镜':'冲刺中按 C 滑铲',311,H-121,14,white,'right');
  rect(33,H-102,295,66);txt('左键射击　右键瞄准　R 换弹',50,H-75,16);txt('不限备弹　·　不消耗港币和装备',50,H-51,14,'#a3c2cf');
  rect(W-272,H-102,240,66);txt(w.name,W-253,H-76,18);txt(w.load.toFixed(2)+' s 换弹',W-253,H-51,14);txt(p.ammo[0]+' / '+w.cap,W-50,H-60,28,white,'right');
  if(task){bar(W/2-108,H*.66,216,5,1-task.left/task.dur,green);txt('正在换弹',W/2,H*.66-14,16,white,'center')}

@@ -180,7 +180,7 @@ function releaseView(){
  if(document.pointerLockElement===view){releasingView=true;document.exitPointerLock()}
 }
 function lock(){if(releasingView||document.pointerLockElement===view)return;try{view.requestPointerLock()?.catch(()=>{})}catch{}}
-function resetKeys(){held.clear();aim=shoot=false;drag=null}
+function resetKeys(){held.clear();aim=shoot=false;drag=null;if(p)clearMotion()}
 function startRaid(test=null){
 if(mode!=='home')return;
 let kit=test?.i??save.kit,g=tune(kit,test?.fit);if(!test&&save.money<fee(kit))return armory();
@@ -335,7 +335,8 @@ a[axis]=clamp(a[axis],axis==='x'?-53: -57,axis==='x'?53:57);
 for(let b of solids)if(b.lo<2.8&&a.x>b.l-r&&a.x<b.r+r&&a.z>b.t-r&&a.z<b.b+r){a[axis]=axis==='x'?x:z;break}
 }return Math.hypot(a.x-x,a.z-z)}
 function fire(){
-if(task||firing>0||p.swap>0||p.run)return;
+if(task||firing>0||p.swap>0||p.run||p.slide||p.carry>.16)return;
+p.tap=0;
 let w=activeGun(),muzzle=w.fit?.[1]||0;
 if(!p.ammo[weapon]){
 if(!weapon&&!practice)syncReserve();
@@ -343,7 +344,7 @@ if(p.reserve[weapon])action('reload');
 else if(!weapon&&!practice&&[1,2,3,4,5].some(r=>r!==p.pen&&ammoReserveFor(r)>0))cycleAmmoTier();
 else{notice('弹药耗尽　按 1 / 2 切换武器');firing=.5}
 return}
-p.safe=false;spendRound();p.ammo[weapon]--;firing=60/w.rpm+Math.max(-.025,firing);gunshot(1,0,null,!!w.quiet);p.recoil=1;
+p.safe=false;spendRound();p.ammo[weapon]--;firing=60/w.rpm+Math.min(0,firing);gunshot(1,0,null,!!w.quiet);p.recoil=1;
 p.burst=elapsed-p.lastShot>.32?1:Math.min(p.burst+1,12);p.lastShot=elapsed;
 let baseDir=cam.getWorldDirection(new V()),o=cam.position.clone(),spread=(1-ads)*(.009+p.bob*.011)+.0007+(p.burst-1)*(.0014-.001*ads)+(p.y>0?.023:0);spread*=w.disp??1;if(p.crouch)spread*=.68;
 const nPellets=weapon?1:(w.pellets||1),muzOrigin=muzzleShot(w);
@@ -368,7 +369,7 @@ else if(best<124){impactMark(impact,v);sparks(impact,nPellets>1?3:9,nPellets>1?4
 let vScale=w.vertical??1,lScale=w.lateral??1;
 let kick=w.kick*(1-.4*ads)*(p.crouch?.65:1)*(boosted(2)?.75:1)*(.84+.047*(muzzle===2?.72:1)*p.burst);
 let side=kick*(w.side?w.side/w.kick:1)*(Math.sin(p.burst*1.36)*.31+(Math.random()-.5)*.32);
-p.pitch=clamp(p.pitch+kick,-1.44,1.44);p.yaw+=side;p.sideKick=side;p.recover=(p.recover||0)+kick*.9;p.drift=(p.drift||0)+side*.76;
+kick=Math.min(kick,1.44-p.pitch);p.pitch+=kick;p.yaw+=side;p.sideKick=side;p.recover=(p.recover||0)+kick*.9;p.drift=(p.drift||0)+side*.76;
 p.vmVel=Math.min(1.6,(p.vmVel||0)+(.42+w.kick*15)*(.6+vScale*.4));
 p.vmPitchVel=Math.min(2.8,(p.vmPitchVel||0)+(.52+w.kick*30)*vScale*(muzzle===2?.74:1));
 p.vmRollVel=clamp((p.vmRollVel||0)+side*(muzzle===2?16:32)*lScale,-1.6,1.6);
@@ -459,21 +460,16 @@ p.wasAim=wantAim;
 if(d>0){p.vmRollVel=(p.vmRollVel||0)+(wantAim?-.26:.18)/Math.sqrt(w.center??1);if(w.fit?.some(Boolean))sound(wantAim?520:390,.035,.032,'triangle',wantAim?760:280)}
 }
 ads=mix(ads,wantAim?1:0,1-Math.exp(-(w.aimRate??24)*d));
-let cRate=w.center??1,ease=1-Math.exp(-(elapsed-p.lastShot<.065?3.2:14.5)*Math.pow(cRate,1.28)*d);
-p.pitch=clamp(p.pitch-(p.recover||0)*ease,-1.44,1.44);p.recover=(p.recover||0)*(1-ease);
-p.yaw-=(p.drift||0)*ease;p.drift=(p.drift||0)*(1-ease);
-let stiff=215*cRate,damp=Math.exp(-16.5*Math.sqrt(cRate)*d);
-p.vmVel=((p.vmVel||0)-(p.vmPos||0)*stiff*d)*damp;p.vmPos=clamp((p.vmPos||0)+p.vmVel*d,-.04,.09);
-p.vmPitchVel=((p.vmPitchVel||0)-(p.vmPitch||0)*stiff*d)*damp;p.vmPitch=clamp((p.vmPitch||0)+p.vmPitchVel*d,-.06,.16);
-p.vmRollVel=((p.vmRollVel||0)-(p.vmRoll||0)*175*d)*damp;p.vmRoll=clamp((p.vmRoll||0)+p.vmRollVel*d,-.14,.14);
-let swayStab=clamp(((w.disp??1)+(w.lateral??1))*.5,.52,1.15),strafeIn=(+held.has('KeyD')-+held.has('KeyA'))*(p.run?0:1);
+settleGun(w,d);
+const motion=clamp(save.motion/100,0,1),landing=Math.sin(Math.PI*p.land/.24)*(p.land/.24),run=p.carry*(1-ads),slide=p.skid*(1-ads);
+let swayStab=clamp(((w.disp??1)+(w.lateral??1))*.5,.52,1.15),strafeIn=p.run||p.slide?0:clamp((p.vx*Math.cos(p.yaw)+p.vz*Math.sin(p.yaw))/4.6,-1,1);
 p.strafeTilt=mix(p.strafeTilt||0,strafeIn*.038*(w.strafe??1)*(1-ads*.72),1-Math.exp(-14*d));
 p.swayX=mix(p.swayX||0,0,1-Math.exp(-15*d));p.swayY=mix(p.swayY||0,0,1-Math.exp(-15*d));
 let fovRush=boosted(2)?4.5*(1-ads*.85):0;
-cam.fov=mix((p.run?81:75)+fovRush,w.zoom,ads);cam.updateProjectionMatrix();
+cam.fov=mix(75+(p.rush*5+fovRush)*motion,w.zoom,ads);cam.updateProjectionMatrix();
 let rollMul=w.fit?.[1]===2?.22:.42*clamp(w.lateral??1,.6,1.2);
-cam.rotation.set(p.pitch,-p.yaw,Math.sin(p.step)*p.bob*.006*swayStab+p.sideKick*p.recoil*rollMul-(p.strafeTilt||0)*.18,'YXZ');
-cam.position.set(p.x,p.y+p.eye+Math.sin(p.step*2)*.036*p.bob*mix(1,swayStab*.6,ads),p.z);sky.position.copy(cam.position);cam.updateMatrixWorld();
+cam.rotation.set(p.pitch,-p.yaw,motion*(Math.sin(p.step)*p.bob*.004*swayStab*(1-ads*.88)+p.sideKick*p.recoil*rollMul-p.strafeTilt*.14+slide*.027),'YXZ');
+cam.position.set(p.x,p.y+p.eye+motion*(Math.sin(p.step*2)*.022*p.bob*mix(1,swayStab*.14,ads)-landing*.076*(1-ads*.65)),p.z);sky.position.copy(cam.position);cam.updateMatrixWorld();
 let index=weapon?3:p.kit;models.forEach((m,i)=>m.visible=index===i&&!(ads>.86&&w.power>=2));
 let magW=[1,.76,1.08,1.36][w.fit?.[3]||0],dip=task?Math.sin(Math.PI*(task.left/task.dur))*(task.t==='reload'?magW:1):0;
 let sk=p.skillAnim,skPose=0,skCant=0,skDrop=0;
@@ -524,26 +520,26 @@ p.vmPitchVel=(p.vmPitchVel||0)+.92;p.vmRollVel=(p.vmRollVel||0)-.36
 }
 }
 }else if(skillGroup)skillGroup.visible=false;
-p.recoil*=Math.exp(-d*([18,25,12,19,14,16][index]||16));let run=p.run?1:0;
+p.recoil*=Math.exp(-d*([18,25,12,19,14,16][index]||16));
 let autoSight=models[index]?.userData?.sightY;
-let adsY=autoSight!=null?-autoSight:(weapon?-.103:w.fit?.[0]===1?-.153:-.15),bobK=swayStab*mix(1,.14,ads);
+let adsY=autoSight!=null?-autoSight:(weapon?-.103:w.fit?.[0]===1?-.153:-.15),bobK=swayStab*mix(1,.08,ads)*motion;
 weaponGroup.position.set(
-mix(.225,0,ads)+skCant*.16+Math.sin(p.step)*p.bob*.018*bobK+(p.swayX||0)*(1-ads*.86),
-mix(-.23,adsY,ads)-skDrop+Math.cos(p.step*2)*p.bob*.018*bobK+Math.sin(elapsed*1.9)*.003*swayStab*(1-ads*.88)+(p.swayY||0)*(1-ads*.86)-dip*(task?.t==="reload"?.055:.245)-p.swap*.75-run*.08,
+mix(.225,0,ads)+skCant*.16-run*.038+Math.sin(p.step)*p.bob*(.018+run*.014)*bobK+(p.swayX||0)*(1-ads*.86),
+mix(-.23,adsY,ads)-skDrop+Math.cos(p.step*2)*p.bob*.018*bobK+Math.sin(elapsed*1.9)*.003*swayStab*motion*(1-ads*.88)+(p.swayY||0)*(1-ads*.86)-dip*(task?.t==="reload"?.055:.245)-p.swap*.75-run*.065-slide*.032-motion*(landing*.052+p.vy*.004)*(1-ads*.86),
 mix(-.425,-.33,ads)+(p.recoil*([.055,.04,.078,.05,.088,.062][index]||.06)+(p.vmPos||0)*.38)*(1-.38*ads)
 );
 weaponGroup.scale.setScalar(.31);weaponGroup.position.multiplyScalar(.31);
 let adsSteady=1-ads*(w.fit?.[0]===1?.78:.58);
 weaponGroup.rotation.set(
-((.01+.012*(w.vertical??1)+w.kick*2.1)*p.recoil+(p.vmPitch||0)*.28)*adsSteady-dip*(task?.t==="reload"?.14:.56)-skDrop*1.4-run*.31-p.swap,
-.03*(1-ads)+run*.42-skCant*.38-(p.swayX||0)*1.1*(1-ads*.85),
-.035*(1-ads)+dip*.87+skCant*1.02+run*.23+p.sideKick*p.recoil*(w.fit?.[1]===2?1.8:2.8)-(p.strafeTilt||0)+(p.vmRoll||0)*(1-ads*.65)
+((.01+.012*(w.vertical??1)+w.kick*2.1)*p.recoil+(p.vmPitch||0)*.28)*adsSteady-dip*(task?.t==="reload"?.14:.56)-skDrop*1.4-run*.24-p.swap-motion*(landing*.083+p.vy*.006)*(1-ads*.9),
+.03*(1-ads)+run*.36-skCant*.38-(p.swayX||0)*1.1*(1-ads*.85),
+.035*(1-ads)+dip*.87+skCant*1.02+run*.20+slide*.25+p.sideKick*p.recoil*(w.fit?.[1]===2?1.8:2.8)-(p.strafeTilt||0)+(p.vmRoll||0)*(1-ads*.65)
 );
 models[index].userData.flare.visible=false;cycleWeapon(models[index]);
 }
 function tick(d){
 if(dist(p,start)>3.25)p.safe=false;elapsed+=d;tickAbility(d);if(!practice&&elapsed>=480)return finish(false,'撤离窗口已关闭');
-hitTime-=d;damageTime-=d;p.shieldFlash=Math.max(0,(p.shieldFlash||0)-d);firing=Math.max(-d,firing-d);p.swap=Math.max(0,p.swap-d);
+hitTime-=d;damageTime-=d;p.shieldFlash=Math.max(0,(p.shieldFlash||0)-d);firing=firing>0?firing-d:0;p.swap=Math.max(0,p.swap-d);
 if(p.skillAnim&&(p.skillAnim.t+=d)>=p.skillAnim.dur){p.skillAnim=null;if(skillGroup)skillGroup.visible=false}
 if(task?.t==='reload'){if(!task.insert&&task.left<task.dur*.4){task.insert=true;reloadFoley(1,task.mag||0)}if(!task.bolt&&task.left<task.dur*.13){task.bolt=true;reloadFoley(2,task.mag||0)}}
 if(task?.t==='repair'&&!task.mid&&task.left<1.2){task.mid=true;mechanical(.78);sound(980,.12,.14,'triangle',1420);p.skillAnim={op:3,t:.16,dur:.92,fired:false};if(skillGroup){skillGroup.visible=true;skillGadgets.forEach((g,i)=>g.visible=i===3)}}
@@ -626,20 +622,13 @@ if(raidVault?.open&&raidVault.slide<1){
 raidVault.slide=Math.min(1,raidVault.slide+d*2.4);
 if(raidVault.doorMesh)raidVault.doorMesh.position.x=-1.56*(1-Math.pow(1-raidVault.slide,2))
 }
-p.crouch=held.has('KeyC')||held.has('ControlLeft');
-p.eye=mix(p.eye,p.crouch?1.04:1.62,1-Math.exp(-16*d));
-p.vy-=20*d;p.y=Math.max(0,p.y+p.vy*d);if(p.y===0)p.vy=0;
-let f=+held.has('KeyW')-held.has('KeyS'),s=+held.has('KeyD')-held.has('KeyA');
-p.run=held.has('ShiftLeft')&&f>0&&!p.crouch&&!aim&&!shoot&&!task&&p.stamina>(p.run?0:15);
-p.stamina=clamp(p.stamina+(p.run&&!boosted(2)?-15:10)*d,0,100);
-let speed=(p.run?7.6:p.crouch?2.2:aim?2.65*(activeGun().strafe??1):4.6)*(task?.62:1)*(boosted(2)?1.3:1),k=d*speed/(Math.hypot(f,s)||1);
-let moved=move(p,(f*Math.sin(p.yaw)+s*Math.cos(p.yaw))*k,(s*Math.sin(p.yaw)-f*Math.cos(p.yaw))*k);
-if(practice){p.x=clamp(p.x,-4,4);p.z=clamp(p.z,47,51)}
-p.step+=moved*1.79;p.bob=mix(p.bob,moved>0&&!p.y?speed/6:0,1-Math.exp(-12*d));
-foot-=moved;if(foot<=0&&!p.y){sound(290,.14,p.crouch?.08:.21,'noise');foot=1.86}
-if(held.has('ArrowLeft'))p.yaw-=d*1.9;if(held.has('ArrowRight'))p.yaw+=d*1.9;
-if(held.has('ArrowUp'))p.pitch+=d;if(held.has('ArrowDown'))p.pitch-=d;p.pitch=clamp(p.pitch,-1.44,1.44);
-cameraTick(d);if(shoot)fire();else firing=Math.max(0,firing);tickBomb(d);if(mode==='end')return;ai(d);if(mode==='end')return;tickFX(d);
+if(task||p.swap>0)p.tap=0;
+motionTick(d);
+turnPlayer((held.has('ArrowRight')-held.has('ArrowLeft'))*d*1.9,(held.has('ArrowUp')-held.has('ArrowDown'))*d);
+cameraTick(d);
+if(shoot||p.tap>0)fire();else firing=Math.max(0,firing);
+p.tap=Math.max(0,p.tap-d);
+tickBomb(d);if(mode==='end')return;ai(d);if(mode==='end')return;tickFX(d);
 near=null;for(let b of bags)if((!b.vaultLoot||raidVault?.open)&&!b.used&&dist(p,b)<3.05&&(!near||dist(p,b)<dist(p,near))&&visible(p,b,p.eye+p.y,.6))near=b;
 nearNode=null;
 if(p.taskId===1){for(let r of raidRelays)if(!r.done&&dist(p,r)<3.1&&(!nearNode||dist(p,r)<dist(p,nearNode.node)))nearNode={kind:'uplink',node:r,label:'架设信号 · '+r.name}}
@@ -648,11 +637,12 @@ if(canSwipe(raidVault)&&(!nearNode||dist(p,raidVault)<dist(p,nearNode.node))){
 const hasCard=!!findVaultKeycard(p.mapId);
 nearNode={kind:'vault',node:raidVault,label:(hasCard?'刷卡开启 · ':'需要门禁卡 · ')+raidVault.name}
 }
-let ex=exits.find(e=>dist(e,p)<4);extract=ex?extract+d:0;if(extract>=5)finish(true,'已从'+ex.name+'离开')
+let ex=!practice&&exits.find(e=>dist(e,p)<4);extract=ex?extract+d:0;if(extract>=5)finish(true,'已从'+ex.name+'离开')
 }
 function frame(now){
 requestAnimationFrame(frame);if(mode!=='play'&&mode!=='search')return;let d=clamp((now-last)/1000,.001,.1);last=now;
-while(d>0&&(mode==='play'||mode==='search')){let step=Math.min(.033,d);tick(step);if(mode==='search')advanceSearch(step);d-=step}
+const steps=Math.ceil(d*30-1e-6),step=d/steps;
+for(let i=0;i<steps&&(mode==='play'||mode==='search');i++){tick(step);if(mode==='search')advanceSearch(step)}
 if(mode!=='search'||Math.floor(elapsed*5)!==p.lastLootFrame){renderRaid();drawHUD();p.lastLootFrame=Math.floor(elapsed*5)}
 }
 addEventListener('keydown',e=>{
@@ -663,11 +653,12 @@ if(mode==='end')return;
 if(mode==='search'){if(k==='Space')takeAll();else if(['Escape','Tab','KeyF'].includes(k))resume();else if(k==='KeyP')pause();return}
 if(mode!=='play'){if(['Escape','KeyP','Tab','KeyM'].includes(k))resume();return}
 held.add(k);
+if(k==='Space')p.jumpBuffer=.105;
+if(k==='KeyC'||k==='ControlLeft'||k==='ControlRight')beginSlide();
 if(practice){if(["KeyT","KeyY","KeyX"].includes(k))resetRangeArmor(k);if(k==="KeyB")swapTrial();if(k==="Tab"||k==="Escape"||k==="KeyP")quitTrial();if(k==="KeyR")action("reload");return}
 if(k==='KeyP'||k==='Escape')pause();
 if(k==='Tab')pause('bag');if(k==='KeyM')pause('map');
 if(k==='KeyR')action('reload');if(k==='KeyH')action('heal');if(k==='KeyB')cycleAmmoTier();if(k==='KeyV')startArmorRepair();if(k==='KeyQ')useSkill();if(k==='KeyG')toss();if(k==='KeyF')interactF();
-if(k==='Space'&&p.y===0&&!p.crouch)p.vy=6.5;
 if(k==='Digit1'||k==='Digit2')switchGun(k==='Digit2'?1:0)
 });
 function interactF(){
@@ -693,18 +684,18 @@ return
 }
 searchBag()
 }
-function switchGun(w){if(weapon!==w){weapon=w;task=null;p.burst=0;p.recoil=0;p.swap=.27;mechanical(.63)}}
+function switchGun(w){if(weapon!==w){p.tap=0;weapon=w;task=null;p.burst=0;p.recoil=0;p.swap=.27;mechanical(.63)}}
 addEventListener('keyup',e=>held.delete(e.code));
 view.onwheel=()=>{if(!practice&&mode==='play'&&p.swap<=0)switchGun(1-weapon)};
 view.oncontextmenu=e=>e.preventDefault();
 view.onmousedown=e=>{if(mode!=='play')return;if(!document.pointerLockElement){lock();drag={x:e.clientX,y:e.clientY}}
-if(e.button===0){shoot=true;fire()}if(e.button===2)aim=true};
+if(e.button===0)pressFire();if(e.button===2)aim=true};
 addEventListener('mouseup',e=>{if(e.button===0)shoot=false;if(e.button===2)aim=false;drag=null});
 addEventListener('mousemove',e=>{
 if(mode!=='play')return;
 let dx=e.movementX,dy=e.movementY;
 if(!document.pointerLockElement){if(!drag)return;dx=e.clientX-drag.x;dy=e.clientY-drag.y;drag={x:e.clientX,y:e.clientY}}
-let sens=.000022*save.sens*mix(1,activeGun().power?Math.max(.22,.82/activeGun().power):.54,ads);p.yaw+=dx*sens;p.pitch=clamp(p.pitch-dy*sens,-1.44,1.44);
+let sens=.000022*save.sens*mix(1,activeGun().power?Math.max(.22,.82/activeGun().power):.54,ads);turnPlayer(dx*sens,-dy*sens);
 p.swayX=clamp((p.swayX||0)-dx*sens*.22,-.022,.022);p.swayY=clamp((p.swayY||0)+dy*sens*.22,-.02,.02)});
 document.addEventListener('pointerlockchange',()=>{
  if(document.pointerLockElement){if(mode!=='play')releaseView();return}

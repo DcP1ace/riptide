@@ -19,11 +19,11 @@
 <button class="panel kit" onclick="armory()"><div class="label"><i data-icon="box"></i>出战装备<small>更换 &nbsp; ❯</small></div><div id="weapon"></div><div class="row"><strong id="gunName"></strong><span id="cost"></span></div><div class="muted kitMods" id="gunMods"></div></button>
 </section>
 </main>
-<footer><b class="dot"></b> <span id="status">本地存档已就绪</span><div class="spacer"></div><span>RIPTIDE &nbsp; // &nbsp; BUILD 02.6 · EXTRACTION</span></footer></div>
+<footer><b class="dot"></b> <span id="status">本地存档已就绪</span><div class="spacer"></div><span>RIPTIDE &nbsp; // &nbsp; BUILD 02.7 · EXTRACTION</span></footer></div>
 <canvas id="view" hidden></canvas><canvas id="hud" hidden></canvas>
 <div id="modal" hidden></div><div id="toast" hidden></div>
 <script>@THREE</script><script>'use strict';
 @CODE
-function openIndex(){if(mode!=="home")return;if(location.hash==="#showroom")inspectActors();else if(location.hash==="#armory")armory();else if(location.hash==="#items")showcase(false);else if(location.hash==="#supply")supply();else if(location.hash==="#keys")supply("key",1);else if(location.hash==="#traders")tradersDialog();else if(location.hash==="#market")market();else if(location.hash==="#crew")operators();else if(location.hash==="#bench")bench();else if(location.hash==="#parts")partStore();else if(location.hash==="#maps")mapsDialog();else if(location.hash==="#tasks")tasksDialog()}
+function openIndex(){if(mode!=="home")return;if(location.hash==="#range")rangeEntry();else if(location.hash==="#showroom")inspectActors();else if(location.hash==="#armory")armory();else if(location.hash==="#items")showcase(false);else if(location.hash==="#supply")supply();else if(location.hash==="#keys")supply("key",1);else if(location.hash==="#traders")tradersDialog();else if(location.hash==="#market")market();else if(location.hash==="#crew")operators();else if(location.hash==="#bench")bench();else if(location.hash==="#parts")partStore();else if(location.hash==="#maps")mapsDialog();else if(location.hash==="#tasks")tasksDialog()}
 homeUI();addEventListener("hashchange",openIndex);openIndex();
 </script></body></html>
