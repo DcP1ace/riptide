@@ -91,3 +91,9 @@ footer{bottom:0;height:5.4vh;gap:.7rem;font-size:.78rem;letter-spacing:.06em;col
 #art{background-position:58% top}.mapName h2{font-size:1.55rem}
 }
 @media(max-width:520px){header{gap:.4rem}nav button{min-width:4.5em}header .money{display:none}#right{width:40vw}#left{width:48vw}.launch{font-size:1.17rem}.reward,.task .muted{display:none}.row{flex-wrap:wrap}header #brand{display:none}.kit{padding:.65rem}.guide{grid-template-columns:1fr}.mapName{padding-left:.8rem}}
+
+.dialog:has(#bigmap){padding:1.2rem 2rem}
+.dialog:has(#bigmap) h2{margin:.25rem 0 .65rem}
+.dialog:has(#bigmap) p{margin:.38rem 0;line-height:1.44}
+.dialog:has(#bigmap) .actions{margin-top:.65rem}
+.dialog #bigmap{margin-bottom:.63rem;width:min(100%,max(260px,94vh - 20rem),60vh)}

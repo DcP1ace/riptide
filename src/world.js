@@ -612,7 +612,7 @@ u.uSunCol.value.set(...sc.sun);u.uSunDir.value.set(...sc.dir).normalize()}
 if(world){
 fieldDoors.length=0;
 [buildFoghaven,buildRefinery,buildRailyard,buildAtoll][idx]();
-exitRings();dressing(idx);checkpoint(idx);roadworks(idx);batch(world,true);batchYardProps();installShutters();setWeather(idx)}
+exitRings();dressing(idx);checkpoint(idx);roadworks(idx);buildRooms(idx);batch(world,true);batchYardProps();installShutters();installRooms();setWeather(idx)}
 return m}
 
 function initWorld(){

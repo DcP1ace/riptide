@@ -177,7 +177,7 @@ function openContainerMesh(b){
  }
 }
 function searchBag(){
- if(mode!=='play'||!near||near.used||near.vaultLoot&&!raidVault?.open)return;
+ if(mode!=='play'||!near||near.locked||near.used||near.vaultLoot&&!raidVault?.open)return;
  if(task)return notice('请先完成当前动作');
  opened=near;let b=opened;prepareBox(b);layoutCrate(b);
  b.knownIndex=-1;b.meterIndex=-1;b.meterAt=0;

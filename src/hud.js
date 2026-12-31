@@ -101,12 +101,13 @@ c.fillStyle=th.mapWall||'#586f77';
 let useLive=solids.length&&(typeof loadedMap==='undefined'||loadedMap===mapIdx);
 if(useLive){for(let b of solids)if(!b.lo)c.fillRect(b.l,b.t,b.w,b.d)}
 else{for(let [x,z,w,d] of (m.footprints||[[0,-7,22,18],[-36,18,20,19],[36,-26,20,19]]))c.fillRect(x-w/2,z-d/2,w,d)}
+drawRoomMap(c,mapIdx,mini,playing);
 function mark(q,color,sz,shape=0){
 if(!q)return;c.fillStyle=color;c.save();c.translate(q.x,q.z);if(shape===1)c.rotate(.785);
 if(shape===2){c.beginPath();c.arc(0,0,sz,0,7);c.fill()}else c.fillRect(-sz,-sz,sz*2,sz*2);c.restore()}
 if(playing){
 if(p.pin)mark(p.pin,'#77cfff',mini?1.48:1.9,1);
-for(let b of bags)if(b.mesh.visible&&!b.used&&(!b.vaultLoot||raidVault?.open)){
+for(let b of bags)if(b.mesh.visible&&!b.locked&&!b.used&&(!b.vaultLoot||raidVault?.open)){
  if(b.bossDrop)mark(b,'#ff6e54',mini?1.2:1.7,1);
  else if(!b.kind){const cm=hudContainerMeta(b);mark(b,cm.color||'#cee3eaaa',mini?.72:1.05,b.ctype==='airdrop'||b.ctype==='safe'?1:0)}
 }
@@ -127,7 +128,7 @@ let lbs=m.labels||[[-36,18,'A 仓库'],[36,-26,'B 仓库'],[0,-3,'★ 中控核�
 for(let [x,z,s,color] of lbs){c.fillStyle=color||white;c.fillText(s,x,z)}
 if(bossAlive&&bossRef){
  const bTitle=(typeof BOSS_TITLES!=='undefined'&&BOSS_TITLES[mapIdx])||'核心首领';
- c.fillStyle='#ffd257';c.fillText('★ 核心高危区 · '+bTitle,bossRef.x,bossRef.z-19.2)
+ c.fillStyle='#ffd257';c.fillText('★ '+bTitle,bossRef.x,bossRef.z-19.2)
 }
 if(vSpec){c.fillStyle=vSpec.open?green:'#ffd257';c.fillText((vSpec.open?'✓ ':'◆ ')+vSpec.name,vSpec.x,vSpec.z-4.4)}
 }
@@ -138,7 +139,7 @@ function brief(){
 let mapIdx=mode==='home'?(save.map||0):(p?.mapId??save.map??0),taskId=mode==='home'?(save.task||0):(p?.taskId||0);
 let m=getMapMeta(mapIdx),ct=getTaskMeta(taskId),pay=typeof bounty==='function'?bounty(taskId):9000;
 let bTitle=(typeof BOSS_TITLES!=='undefined'&&BOSS_TITLES[mapIdx])||'核心首领';
-dialog(m.name,(m.code||m.en||'TACTICAL MAP')+'　 /　 '+(save.difficulty?'封锁行动':'常规行动'),'<canvas id="bigmap" width="540" height="540"></canvas><p><span class="mint">◆ 撤离区</span>　<span class="hot">◆ '+ct.name+'</span>　<span style="color:#ffd257">◆ 机密钥匙房</span>　<span style="color:#ff6e54">★ 核心首领（'+bTitle+'）</span>　▲ '+(mode==='home'?'部署点':'当前位置')+'</p><p style="font-size:12.5px;opacity:.92"><span style="color:#68f7c8">✚医疗堆</span>　<span style="color:#ffd257">◈保险箱</span>　<span style="color:#f2be84">⬡快递盒</span>　<span style="color:#a4e098">▰武器箱</span>　<span style="color:#6fd6ff">▣电脑</span>　<span style="color:#ccb8ff">▤储物柜</span>　<span style="color:#ff8e47">✦战略空投</span></p><p>'+(m.summary||'可直接前往任一撤离区，停留 5 秒即可撤离。')+'当前委托「'+ct.name+'」：'+ct.short+'（奖金 ⓒ '+fmt(pay)+'）。</p>',(mode==='home'&&typeof mapsDialog==='function'?btn('切换战区','mapsDialog()'):'')+btn(mode==='home'?'返回大厅':'继续行动','dismiss()','primary'));paintMap($('bigmap').getContext('2d'),270,270,2.68)}
+dialog(m.name,(m.code||m.en||'TACTICAL MAP')+'　 /　 '+(save.difficulty?'封锁行动':'常规行动'),'<canvas id="bigmap" width="540" height="540"></canvas><p class="mint">'+(mode==='home'?'彩框为可探索设施':'点击彩色设施标记入口')+'　 /　F 操作终端，解锁 03 号柜</p><p><span class="mint">◆ 撤离区</span>　<span class="hot">◆ '+ct.name+'</span>　<span style="color:#ffd257">◆ 机密钥匙房</span>　<span style="color:#ff6e54">★ 核心首领（'+bTitle+'）</span>　▲ '+(mode==='home'?'部署点':'当前位置')+'</p><p style="font-size:12.5px;opacity:.92"><span style="color:#68f7c8">✚医疗堆</span>　<span style="color:#ffd257">◈保险箱</span>　<span style="color:#f2be84">⬡快递盒</span>　<span style="color:#a4e098">▰武器箱</span>　<span style="color:#6fd6ff">▣电脑</span>　<span style="color:#ccb8ff">▤储物柜</span>　<span style="color:#ff8e47">✦战略空投</span></p><p>'+(m.summary||'可直接前往任一撤离区，停留 5 秒即可撤离。')+'当前委托「'+ct.name+'」：'+ct.short+'（奖金 ⓒ '+fmt(pay)+'）。</p>',(mode==='home'&&typeof mapsDialog==='function'?btn('切换战区','mapsDialog()'):'')+btn(mode==='home'?'返回大厅':'继续行动','dismiss()','primary'));paintMap($('bigmap').getContext('2d'),270,270,2.68);if(mode==='map')bindRoomMap($('bigmap'))}
 function drawHUD(){
 let W=innerWidth,H=innerHeight,X=W*.5,Y=H*.5,c=ctx,scale=clamp(Math.min(W/1410,H/840),Math.min(.7,W/870,H/710),1.5);
 c.clearRect(0,0,W,H);c.save();c.scale(scale,scale);W/=scale;H/=scale;X=W/2;Y=H/2;
@@ -154,7 +155,12 @@ if(!practice){
 let m=getMapMeta(p.mapId);
 paintMap(c,113,112,2.45,true);
 txt('N',113-65*Math.sin(p.yaw),116-65*Math.cos(p.yaw),13,white,'center');
-rect(39,202,148,32);txt('M　'+m.name,113,224,14,white,'center');
+rect(39,202,148,32);const room=raidRooms.find(r=>Math.abs(r.x-p.x)<5.16&&Math.abs(r.z-p.z)<4.3);
+txt('M　'+(room?room.type.name:m.name),113,224,14,room?room.type.tint:white,'center');
+if(room){
+ rect(21,239,184,29);
+ txt(room.shut?'防护窗已关闭':room.active?'03 号柜已解锁':'出口旁可关闭防护窗',113,258,13,room.type.tint,'center')
+}
 let deg=(p.yaw/rad%360+360)%360;
 for(let j=W<1020?-7:-12;j<=(W<1020?7:12);j++){
 let a=Math.round(deg/5)*5+j*5,x=X+(a-deg)*4.5,k=(a+360)%360;
@@ -165,11 +171,15 @@ rect(W-252,34,217,88);rect(W-252,34,3,88,tCol);
 txt('撤离倒计时',W-235,63,15);txt(timer(480-elapsed),W-50,65,24,elapsed>420?'#ff6242':white,'right',800);
 txt(tLine,W-235,101,14,tCol);
 function proj(q,h){let v=new V(q.x,h,q.z).project(cam);return {x:X*(1+v.x),y:Y*(1-v.y),ok:v.z<1&&v.z>0&&Math.abs(v.x)<.89&&Math.abs(v.y)<.82}}
+const labels=[];
 function goal(q,name,col,slot=0){
 if(!q)return;
 let d=dist(p,q),a=Math.atan2(q.x-p.x,p.z-q.z)-p.yaw,pt=proj(q,q===p.pin?q.y:3.5),x=pt.x,y=pt.y;
+if(room&&d>22&&q!==p.pin)return;
 if(d<3.4||ads>.6&&Math.abs(x-X)<185&&Math.abs(y-Y)<150)return;if(pt.ok&&Math.abs(x-X)<100&&Math.abs(y-Y)<90)y=Y-190;
 if(!pt.ok){let s=Math.sin(a);x=s>0?W-81:81;y=Y-43-Math.cos(a)*94-slot*58}
+for(let i=0;i<5&&labels.some(a=>Math.abs(a.x-x)<100&&Math.abs(a.y-y)<43);i++)y+=y>H-244?-44:44;
+labels.push({x,y});
 txt((pt.ok?'◇':x<X?'◀':'▶')+' '+Math.round(d)+'m',x,y,16,col,'center');txt(name,x,y+18,13,col,'center')}
 for(let e of exits)goal(e,e.name,green,0);
 if(p.pin)goal(p.pin,p.pin.name,'#81d5ff',3);
@@ -181,8 +191,14 @@ if(!p.bossDown){
  if(b&&(p.taskId===2||dist(p,b)<36))goal(b,'★ '+(b.bossTitle||'重装首领'),'#ff6e54',p.taskId===2?1:3)
 }
 if(typeof raidVault!=='undefined'&&raidVault&&!raidVault.open&&(findVaultKeycard(p.mapId)||dist(p,raidVault)<42))goal(raidVault,'◆ '+raidVault.name,'#ffd257',2);
-for(let b of bags)if(b.mesh.visible&&!b.used&&(!b.vaultLoot||raidVault?.open)&&b!==near&&dist(b,p)<16&&visible(p,b,p.eye+p.y,b.ctype==='locker'||b.ctype==='airdrop'?1.15:.78)){
- let a=proj(b,b.ctype==='locker'?1.9:b.ctype==='airdrop'?1.52:1.06);
+if(!practice&&ads<.52&&!task)for(const r of raidRooms){
+ if(r.active||nearNode?.node===r.console||dist(p,r.console)>10||!visible(p,r.console,p.eye+p.y,1.51))continue;
+ const a=proj(r.console,1.97);if(!a.ok)continue;
+ const s=r.type.benefit+'  /  解锁 03',w=s.length*12+10;
+ rect(a.x-w/2,a.y-18,w,25,'#07131de8');txt(s,a.x,a.y,13,r.type.tint,'center')
+}
+for(let b of bags)if(b.mesh.visible&&!b.locked&&!b.used&&(!b.vaultLoot||raidVault?.open)&&b!==near&&dist(b,p)<16&&visible(p,b,p.eye+p.y,(b.anchor?.y||0)+(b.ctype==='locker'||b.ctype==='airdrop'?1.15:.78))){
+ let a=proj(b,(b.anchor?.y||0)+(b.ctype==='locker'?1.9:b.ctype==='airdrop'?1.52:1.06));
  if(a.ok&&!(ads>.62&&Math.abs(a.x-X)<120&&Math.abs(a.y-Y)<100)){
   const cm=hudContainerMeta(b),tag=cm.icon+' '+(cm.short||cm.name);
   const tw=tag.length*11+18;
@@ -275,7 +291,7 @@ fieldPrompt(c,W,H,rect,txt,stroke);
 if(extract>0)evacuationHUD(c,X,Y+117,rect,txt);
 else if(task){
 let isSwitch=task?.t==='reload'&&task.toPen&&task.toPen!==p.pen;
-let tLabel=task.t==='heal'?'正在治疗':task.t==='repair'?'正在修补护甲':task.t==='vault'?'正在刷卡解锁机密室':task.t==='uplink'?'正在上传信标信号':task.t==='plant'?'正在安放脉冲炸药':isSwitch?'更换 '+task.toPen+'级弹':task.dry?'空仓换弹上膛':'战术快速换弹';
+let tLabel=task.t==='terminal'?task.node.room.type.action+' · '+task.node.room.type.benefit:task.t==='heal'?'正在治疗':task.t==='repair'?'正在修补护甲':task.t==='vault'?'正在刷卡解锁机密室':task.t==='uplink'?'正在上传信标信号':task.t==='plant'?'正在安放脉冲炸药':isSwitch?'更换 '+task.toPen+'级弹':task.dry?'空仓换弹上膛':'战术快速换弹';
 let barCol=task?.t==='repair'?'#8fcaff':task?.t==='vault'?'#ffd257':isSwitch?tiers[task.toPen][2]:green;
 rect(X-128,Y+117,256,51);txt(tLabel,X,Y+143,16,white,'center');bar(X-108,Y+154,216,4,1-task.left/task.dur,barCol)
 }

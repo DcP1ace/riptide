@@ -103,6 +103,7 @@ const mirroredEye=new V(),mirrorScale=new V(1,-1,1);
 const renderFrustum=new T.Frustum(),actorBounds=new T.Sphere(new V(),1.65),projectionView=new T.Matrix4();
 function renderRaid(target=null){
  flushParts();
+ roomLighting();
  if(fieldLight)fieldLight.intensity=(mode==='play'||mode==='search')&&p?.lamp&&!airlift?3.15:0;
  const t=elapsed;
  airborne.visible=!!save.quality;climate.clockSec.value=t;climate.wet.value=save.quality?[1,.65,1,.72][loadedMap]:0;

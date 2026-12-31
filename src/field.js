@@ -168,8 +168,12 @@ function fieldFocus(){
   nearNode=near?null:{kind,node:obj,label,x,z,height:h}
  }
  for(const b of bags){
-  if(!b.mesh.visible||b.used||b.vaultLoot&&!raidVault?.open)continue;
-  consider(b,'box','',3.05,b.ctype==='locker'||b.ctype==='airdrop'?1.15:.6)
+  if(!b.mesh.visible||b.locked||b.used||b.vaultLoot&&!raidVault?.open)continue;
+  consider(b,'box','',3.05,(b.anchor?.y||0)+(b.ctype==='locker'||b.ctype==='airdrop'?1.15:.6))
+ }
+ for(const r of raidRooms){
+  if(!r.active)consider(r.console,'terminal',r.type.action+' · 解锁 03',2.45,1.51);
+  consider(r.switch,'blinds',(r.shut?'升起':'关闭')+'正面防护窗',2.35,1.08)
  }
  for(const d of fieldDoors){
   if(Math.abs(d.z-p.z)>2.9)continue;
@@ -196,7 +200,7 @@ function fieldPrompt(c,W,H,rect,txt,stroke){
  const count=near?.contents?.length||0,found=near?.found||0;
  const action=near?near.dropped?'找回':found&&found===count?'拾取':found?'继续搜索':'搜索':q.label;
  const label=near?action+'  '+cm.name:action;
- const h=near?near.ctype==='locker'?1.75:near.ctype==='airdrop'?1.45:.88:q.height;
+ const h=near?(near.anchor?.y||0)+(near.ctype==='locker'?1.75:near.ctype==='airdrop'?1.45:.88):q.height;
  const v=new V(q.x,h,q.z).project(cam);
  if(v.z>1||v.z<0)return;
  const px=(1+v.x)*W/2,py=(1-v.y)*H/2;
@@ -225,8 +229,8 @@ function pinField(){
  const o=cam.position,v=cam.getWorldDirection(new V());
  let hit=wall(o,v,125),target=null;
  for(const b of bags){
-  if(b.used||!b.mesh.visible||b.vaultLoot&&!raidVault?.open)continue;
-  const t=boxHit(o,v,b.x-.58,b.x+.58,0,b.ctype==='locker'?1.85:.98,b.z-.58,b.z+.58);
+  if(b.used||!b.mesh.visible||b.locked||b.vaultLoot&&!raidVault?.open)continue;
+  const base=b.anchor?.y||0,t=boxHit(o,v,b.x-.58,b.x+.58,base,base+(b.ctype==='locker'?1.85:.98),b.z-.58,b.z+.58);
   if(t<hit){hit=t;target=b}
  }
  const pos=o.clone().addScaledVector(v,hit);
@@ -235,7 +239,7 @@ function pinField(){
   else notice('对准地面、设施或物资，按鼠标中键标记');
   return
  }
- const next=target?{x:target.x,z:target.z,y:1.2,target,name:hudContainerMeta(target).name}:{x:pos.x,z:pos.z,y:Math.max(.25,pos.y),name:'位置标记'};
+ const next=target?{x:target.x,z:target.z,y:1.2+(target.anchor?.y||0),target,name:hudContainerMeta(target).name}:{x:pos.x,z:pos.z,y:Math.max(.25,pos.y),name:'位置标记'};
  p.pin=p.pin&&dist(p.pin,next)<1.8?null:next;
  sound(p.pin?860:510,.14,.14,'sine',p.pin?1390:310)
 }

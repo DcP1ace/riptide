@@ -22,14 +22,15 @@ case 5:return elapsed<=210&&p.kills>=2&&haul().count>=3;
 default:return hasCore()}
 }
 function notice(msg,color='#edf7fb'){alerts.unshift({msg,color,at:elapsed});alerts.length=Math.min(3,alerts.length)}
-function newBag(x,z,kind=0,ctype='supply',yaw=0){
-if(!practice)[x,z]=safeSpot(x,z,kind===2?.32:.52);
+function newBag(x,z,kind=0,ctype='supply',yaw=0,anchor=null){
+if(!practice&&!anchor)[x,z]=safeSpot(x,z,kind===2?.32:.52);
 const isBossDrop=kind===2&&ctype==='bossDrop';
 const tpl=kind===1?bagsBase[1]:isBossDrop?(containerBases?.bossDrop||bagsBase[1]):kind===2?bagsBase[2]:(containerBases?.[ctype]||bagsBase[0]);
-let mesh=tpl.clone();mesh.position.set(x,0,z);if(yaw)mesh.rotation.y=yaw;
+let mesh=tpl.clone();mesh.position.set(x,anchor?.y||0,z);if(yaw)mesh.rotation.y=yaw;
 if(kind===2&&!isBossDrop)mesh.scale.set(.84,.67,.81);
 mobGroup.add(mesh);
 const bag={x,z,kind,ctype:kind===1?'core':isBossDrop?'bossDrop':kind===2?'drop':ctype,mesh,used:false,bossDrop:isBossDrop,rich:isBossDrop||ctype==='safe'||ctype==='airdrop'||(!kind&&(z<-18||Math.abs(x)>42))};
+if(anchor)bag.anchor=anchor;
 bags.push(bag);return bag}
 function safeSpot(x,z,r=.42){
 const hit=(px,pz)=>solids.some(b=>b.lo<2.8&&px>b.l-r&&px<b.r+r&&pz>b.t-r&&pz<b.b+r);
@@ -229,6 +230,7 @@ p={...start,pen:startPen,issuedPen:startPen,freeReserve:guns[kit].cap*4,safe:tru
 if(practice){p.x=0;p.z=49;practice.grade=3;p.gear={};p.secure=[];setupTargets()}else initGear();weapon=elapsed=extract=firing=ads=damageTime=hitTime=foot=0;near=nearNode=task=null;scanAt=-100;resetDoors();
 if(!practice){
 for(let s of spawns)newBag(s.x,s.z,0,s.ctype||'supply',s.yaw||0);
+stockRooms();
 newBag(core.x,core.z,taskId===0?1:0,taskId===0?'core':'safe');if(taskId!==0)bags.at(-1).rich=true;
 (m.guards||[[-46,48],[48,46],[-36,18],[38,22],[-58,-20],[36,-26,1],[-22,-64]]).forEach(a=>spawn(...a));
 if(save.difficulty)(m.hardGuards||[[-26,40,1],[56,-8,1],[20,-64,1]]).forEach(a=>spawn(...a));
@@ -719,6 +721,9 @@ if(task?.t==='reload'){
 }
 if(task?.t==='repair'&&!task.mid&&task.left<1.2){task.mid=true;mechanical(.78);sound(980,.12,.14,'triangle',1420);p.skillAnim={op:3,t:.16,dur:.92,fired:false};if(skillGroup){skillGroup.visible=true;skillGadgets.forEach((g,i)=>g.visible=i===3)}}
 if(task?.t==='vault'&&(!canSwipe(task.node)||(!p.bag.includes(task.card)&&!p.secure.includes(task.card)))){task=null;notice('开锁中断 · 请携带钥匙靠近门禁')}
+if(task?.t==='terminal'&&(dist(p,task.node)>2.65||!visible(p,task.node,p.eye+p.y,1.51))){
+ task=null;notice('已离开终端 · 操作中断','#ffb85e')
+}
 if(task&&(task.left-=d)<=0){
 if(task.t==='reload'){
 if(!practice&&weapon===0){
@@ -764,6 +769,7 @@ spawnSonarWave(v.cx,.35,v.cz,15);ding();sound(1680,.22,.15,'sine',2240,.08);mech
 for(let e of foes)if(e.hp>0&&dist(e,v)<20){e.aware=5;e.last={x:v.x,z:v.z}}
 notice(card.gear==='key'?'✓ '+v.name+'已开启（密钥剩余 '+card.uses+'/'+(card.maxUses||3)+' 次）· 内含金红物资！':'✓ 龙脊密钥权限通过 · '+v.name+'已开启！','#ffd468')
 }}
+else if(task.t==='terminal'){activateRoom(task.node.room)}
 else if(task.t==='uplink'){
 let r=task.node;if(r&&!r.done){
 r.done=true;p.uplinks=(p.uplinks||0)+1;setRelayActive(r.mesh);
@@ -804,7 +810,7 @@ cameraTick(d);
 if(shoot||p.tap>0)fire();else firing=Math.max(0,firing);
 p.tap=Math.max(0,p.tap-d);
 tickBomb(d);if(mode==='end')return;ai(d);if(mode==='end')return;tickFX(d);
-if(!practice){tickShutters(d);if(mode==='play'){fieldFocus();p.canVault=!!vaultRoute()}if(p.pin?.target?.used)p.pin=null}
+if(!practice){tickShutters(d);tickRooms(d);if(mode==='play'){fieldFocus();p.canVault=!!vaultRoute()}if(p.pin?.target?.used)p.pin=null}
 checkEvac(d)
 }
 function frame(now){
@@ -845,6 +851,12 @@ if(p.vault)return;
 fieldFocus();
 if(nearNode){
 if(task)return notice('请先完成当前动作');
+if(nearNode.kind==='blinds')return toggleBlinds(nearNode.node.room);
+if(nearNode.kind==='terminal'){
+ p.safe=false;
+ task={t:'terminal',node:nearNode.node,left:1.25,dur:1.25};
+ mechanical(.45);sound(720,.13,.16,'sine',1160);return
+}
 if(nearNode.kind==='door')return toggleShutter(nearNode.node);
 if(nearNode.kind==='vault'){
 if(!canSwipe(nearNode.node))return;

@@ -75,7 +75,7 @@ function inspectActors(){
  buildInspectionActors(a);
  flameLight.intensity=blastLight.intensity=elapsed=0;weaponGroup.visible=false;skillGroup.visible=false;
  const btns=(names,key)=>names.map((n,i)=>'<button data-'+key+'="'+i+'" onclick="inspectPick(\''+key+'\','+i+')">'+n+'</button>').join('');
- panel.innerHTML='<div class="exHead"><span class="bars"></span> RIPTIDE　 /　FIELD INTEL　 <b>03.3</b><button onclick="endInspection()">返回大厅　×</button></div>'+
+ panel.innerHTML='<div class="exHead"><span class="bars"></span> RIPTIDE　 /　FIELD INTEL　 <b>03.4</b><button onclick="endInspection()">返回大厅　×</button></div>'+
  '<div class="exBody"><div class="exCode"></div><h1></h1><div class="exOptions">'+btns(['港区守卫','中控精锐','重装首领'],'tier')+'</div>'+
  '<h4>骨骼动作</h4><div class="exOptions">'+btns(['待机','巡逻','冲刺','瞄准','受击','倒地'],'action')+'</div>'+
  '<div class="exOptions fallOptions" hidden>'+btns(['后仰','前扑','左倒','右倒','跪倒'],'fall')+'</div>'+
