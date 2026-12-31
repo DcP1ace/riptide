@@ -590,14 +590,15 @@ truck(-14,56);truck(16,58);truck(58,-28);
 ].forEach(([x,z,ctype,yaw=0])=>spawns.push({x,z,ctype,yaw}));
 }
 
-function buildMap(idx=save?.map||0){
+let loadedSite=-1;
+function buildMap(idx=save?.map||0,site=-1){
 const m=currentMap(idx);idx=m.id;
-if(renderer&&loadedMap===idx&&solids.length>0){syncMapMeta(idx);return m}
+if(renderer&&loadedMap===idx&&site===loadedSite&&solids.length>0){syncMapMeta(idx);return m}
 if(world){
 world.traverse(o=>{if(!o.isMesh)return;if(o.isInstancedMesh)o.dispose();if(o.geometry&&!sharedGeoms.has(o.geometry))o.geometry.dispose();if(o.userData.merged&&o.material)o.material.dispose()});
 for(const a of atmos)a.o.material.dispose();atmos.length=0;world.clear()}
 solids.length=0;spawns.length=0;if(typeof grid!=='undefined')grid.length=0;
-loadedMap=idx;seed=7893+idx*4099;syncMapMeta(idx);
+loadedSite=site;loadedMap=idx;seed=7893+idx*4099;syncMapMeta(idx);
 const sc=skyConfigs[idx]||skyConfigs[0];
 if(scene){
 scene.fog.color.set(m.theme.fog);scene.fog.density=m.theme.fogDensity;
@@ -611,6 +612,10 @@ u.uHorizon.value.set(...sc.hor);u.uZenith.value.set(...sc.zen);u.uCloud.value.se
 u.uSunCol.value.set(...sc.sun);u.uSunDir.value.set(...sc.dir).normalize()}
 if(world){
 fieldDoors.length=0;
+// The turntable uses the same meshes as a raid. Keep its map cache separate.
+if(site>=0){
+ buildRooms(idx,site);batch(world,true);installRooms();setWeather(idx);return m
+}
 [buildFoghaven,buildRefinery,buildRailyard,buildAtoll][idx]();
 exitRings();dressing(idx);checkpoint(idx);roadworks(idx);buildRooms(idx);batch(world,true);batchYardProps();installShutters();installRooms();setWeather(idx)}
 return m}

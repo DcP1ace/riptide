@@ -9,6 +9,7 @@
 .exBody h1{width:auto;font-size:clamp(29px,4vw,76px);line-height:1.2;margin:.7rem 0 1.6rem;letter-spacing:.05em}
 .exBody h4{font-size:1rem;letter-spacing:.13em;color:#d5e4ea;margin:1.6rem 0 .65rem}
 .exOptions,.exDemo{display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem}
+.exOptions:has([data-action]){grid-template-columns:repeat(4,1fr)}
 .exOptions:has([data-idx]),.exDemo{grid-template-columns:repeat(2,1fr)}
 .exOptions button,.exDemo button{padding:.8rem .12rem;color:#d7e1e9;border:var(--border);background:#10232cc9;font-weight:bold}
 .exOptions .lit,.exOptions button:hover{border-color:var(--o);color:#ff9358;background:#eb70241a}
@@ -24,3 +25,17 @@ nav button{min-width:6.2em}
 .exOptions.fallOptions{grid-template-columns:repeat(5,1fr);margin-top:.4rem}
 .fallOptions button{padding:.52rem 0;font-size:.89rem}
 @media(max-width:780px){.exOptions.fallOptions{grid-template-columns:repeat(3,1fr)}}
+
+.exHead .exSwitch{color:#ffc19c;border-color:#d0794a99}
+.exHead .exSwitch+button{margin-left:0}
+.exOptions.exSites{grid-template-columns:repeat(2,1fr)}
+.exOptions.exSites[hidden],.exPeople[hidden]{display:none}
+
+#inspection .exOptions .lit{transition:none;box-shadow:inset .2rem 0 var(--o)}
+@media(max-height:820px){
+ .exBody h4{margin:.94rem 0 .43rem}
+ .exBody h1{margin:.31rem 0 1rem}
+ .exOptions button{padding:.61rem .12rem}
+ .exDemo{margin-top:1rem}
+ .exDemo button{padding:.8rem 0}
+}

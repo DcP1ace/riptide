@@ -15,9 +15,10 @@ const roomTypes=[
 ];
 const raidRooms=[];
 let roomLight=null;
-function buildRooms(map){
+function buildRooms(map,site=-1){
  raidRooms.length=0;
  for(const [id,[x,z]] of roomPlan[map].entries()){
+  if(site>=0&&site!==id)continue;
   const type=roomTypes[id],flip=x>0?-1:1;
   const r={type,x,z,id,flip,console:{x,z:z-3.14},active:false,open:0,boxes:[]};
   raidRooms.push(r);
@@ -119,6 +120,7 @@ function buildRooms(map){
   solids.push(r.lock);
   r.console.room=r;
   furnishRoom(r,{B,R,wall,sign,H:r.deck?r.deck+3.29:H,dark,edge,trim,tint,ink});
+  modelFacility(r,{B,R,H,dark,edge,trim,tint,X,gate});
   planFittings(r,{B,wall,X,tint,dark,edge,trim,sign,ink});
  }
 }
@@ -187,12 +189,6 @@ function furnishRoom(r,{B,R,wall,sign,H,dark,edge,trim,tint,ink}){
    R(trim,a,1.35,-3.82,.37,.42,.37,Math.PI/2);
    R(dark,a,1.35,-3.82,.19,.425,.19,Math.PI/2)
   }
-  for(let a of [-3.8,-2.79]){
-   R(edge,a,H+.94,-2,.78,1.5,.78);
-   R(dark,a,H+1.68,-2,1,.14,1);
-   R(tint,a,H+1.34,-2,.79,.19,.79)
-  }
-  for(let i=-6;i<=6;i++)B(trim,i*.73,H+.27,0,.072,.09,8.98)
  }else if(id===1||id===5){
   // Cargo shelving / numbered document binders.
   wall(-3.68,-3.71,2.63,.86,2.61,dark);
@@ -206,10 +202,7 @@ function furnishRoom(r,{B,R,wall,sign,H,dark,edge,trim,tint,ink}){
     B(0xe9dfbc,a,y+.24,-2.848,w*.49,.102,.022)
    }
   }
-  if(id===1){
-   for(let j=0;j<3;j++)B(0xa58159,0,H+.39,j*2.5-2.5,8.4,.15,2.45,-.16);
-   for(let s of [-1,1])B(0x957047,3.64*s,2.66,4.87,2.81,.12,1.19,.13)
-  }else{
+  if(id===5){
    for(let i=-3;i<=3;i++)B(edge,i*1.45,H+.64,4.28,.29,1,.54);
    B(trim,0,H+1.13,4.29,9.45,.16,.64)
   }
@@ -246,7 +239,6 @@ function furnishRoom(r,{B,R,wall,sign,H,dark,edge,trim,tint,ink}){
    for(let s of [-1,1])B(dark,-3.6+s*.84,.31+i*.62,-3.61,.14,.64,1.01);
    B(tint,-3.6,.3+i*.62,-3.138,.49,.17,.042)
   }
-  for(let i=0;i<2;i++)for(let j=-4;j<=4;j++)B(0x948362,j*1.07,H+.4+i*.33,4.12,1.05,.329,.85,0,.03*j);
  }
 }
 

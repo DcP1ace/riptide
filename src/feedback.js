@@ -155,6 +155,15 @@ function applyReaction(e){
  const rig=e?.mixer?.getRoot?.();if(!rig)return;
  rig.rotation.set(0,0,0);rig.position.set(0,0,0);
  const hit=e.reaction;
+ // Lateral steps keep the rifle shouldered. Drive kick from live fire,
+ // using a single chest delta so the wrists stay locked to the fore-end.
+ if(!hit&&e.hp>0&&e.animState?.startsWith('Strafe')&&elapsed-e.shotTime<.22){
+  const t=Math.max(0,elapsed-e.shotTime);
+  const pulse=Math.exp(-16*t)*Math.cos(18*t);
+  const index=rig.userData.hitIndex??=Object.fromEntries(getHitRig(rig).map(it=>[it.name,it]));
+  applyBoneModelDelta(index.Chest,.053*pulse,.006*pulse,0);
+  applyBoneModelDelta(index.Neck,-.032*pulse,0,0)
+ }
  if(!hit||e.hp<=0)return;
  const t=Math.max(0,elapsed-hit.at);
  if(t>.38){e.reaction=null;return}

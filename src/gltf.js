@@ -8,6 +8,7 @@ function syncCustomCharAction(cc,want){
  const next=cc.actions[key]||cc.actions.Idle;
  if(!next)return;
  const prev=cc.actions[cc.state];
+ if(prev===next){cc.state=key;return}
  next.reset();
  if(key==='Death'){next.setLoop(THREE.LoopOnce,1);next.clampWhenFinished=true}
  else if(key==='Flinch'){next.setLoop(THREE.LoopOnce,1);next.clampWhenFinished=false}
@@ -481,7 +482,7 @@ function instantiateCustomCharacter(tier,hostRig){
   const aimClip=pick(/aim|shoot|fire|combat|ads|attack/i)||idleClip;
   const flinchClip=pick(/flinch|hit|hurt|damage|stagger|react/i)||aimClip;
   const deathClip=pick(/death|die|dead|fall|down|ko|collapse/i)||flinchClip;
-  const map={Idle:idleClip,Walk:walkClip,Run:runClip,Aim:aimClip,Flinch:flinchClip,Death:deathClip};
+  const map={Idle:idleClip,Walk:walkClip,StrafeLeft:walkClip,StrafeRight:walkClip,Run:runClip,Aim:aimClip,Flinch:flinchClip,Death:deathClip};
   const actions={};
   for(const [k,cl] of Object.entries(map)){
    if(!cl)continue;

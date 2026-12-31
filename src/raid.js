@@ -69,6 +69,7 @@ if(clip.name==='Death'){
 }
 else if(clip.name==='Flinch'){act.setLoop(T.LoopOnce,1);act.clampWhenFinished=false}
 else act.setLoop(T.LoopRepeat,Infinity);
+if(clip.name==='Walk')for(const side of flankClips(clip,mesh))actions[side.name]=mixer.clipAction(side);
 actions[clip.name]=act
 }
 activeMixers.push(mixer);
@@ -528,7 +529,7 @@ e.aware-=d;e.wait-=d;e.flinch=Math.max(0,e.flinch-d);e.seen=sight;
 if(stunned)e.fire=Math.max(e.fire,.35);
 if(sight){e.aware=4;e.last={x:p.x,z:p.z};e.fire-=d;
 if(e.fire<=0&&elapsed>3.1&&!(elapsed<15&&p.safe&&dist(p,start)<3.25)){
-e.burst++;e.fire=e.burst%3===0?1.35+Math.random()*.75:.23;
+e.shotTime=elapsed;e.burst++;e.fire=e.burst%3===0?1.35+Math.random()*.75:.23;
 let accuracy=clamp(.87-dis*.019+(save.difficulty?.11:0)-(p.run?.16:0)-(p.crouch?.11:0),.16,.95);
 let hit=Math.random()<accuracy;
 let barrel=new V(e.x,1.41,e.z),to=cam.position.clone();to.y-=.27;if(!hit){to.x+=Math.random()*4-2;to.y+=Math.random()*3-1.5;to.z+=Math.random()*4-2}
@@ -565,8 +566,14 @@ if(e.pushX||e.pushZ){
 e.walk+=moved*5;
 if(e.mixer){
 g.position.set(e.x,0,e.z);g.rotation.y=-e.yaw;
-let targetAnim=(stunned||e.flinch>.09)&&e.actions?.Flinch?'Flinch':sight&&(moved<d*.55||e.fire<.32)&&e.actions?.Aim?'Aim':moved>d*1.7&&e.actions?.Run?'Run':moved>d*.14&&e.actions?.Walk?'Walk':'Idle';
-let animRate=targetAnim==='Walk'?clamp(speed/1.05,.78,1.45):targetAnim==='Run'?clamp(speed/2.2,.85,1.35):1;
+const pace=Math.hypot(e.strideX,e.strideZ);
+const sideways=e.strideX*Math.cos(e.yaw)+e.strideZ*Math.sin(e.yaw);
+const targetAnim=(stunned||e.flinch>.09)&&e.actions?.Flinch?'Flinch':
+ sight&&Math.abs(sideways)>Math.max(.25,.67*pace)&&e.actions?.StrafeRight?(sideways>0?'StrafeRight':'StrafeLeft'):
+ sight&&(pace<.55||e.fire<.32)&&e.actions?.Aim?'Aim':
+ pace>1.7&&e.actions?.Run?'Run':pace>.14&&e.actions?.Walk?'Walk':'Idle';
+const animRate=targetAnim==='Walk'?clamp(pace/.94,.3,1.8):targetAnim==='Run'?clamp(pace/2.2,.85,1.35):
+ targetAnim.startsWith('Strafe')?clamp(Math.abs(sideways),.3,1.6):1;
 // Visibility only throttles skeleton evaluation, never aim, movement or damage.
 e.poseTime=(e.poseTime||0)+d;
 const cadence=(stunned||e.flinch>0||e.reaction) ? 0 : !g.visible ? .12 : dis>30 ? .05 : dis>16 ? .024 : 0;
