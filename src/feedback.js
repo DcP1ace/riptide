@@ -157,7 +157,7 @@ function applyReaction(e){
  const hit=e.reaction;
  // Lateral steps keep the rifle shouldered. Drive kick from live fire,
  // using a single chest delta so the wrists stay locked to the fore-end.
- if(!hit&&e.hp>0&&e.animState?.startsWith('Strafe')&&elapsed-e.shotTime<.22){
+ if(!hit&&e.hp>0&&/^(Strafe|Advance|Aim)/.test(e.animState)&&elapsed-e.shotTime<.22){
   const t=Math.max(0,elapsed-e.shotTime);
   const pulse=Math.exp(-16*t)*Math.cos(18*t);
   const index=rig.userData.hitIndex??=Object.fromEntries(getHitRig(rig).map(it=>[it.name,it]));

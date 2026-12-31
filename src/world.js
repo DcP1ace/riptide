@@ -146,17 +146,19 @@ if(asphalt){c.strokeStyle='#242b2e77';c.lineWidth=2;c.strokeRect(1,1,n-2,n-2);fo
 function batch(root,grain=false){
 root.updateMatrixWorld(true);let inv=root.matrixWorld.clone().invert(),sets=new Map();
 root.traverse(o=>{if(!o.isMesh||!o.visible||o.material.map||!o.material.isMeshLambertMaterial)return;let key=grain?1:0;
-if(!sets.has(key))sets.set(key,{pos:[],norm:[],col:[],uv:[],indices:[],parts:[]});
+if(!sets.has(key))sets.set(key,{pos:[],norm:[],col:[],uv:[],finish:[],indices:[],parts:[]});
 let b=sets.get(key),geo=o.geometry,attr=geo.attributes,offset=b.pos.length/3,co=o.material.color,mt=new T.Matrix4().multiplyMatrices(inv,o.matrixWorld),nm=new T.Matrix3().getNormalMatrix(mt),v=new V();
 for(let i=0;i<attr.position.count;i++){
 v.fromBufferAttribute(attr.position,i).applyMatrix4(mt);b.pos.push(v.x,v.y,v.z);
+if(root===world&&grain)b.finish.push(o.userData.finish||0);
 let nx=attr.normal.getX(i),ny=attr.normal.getY(i);
 v.fromBufferAttribute(attr.normal,i).applyNormalMatrix(nm);b.norm.push(v.x,v.y,v.z);b.col.push(co.r,co.g,co.b);
 if(grain)b.uv.push(attr.uv.getX(i)*(nx?o.scale.z:o.scale.x)*.45,attr.uv.getY(i)*(ny?o.scale.z:o.scale.y)*.45)}
 if(geo.index){for(let i of geo.index.array)b.indices.push(offset+i)}else for(let i=0;i<attr.position.count;i++)b.indices.push(offset+i);
 b.parts.push(o)});
 for(let b of sets.values()){let g=new T.BufferGeometry();for(let [key,x,k] of [['position',b.pos,3],['normal',b.norm,3],['color',b.col,3],['uv',b.uv,2]])if(x.length)g.setAttribute(key,new T.Float32BufferAttribute(x,k));g.setIndex(b.indices);
-let m=new T.Mesh(g,new T.MeshLambertMaterial({vertexColors:true,map:grain?surface:null}));m.castShadow=m.receiveShadow=true;if(grain)m.material.onBeforeCompile=wallShader;root.add(m);for(let o of b.parts)o.removeFromParent();m.userData.merged=true}
+if(b.finish.length)g.setAttribute("finish",new T.Float32BufferAttribute(b.finish,1));
+let m=new T.Mesh(g,new T.MeshLambertMaterial({vertexColors:true,map:grain?surface:null}));m.castShadow=m.receiveShadow=true;if(b.finish.length)m.material.extensions={derivatives:true};if(grain)m.material.onBeforeCompile=b.finish.length?facadeShader:wallShader;root.add(m);for(let o of b.parts)o.removeFromParent();m.userData.merged=true}
 return root}
 let surface,shadowMat,poolMat,signs=new Map();
 function label(x,y,z,w,h,s,bg='#233939',fg='#e5e6d7',angle=0){
@@ -190,17 +192,17 @@ for(let i of [-.4,.4])cube(world,0x474941,x+i*w,h/2,z,.13,h+.05,d+.05);
 for(let y of [.1,h-.11])cube(world,0xbc9d71,x,y,z,w+.06,.13,d+.08);
 for(let i=1;i<5;i++)cube(world,0x77654c,x,h*i/5,z,w,.022,d+.03)}
 function warehouse(x,z,w,d,title,col){
-let h=6.4;rackRoof(x,z,w,d);
+let h=6.4;rackRoof(x,z,w,d);freightFacade(x,z,w,d,col);
 if(x!==0)planDoor(x,z+d/2,5.84,3.75);
 for(let s of [-1,1]){
 for(let j of [-1,1]){
-block(x+s*w/2,z+j*(d+4)/4,.4,(d-4)/2,h,0x8d9a9b);
-block(x+j*(w+6)/4,z+s*d/2,(w-6)/2,.45,h,col);
+clad(block(x+s*w/2,z+j*(d+4)/4,.4,(d-4)/2,h,0x8d9a9b),2);
+clad(block(x+j*(w+6)/4,z+s*d/2,(w-6)/2,.45,h,col),2);
 cube(world,steel,x+j*(w+6)/4,.52,z+s*d/2,(w-6)/2,1.04,.52);
 cube(world,yellow,x+j*3,1.9,z+s*d/2,.22,3.8,.58);
 for(let t=0;t<5;t++)cube(world,steel,x+j*3,t*.54+.35,z+s*d/2,.24,.2,.6);
 cube(world,0x344851,x+j*w*.325,4.8,z+s*d/2,w*.23,1.78,.52);
-for(let i=-2;i<=2;i++)cube(world,0x87a6af,x+j*w*.325+i*w*.043,4.8,z+s*d/2,w*.038,1.49,.55);
+for(let i=-2;i<=2;i++)clad(cube(world,0x87a6af,x+j*w*.325+i*w*.043,4.8,z+s*d/2,w*.038,1.49,.55),3);
 }
 block(x+s*w/2,z,.4,4,2.5,col,3.9);
 block(x,z+s*d/2,6,.45,2.5,col,3.9);
@@ -614,7 +616,8 @@ if(world){
 fieldDoors.length=0;
 // The turntable uses the same meshes as a raid. Keep its map cache separate.
 if(site>=0){
- buildRooms(idx,site);batch(world,true);installRooms();setWeather(idx);return m
+ buildRooms(idx,site);inspectionQuay(raidRooms[0]);batch(world,true);installRooms();setWeather(idx);
+ scene.fog.density=Math.max(scene.fog.density,.0165);return m
 }
 [buildFoghaven,buildRefinery,buildRailyard,buildAtoll][idx]();
 exitRings();dressing(idx);checkpoint(idx);roadworks(idx);buildRooms(idx);batch(world,true);batchYardProps();installShutters();installRooms();setWeather(idx)}

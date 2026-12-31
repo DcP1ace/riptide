@@ -84,6 +84,10 @@ next.timeScale=rate;
 if(e.animState===name)return;
 const prev=e.actions[e.animState];
 next.reset();
+if(prev&&/^(Walk|Advance|Strafe)/.test(name)&&/^(Walk|Advance|Strafe)/.test(e.animState)){
+ const phase=prev.time/prev.getClip().duration;
+ next.time=next.getClip().duration*(phase%1)
+}
 if(!/^(Death|Fall|Flinch)/.test(name))next.enabled=true;
 next.play();
 if(prev&&prev!==next)prev.crossFadeTo(next,fade,false);
@@ -570,16 +574,17 @@ const pace=Math.hypot(e.strideX,e.strideZ);
 const sideways=e.strideX*Math.cos(e.yaw)+e.strideZ*Math.sin(e.yaw);
 const targetAnim=(stunned||e.flinch>.09)&&e.actions?.Flinch?'Flinch':
  sight&&Math.abs(sideways)>Math.max(.25,.67*pace)&&e.actions?.StrafeRight?(sideways>0?'StrafeRight':'StrafeLeft'):
- sight&&(pace<.55||e.fire<.32)&&e.actions?.Aim?'Aim':
+ sight&&pace<.42&&e.actions?.Aim?'Aim':
+ sight&&pace>=.42&&e.actions?.Advance?'Advance':
  pace>1.7&&e.actions?.Run?'Run':pace>.14&&e.actions?.Walk?'Walk':'Idle';
-const animRate=targetAnim==='Walk'?clamp(pace/.94,.3,1.8):targetAnim==='Run'?clamp(pace/2.2,.85,1.35):
- targetAnim.startsWith('Strafe')?clamp(Math.abs(sideways),.3,1.6):1;
+const animRate=targetAnim==='Advance'?clamp(pace/1.29,.34,1.55):targetAnim==='Walk'?clamp(pace/.94,.3,1.8):targetAnim==='Run'?clamp(pace/2.2,.85,1.35):
+ targetAnim.startsWith('Strafe')?clamp(Math.abs(sideways),.3,1.6):targetAnim==='Aim'?0:1;
 // Visibility only throttles skeleton evaluation, never aim, movement or damage.
 e.poseTime=(e.poseTime||0)+d;
 const cadence=(stunned||e.flinch>0||e.reaction) ? 0 : !g.visible ? .12 : dis>30 ? .05 : dis>16 ? .024 : 0;
 if(e.poseTime>=cadence){
  if(typeof clearReaction==='function')clearReaction(e);
- setEnemyAnim(e,targetAnim,targetAnim==='Flinch'?.033:.16,animRate);
+ setEnemyAnim(e,targetAnim,targetAnim==='Flinch'?.033:targetAnim==='Idle'?.27:e.boss?.206:.149,animRate);
  e.mixer.update(e.poseTime);e.poseTime=0;applyReaction(e)
 }
 }else{

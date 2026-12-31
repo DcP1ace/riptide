@@ -25,7 +25,7 @@ function buildDeck(r,{B,sign,H,dark,edge,base,trim,tint,ink,X}){
  r.sx=X(a);r.deckWalls=[];r.deckTrace=[];r.steps=[];
  const solid=(u,v,w,d,low,h)=>floorBounds(X(u),z+v,w,d,low,low+h);
  const top=(u,v,w,d,h,c=base,low=0)=>{
-  B(c,u,D+low+h/2,v,w,h,d);
+  clad(B(c,u,D+low+h/2,v,w,h,d),id===2?4:id===1||id===3?2:1);
   const q=solid(u,v,w,d,D+low,h);
   r.deckTrace.push(q);if(low<1.9)r.deckWalls.push(q)
  };

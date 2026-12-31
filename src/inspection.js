@@ -75,9 +75,9 @@ function inspectActors(){
  buildInspectionActors(a);
  flameLight.intensity=blastLight.intensity=elapsed=0;weaponGroup.visible=false;skillGroup.visible=false;
  const btns=(names,key)=>names.map((n,i)=>'<button data-'+key+'="'+i+'" onclick="inspectPick(\''+key+'\','+i+')">'+n+'</button>').join('');
- panel.innerHTML='<div class="exHead"><span class="bars"></span> RIPTIDE　 /　FIELD INTEL　 <b>04.1</b><button class="exSwitch" onclick="inspectPick(\'site\',inspection.site<0?0:-1)">建筑检视　↗</button><button onclick="endInspection()">返回大厅　×</button></div>'+
+ panel.innerHTML='<div class="exHead"><span class="bars"></span> RIPTIDE　 /　FIELD INTEL　 <b>04.2</b><button class="exSwitch" onclick="inspectPick(\'site\',inspection.site<0?0:-1)">建筑检视　↗</button><button onclick="endInspection()">返回大厅　×</button></div>'+
  '<div class="exBody"><div class="exCode"></div><h1></h1><div class="exOptions exSites" hidden>'+btns(roomTypes.map(r=>r.name),'site')+'</div><div class="exPeople"><div class="exOptions">'+btns(['港区守卫','中控精锐','重装首领'],'tier')+'</div>'+
- '<h4>骨骼动作</h4><div class="exOptions">'+btns(['待机','巡逻','冲刺','瞄准','受击','倒地','左移','右移'],'action')+'</div>'+
+ '<h4>骨骼动作</h4><div class="exOptions">'+btns(['待机','巡逻','冲刺','瞄准','受击','倒地','左移','右移','推进'],'action')+'</div>'+
  '<div class="exOptions fallOptions" hidden>'+btns(['后仰','前扑','左倒','右倒','跪倒'],'fall')+'</div>'+
  '</div><h4>战区光照</h4><div class="exOptions">'+btns(mapDefs.map(m=>m.name),'idx')+'</div>'+
  '<div class="exPeople"><h4>角色模组</h4><div class="exOptions" style="grid-template-columns:1.35fr .95fr"><button type="button" class="charGlbBtn" title="导入自定义 .glb 角色模型并覆盖当前兵种（支持直接拖入窗口）" onclick="pickInspectionCharGLB()">导入角色 .GLB</button><button type="button" class="charResetBtn" onclick="resetInspectionCharGLB()">默认干员</button></div>'+
@@ -134,7 +134,7 @@ function inspectPick(key,v){
   a.actors.forEach((r,i)=>r.mesh.visible=i===a.tier);
   a.panel.querySelector('.fallOptions').hidden=a.action!==5;
   const fall=['Death','FallFront','FallLeft','FallRight','FallHead'][a.fall];
-  const r=a.actors[a.tier],clip=['Idle','Walk','Run','Aim','Flinch',fall,'StrafeLeft','StrafeRight'][a.action];
+  const r=a.actors[a.tier],clip=['Idle','Walk','Run','Aim','Flinch',fall,'StrafeLeft','StrafeRight','Advance'][a.action];
   a.currentClip=clip;r.mixer.stopAllAction();r.actions[clip]?.reset().play();
   const rigRoot=r.mixer.getRoot?.()||r.mesh.children?.[0];
   const cc=rigRoot?.userData?.customChar;

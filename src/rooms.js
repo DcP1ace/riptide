@@ -17,9 +17,10 @@ const raidRooms=[];
 let roomLight=null;
 function buildRooms(map,site=-1){
  raidRooms.length=0;
- for(const [id,[x,z]] of roomPlan[map].entries()){
+ for(const [id,[px,pz]] of roomPlan[map].entries()){
   if(site>=0&&site!==id)continue;
-  const type=roomTypes[id],flip=x>0?-1:1;
+  const type=roomTypes[id],flip=px>0?-1:1;
+  const x=site>=0?0:px,z=site>=0?0:pz;
   const r={type,x,z,id,flip,console:{x,z:z-3.14},active:false,open:0,boxes:[]};
   raidRooms.push(r);
   const tint=parseInt(type.tint.slice(1),16),dark=0x202e36,edge=0x455763,trim=0x95a5a3;
@@ -27,7 +28,7 @@ function buildRooms(map,site=-1){
   const X=a=>x+a*flip;
   const B=(col,a,h,b,w,y,d,rx=0,ry=0,rz=0)=>cube(world,col,X(a),h,z+b,w,y,d,rx,ry*flip,rz*flip);
   const R=(col,a,h,b,w,y,d,rx=0,rz=0)=>rod(world,col,X(a),h,z+b,w,y,d,rx,0,rz*flip);
-  const wall=(a,b,w,d,h,col=base,lo=0)=>block(X(a),z+b,w,d,h,col,lo);
+  const wall=(a,b,w,d,h,col=base,lo=0)=>clad(block(X(a),z+b,w,d,h,col,lo),h<1.3||id===4||id===5?1:id===2?4:2);
   const ink='#13212b';
   const sign=(a,h,b,w,v,txt,bg,fg,rot=0)=>label(X(a),h,z+b,w,v,txt,bg,fg,rot*flip);
   // Broad street entrance, a side exit and actual open firing windows.
@@ -120,6 +121,7 @@ function buildRooms(map,site=-1){
   solids.push(r.lock);
   r.console.room=r;
   furnishRoom(r,{B,R,wall,sign,H:r.deck?r.deck+3.29:H,dark,edge,trim,tint,ink});
+  facilityFinish(r,{B,R,H,dark,edge,trim,tint,X,gate});
   modelFacility(r,{B,R,H,dark,edge,trim,tint,X,gate});
   planFittings(r,{B,wall,X,tint,dark,edge,trim,sign,ink});
  }

@@ -2,6 +2,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('url'),path=requi
 (async()=>{const b=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']});
 try{
 const t=await b.newPage({viewport:{width:1280,height:720}}),errors=[];
+t.on('console',m=>{if(m.type()==='error'){errors.push(m.text().slice(0,300));console.error(m.text().slice(0,550))}});
 t.on('pageerror',e=>{if(!errors.length)console.error(e.message.slice(0,250));errors.push(e.message)});
 const ev=(s,a)=>t.evaluate(s,a),snap=n=>t.screenshot({path:'work/'+n+'.jpg',quality:90});
 await t.goto(pathToFileURL(path.resolve('Riptide.html')).href+'#showroom');
@@ -27,7 +28,7 @@ const rows=await ev(()=>{
  const rows=[];
  for(const o of inspection.actors){
   const bone=n=>o.mesh.getObjectByName(n),pivot=bone('Weapon_Bone').children.find(m=>m.name==='FieldKit');
-  for(const name of ['Walk','StrafeLeft','StrafeRight','Aim']){
+  for(const name of ['Walk','StrafeLeft','StrafeRight','Advance','Aim','Idle']){
    const act=o.actions[name],clip=act.getClip();o.mixer.stopAllAction();act.reset().play();
    let left=0,right=0,ground=0,travel=0,last;
    for(let i=0;i<40;i++){
@@ -44,7 +45,7 @@ const rows=await ev(()=>{
  }
  return rows
 });
-console.table(rows.slice(0,4));
+console.log(rows.slice(0,6));
 await t.goto(pathToFileURL(path.resolve('Riptide.html')).href+'?sites#sites');
 await t.waitForFunction(()=>inspection?.site===0);
 for(const id of [0,1,2,3,4,5]){
@@ -53,6 +54,10 @@ for(const id of [0,1,2,3,4,5]){
  await ev(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))));
  await snap(run+'-site'+id)
 }
+await t.locator('[data-idx="2"]').click();
+await t.waitForFunction(()=>loadedMap===2&&raidRooms.length===1);
+await t.locator('[data-idx="0"]').click();
+await t.waitForFunction(()=>loadedMap===0&&raidRooms.length===1);
 await t.locator('.exSwitch').click();
 await t.waitForFunction(()=>loadedSite===-1&&raidRooms.length===6);
 await t.locator('[data-action="6"]').click();await t.waitForFunction(()=>inspection.currentClip==='StrafeLeft'&&document.querySelector('[data-action="6"]').classList.contains('lit'));
@@ -66,6 +71,18 @@ for(const r of rows){
 }
 const result=await ev(()=>{
  startRaid();mode='still';cameraTick(0);renderRaid();
+ const finish=world.children.find(o=>o.userData.merged&&o.geometry.attributes.finish)?.geometry.attributes.finish;
+ if(!finish||![1,2,3,4].every(kind=>finish.array.includes(kind)))throw Error('missing architectural surface');
+ const e=foes[0];e.reaction=null;e.shotTime=elapsed;
+ setEnemyAnim(e,'Advance',0,1);e.mixer.update(.18);
+ const chest=e.mixer.getRoot().getObjectByName('Chest'),q=chest.quaternion.clone();
+ applyReaction(e);
+ if(chest.quaternion.angleTo(q)<.01)throw Error('missing fire response');
+ clearReaction(e);
+ if(chest.quaternion.angleTo(q)>.001)throw Error('recoil drift');
+ const time=e.actions.Advance.time/e.actions.Advance.getClip().duration;
+ setEnemyAnim(e,'StrafeLeft',.15,1);
+ if(Math.abs(time-e.actions.StrafeLeft.time/e.actions.StrafeLeft.getClip().duration)>.001)throw Error('step phase reset');
  return [raidRooms.length,loadedSite,foes.every(e=>!!e.actions?.StrafeRight&&!!e.actions?.StrafeLeft),foes.length>0]
 });
 assert.deepEqual(result,[6,-1,true,true]);

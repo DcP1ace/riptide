@@ -482,7 +482,7 @@ function instantiateCustomCharacter(tier,hostRig){
   const aimClip=pick(/aim|shoot|fire|combat|ads|attack/i)||idleClip;
   const flinchClip=pick(/flinch|hit|hurt|damage|stagger|react/i)||aimClip;
   const deathClip=pick(/death|die|dead|fall|down|ko|collapse/i)||flinchClip;
-  const map={Idle:idleClip,Walk:walkClip,StrafeLeft:walkClip,StrafeRight:walkClip,Run:runClip,Aim:aimClip,Flinch:flinchClip,Death:deathClip};
+  const map={Idle:idleClip,Walk:walkClip,StrafeLeft:walkClip,StrafeRight:walkClip,Advance:walkClip,Run:runClip,Aim:aimClip,Flinch:flinchClip,Death:deathClip};
   const actions={};
   for(const [k,cl] of Object.entries(map)){
    if(!cl)continue;
