@@ -106,7 +106,7 @@ function facilityFinish(r,{B,R,H,dark,edge,trim,tint,X,gate}){
   B(bmat(0xffdda0),a,h-.095,depth+.228,.541,.038,.116,.32);
   lampGlow(X(a),h-.146,r.z+depth+.269,1.24,0xffcf82,.385).scale.y=.784
  }
- if(r.id===0||r.id===1){
+ if((r.id===0||r.id===1)&&!glbBank.scenery){
   // Offset rooftop exhaust, with a curved return and strap collars.
   const y=top+(r.id===0?1.62:1.353);
   for(let u of [2.694,3.334]){

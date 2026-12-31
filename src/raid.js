@@ -84,9 +84,12 @@ next.timeScale=rate;
 if(e.animState===name)return;
 const prev=e.actions[e.animState];
 next.reset();
-if(prev&&/^(Walk|Advance|Strafe)/.test(name)&&/^(Walk|Advance|Strafe)/.test(e.animState)){
- const phase=prev.time/prev.getClip().duration;
- next.time=next.getClip().duration*(phase%1)
+if(prev&&/^(Walk|Advance|Strafe|Run)/.test(name)&&/^(Walk|Advance|Strafe|Run)/.test(e.animState)){
+ // Run starts in mid-stance. The other clips start at initial contact.
+ const plant=n=>n==='Run'?0:n==='Walk'?.28:n==='Advance'?.255:.265;
+ const offset=(name==='Run'||e.animState==='Run')&&!e.mixer.getRoot().userData.customChar?plant(name)-plant(e.animState):0;
+ const phase=prev.time/prev.getClip().duration+offset;
+ next.time=next.getClip().duration*((phase+1)%1)
 }
 if(!/^(Death|Fall|Flinch)/.test(name))next.enabled=true;
 next.play();

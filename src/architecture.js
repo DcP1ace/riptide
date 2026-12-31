@@ -1,6 +1,7 @@
 // Local +Z is the street. B and X mirror the model at sites on the east bank.
 // All structural trim is batched with the building, never with animated shutters.
 function modelFacility(r,{B,R,H,dark,edge,trim,tint,X,gate}){
+ const shell=scenery(['VaultHall','FreightWorks','WardBlock','SignalGallery','Casemate','RecordHouse'][r.id],r.x,0,r.z);
  const {id,deck:D,z}=r,roof=D?D+3.53:H+.24;
  const steel=0x35434b,shadow=0x17232b,ivory=0xd4dcd2,concrete=0x92978d;
  const pair=[-1,1],rib=[0x9c653b,0x6b4940,0x28796f,0x2c4b65,0x41493b,0x747370][id];
@@ -64,7 +65,7 @@ function modelFacility(r,{B,R,H,dark,edge,trim,tint,X,gate}){
  if(id===0||id===1){
   // Workshop truss and a pair of asymmetrical north-light bays at the depot.
   const depot=id===1;
-  for(const c of depot?[-2.67,2.67]:[0]){
+  if(!shell)for(const c of depot?[-2.67,2.67]:[0]){
    const half=depot?2.67:5.44,rise=depot?1.56:1.91,peak=c+(depot?1.72:0);
    const ridge=roof+rise;
    for(const s of pair){
@@ -95,7 +96,7 @@ function modelFacility(r,{B,R,H,dark,edge,trim,tint,X,gate}){
    for(const end of pair)B(steel,peak,roof+rise*.5,end*4.58,.159,rise,.19)
   }
   if(!depot){
-   for(let j=-4;j<=4;j++)B(trim,0,roof+.85+j*.092,4.74,1.95,.046,.12,.2);
+   if(!shell)for(let j=-4;j<=4;j++)B(trim,0,roof+.85+j*.092,4.74,1.95,.046,.12,.2);
    // Travelling overhead hoist with paired flanges and a raised chain block.
    for(const h of [3.51,3.79])B(rib,0,h,1.82,10.14,.055,.503);
    B(steel,0,3.65,1.82,10.14,.26,.125);
@@ -119,16 +120,16 @@ function modelFacility(r,{B,R,H,dark,edge,trim,tint,X,gate}){
   }
  }else if(id===2){
   // Insulated medical facade, deep sun visor, twin air handlers on a service plinth.
-  B(rib,0,D+.51,4.515,10.24,.67,.132);
-  B(ivory,0,D+.79,4.617,10.71,.098,.16);
+  if(!shell)B(rib,0,D+.51,4.515,10.24,.67,.132);
+  if(!shell)B(ivory,0,D+.79,4.617,10.71,.098,.16);
   B(ivory,0,D+2.362,4.885,10.58,.146,.913);
   for(const s of pair){
    for(let j=0;j<3;j++)B(ivory,s*(3.697+j*.485),2.985,4.535,.456,.561,.158);
-   B(rib,s*5.31,roof+.265,0,.23,.54,9.18);
-   B(ivory,s*5.31,roof+.56,0,.28,.09,9.31);
+   if(!shell)B(rib,s*5.31,roof+.265,0,.23,.54,9.18);
+   if(!shell)B(ivory,s*5.31,roof+.56,0,.28,.09,9.31);
    for(let j=0;j<5;j++)B(ivory,s*5.42,D+.563,(j-2)*1.7,.218,.7,1.64);
   }
-  B(ivory,0,roof+.37,4.273,6.84,.79,.25);
+  if(!shell)B(ivory,0,roof+.37,4.273,6.84,.79,.25);
   B(edge,0,roof+.135,1.08,5.05,.293,2.65);
   B(trim,0,roof+.97,1.08,4.74,1.52,2.31);
   B(steel,0,roof+1.77,1.08,4.95,.116,2.51);
@@ -208,6 +209,7 @@ function modelFacility(r,{B,R,H,dark,edge,trim,tint,X,gate}){
    sack.rotation.y=.067*Math.sin(3*i+row);
    B(0x776d54,a,y,4.099,1.064,.031,.885,0,.067*Math.sin(3*i+row))
   }
+  if(!shell){
   R(steel,-.81,roof+.181,-.07,5.75,.37,4.76);
   R(0x666d54,-.81,roof+.638,-.07,5.33,.659,4.46);
   R(shadow,-.81,roof+1.185,-.07,4.82,.47,3.97);
@@ -217,10 +219,11 @@ function modelFacility(r,{B,R,H,dark,edge,trim,tint,X,gate}){
    const t=i*Math.PI/6;
    B(edge,-.81+2.441*Math.cos(t),roof+1.186,-.07+2.017*Math.sin(t),.164,.51,.157)
   }
+  }
   for(let i=0;i<2;i++)R(steel,.66+i*.31,roof+2.53,.01,.045,1.87+i*.55,.045)
  }else{
   // Archive stacks beneath an elevated fire reservoir.
-  for(let j=-3;j<=3;j++){
+  if(!shell)for(let j=-3;j<=3;j++){
    const a=j*1.45;
    B(concrete,a,roof+.451,4.5,.365,1.013,.42);
    B(steel,a,roof+.666,4.722,.185,.326,.035)

@@ -18,21 +18,21 @@ function uniformKit(parts,part,tier){
  // Tier 0 (港区守卫 — Shadow Company Assault): subtle rear helmet Hel-Star IR strobe micro-glow
  if(tier===0){
   const ir=new T.Sprite(new T.SpriteMaterial({color:0xff9a3c,map:haloTex,transparent:true,opacity:.42,blending:T.AdditiveBlending,depthWrite:false}));
-  ir.position.set(0,1.835,.095);ir.scale.setScalar(.085);head.add(ir)
+  ir.position.set(0,1.8,.078);ir.scale.setScalar(.085);head.add(ir)
  }
  // Tier 1 (中控精锐 — Tier-1 Night-Ops Ghost): 4 additive cyan-emerald phosphor halos aligned to GPNVG-18 quad objective lenses
  if(tier===1){
   const quad=[[-.084,1.684,-.212],[-.033,1.684,-.224],[.033,1.684,-.224],[.084,1.684,-.212]];
   for(const [qx,qy,qz] of quad){
    const led=new T.Sprite(new T.SpriteMaterial({color:0x28ffc2,map:haloTex,transparent:true,opacity:.58,blending:T.AdditiveBlending,depthWrite:false}));
-   led.position.set(qx,qy,qz);led.scale.setScalar(.135);head.add(led)
+   led.position.set(qx*.953,qy-.035,qz*.96-.013);led.scale.setScalar(.135);head.add(led)
   }
  }
  // Tier 2 (重装首领 — COD EOD Juggernaut Warden): narrow armored visor-slit amber-crimson bloom + rear transponder beacon halo
  if(tier===2){
   for(const sx of [-.048,0,.048]){
    const vs=new T.Sprite(new T.SpriteMaterial({color:0xff3b1f,map:haloTex,transparent:true,opacity:.46,blending:T.AdditiveBlending,depthWrite:false}));
-   vs.position.set(sx,1.684,-.182);vs.scale.set(.12,.065,1);head.add(vs)
+   vs.position.set(sx,1.667,-.188);vs.scale.set(.12,.065,1);head.add(vs)
   }
   const mast=new T.Sprite(new T.SpriteMaterial({color:0xff2e1a,map:haloTex,transparent:true,opacity:.55,blending:T.AdditiveBlending,depthWrite:false}));
   mast.position.set(-.125,1.845,.245);mast.scale.setScalar(.13);vest.add(mast)

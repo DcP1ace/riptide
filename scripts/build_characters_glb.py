@@ -170,8 +170,12 @@ def build_procedural_textures():
     folds = np.sin(u * math.pi * 6.0 + camo_macro * 2.4) * np.cos(v * math.pi * 4.0 + camo_detail * 1.8)
 
     blotch = np.where(camo_macro > 0.60, 1.10, np.where(camo_macro < 0.37, 0.64, 0.91))
-    blotch = blotch * (0.88 + 0.22 * camo_detail)
-    lum = np.clip(blotch + 0.045 * rip_grid + 0.018 * twill + 0.03 * folds, 0.58, 1.0)
+    # Ragged small flecks across broad broken shapes.
+    fine=np_fbm(u,v,base_cells=23,octaves=3,seed=73)
+    blotch*=np.where(fine*.61+camo_detail*.39>.596,.76,1.0)
+    blotch*=np.where(fine<.33,1.13,.94)
+    blotch=blotch*(.79+.29*camo_detail)
+    lum = np.clip(blotch + 0.027 * rip_grid + 0.014 * twill + 0.043 * folds, 0.38, 1.0)
     rip_bc = np.stack([lum * 0.99, lum * 1.00, lum * 0.97], axis=-1)
     rip_h = 0.45 * rip_grid + 0.22 * twill + 0.33 * (0.5 + 0.5 * folds)
     rip_ao = np.clip(0.84 + 0.16 * (0.5 + 0.5 * folds) - 0.08 * (1.0 - camo_detail), 0.56, 1.0)
@@ -994,7 +998,9 @@ def p_creased_limb(name, stations, mat, seg=16, wrinkle=0.004, uv_scale=3.0):
             phase=length*(81 if is_leg else 103)+diagonal+mirror
             crease=math.sin(phase)-.38*math.cos(phase*2)
             ridge=.52*math.sin(ang*5+length*11)+.34*math.cos(ang*3-length*17)
-            fold=amp*(.78*crease+.59*ridge)
+            pinch=math.exp(-((c.z-(.464 if is_leg else 1.163))/.128)**2)
+            fold=amp*((.71+.43*pinch)*crease+.46*ridge)
+            fold-=.0035*pinch*math.cos(ang*3+length*52+mirror)
             offset=side*(math.cos(ang)*(rx+fold))+up*(math.sin(ang)*(ry+fold))
             rv.append(bm.verts.new(c+offset+tangent*amp*.48*diagonal))
         ring_verts.append(rv)
@@ -1398,6 +1404,43 @@ def join_static_parts_pivoted(obj_name, parts, parent_obj=None, pivot=(0.0, 0.0,
     return final_obj
 
 
+def sculpt_uniform(co, name, dominant, heavy):
+    """Fit the soft tissue and equipment to the skeleton in bind space."""
+    x,y,z=co
+    if dominant=='Head' or (dominant in ('Neck','Chest') and name.startswith(('RipstopSnood','StormFlap','HoodLiner'))):
+        blend=1 if dominant=='Head' else smoothstep(1.425,1.57,z)
+        # Bring the helmet over the clavicle. Preserve ear cups and optics as one unit.
+        drop=.017 if heavy else .035
+        x*=1-.047*blend
+        y+=blend*(.013-.04*y)
+        z-=drop*blend
+        if name.startswith('RipstopSnood'):
+            y-=.016*math.sin(21*z+x*32)*smoothstep(.036,.119,y)
+            x*=.931
+    if name.startswith(('G3Pants','Knee','FlexRib','Cinch','KneeLock','Bellows','CargoFlap','Holster','BossShin')):
+        s=1 if x>0 else -1
+        # Calf belly is high and posterior. Narrow the ankle above the boot.
+        calf=math.exp(-((z-.334)/.072)**2)
+        ankle=math.exp(-((z-.225)/.062)**2)
+        thigh=math.exp(-((z-.692)/.094)**2)
+        joint=math.exp(-((z-.502)/.097)**2)
+        x=s*.122+(x-.122*s)*(1-.134*ankle-.058*joint-.043*thigh)
+        y+=.009*thigh-.009*calf-.133*y*ankle
+        if name.startswith('G3Pants'):
+            # Wrap the thigh over the quadriceps and break the back crease.
+            y+=.009*math.sin(x*42+s*.32)*thigh+.008*math.cos(71*z+s*2)*joint
+            x+=s*.005*calf
+    if name.startswith('DeltoidCap'):
+        z+=.012-.28*max(0,abs(x)-.234)
+        y-=.006
+    if name.startswith(('FullSleeve','RolledSleeve')):
+        # Flatten inner arm, build the outer deltoid and tension the sleeve hem.
+        bulge=math.exp(-((z-1.324)/.078)**2)*smoothstep(.227,.29,abs(x))
+        x+=math.copysign(.009*bulge,x)
+        y+=.008*bulge
+    return Vector((x,y,z))
+
+
 def join_skinned_parts(mesh_name, weighted_parts, arm_obj):
     depsgraph = bpy.context.evaluated_depsgraph_get()
     combined_bm = bmesh.new()
@@ -1425,8 +1468,9 @@ def join_skinned_parts(mesh_name, weighted_parts, arm_obj):
             # Clamp any stray sole bevel vertex cleanly >= 0.000m so boots sit flush at y=0
             pz = max(0.0, v.co.z)
             co = Vector((v.co.x, v.co.y, pz))
-            combined_bm.verts.new(co)
-            vert_weights.append(eval_weight_rule(rule, co))
+            influences=eval_weight_rule(rule,co)
+            combined_bm.verts.new(sculpt_uniform(co,obj.name,influences[0][0],'Boss' in mesh_name))
+            vert_weights.append(influences)
         combined_bm.verts.ensure_lookup_table()
 
         src_uv = tm.uv_layers.active.data if tm.uv_layers.active else None
@@ -1855,6 +1899,9 @@ def field_kit(wp,mats,tier):
                   rot=(.35,s*.15,0),bevel=.006),'Chest')
         add(p_box('Fastex',(.065,.044,.033),(s*.134,.13,1.382),rubber,bevel=.004),'Chest')
         add(p_box('Tab',(.033,.012,.016),(s*.134,.153,1.382),trim,bevel=0),'Chest')
+        # Laminate the diagonal webbing over the load-bearing straps.
+        wire([(s*.154*girth,.144,1.365),(s*.168*girth,.13,1.316),
+              (s*.166*girth,.143,1.241),(s*.149*girth,.159,1.196)],.008,rubber,'Chest')
         # Segmented knee cups, floating over the articulated fabric, not the shin.
         for j in range(3):
             add(p_box('FlexRib',(.076-abs(j-1)*.014,.014,.011),
@@ -2123,6 +2170,15 @@ def add_cod_lower_body_and_arms(
             up_mid + out_dir * (0.078 * bulk), patch_mat, rot=q_up.to_euler('XYZ'), bevel=0.003
         ), arm_w))
 
+        # Recessed patch field with a stitched double chevron. Form the axes
+        # from the sleeve, not the world, so the badge bends with the arm.
+        tangent = out_dir.cross(u_dir).normalized()
+        panel = up_mid + out_dir*(.087*bulk)
+        for offset in [-.016,.006]:
+            for sign in [-1,1]:
+                p0=panel+tangent*sign*.024+u_dir*(offset+.012)
+                p1=panel+u_dir*(offset-.005)
+                wp.append((p_cyl_between("Chevron",p0,p1,.004,.004,mats['tac_black'],verts=5),arm_w))
         # Sculpted Anatomical Hard-Knuckle Tactical Glove (gauntlet cuff + palm + 4 carbon knuckle domes + 4 curled fingers + thumb!)
         h_dir = (hd - wr).normalized()
         q_h = Vector((0, 1, 0)).rotation_difference(h_dir)
@@ -2143,6 +2199,11 @@ def add_cod_lower_body_and_arms(
             f"CarbonKnuckle_{side}", (0.052 * bulk, 0.034, 0.074),
             h_mid + h_right * (sx * 0.014) + h_dir * 0.010, armor_mat, rot=q_h.to_euler('XYZ'), bevel=0.008
         ), f"Hand_{side}"))
+        # Individual knuckle guards and a short reinforced gauntlet seam.
+        for i in range(4):
+            pos=h_mid+h_right*(sx*.037)+h_dir*.012+h_up*((1.5-i)*.016)
+            wp.append((p_cyl_between("KnuckleShield",pos-h_dir*.009,pos+h_dir*.007,
+                    .008,.006,mats['tac_black'],verts=6),f"Hand_{side}"))
         # 4 Distinct Articulated Curled Grip Fingers
         for fi in range(4):
             fz_off = (1.5 - fi) * 0.018
@@ -3842,6 +3903,76 @@ def compact_skin(gltf, rest):
     payload = memoryview(rest)[8:]
     views = gltf['bufferViews']
     packed = {}
+    # Bake a short-radius ambient occlusion term into the garment vertices.
+    # Build the BVH in the exported coordinate system, before compacting views.
+    from mathutils.bvhtree import BVHTree
+    def read_field(idx):
+        a=gltf['accessors'][idx]
+        view=views[a['bufferView']]
+        dtype={5121:'u1',5123:'<u2',5125:'<u4',5126:'<f4'}[a['componentType']]
+        dim={'VEC3':3,'VEC4':4,'SCALAR':1}[a['type']]
+        assert not view.get('byteStride')
+        return np.frombuffer(payload,dtype,a['count']*dim,
+                view.get('byteOffset',0)+a.get('byteOffset',0)).reshape(-1,dim)
+    for mesh in gltf['meshes']:
+        primitives=[p for p in mesh['primitives'] if 'WEIGHTS_0' in p['attributes']]
+        if not primitives:continue
+        vertices=[];faces=[]
+        for p in primitives:
+            at=p['attributes']
+            ix=read_field(p['indices']).astype(np.int32).reshape(-1,3)
+            joints=read_field(at['JOINTS_0'])[:,0]
+            # Exclude the carried weapon so the chest stays clean when aiming.
+            weapon=next(i for i,j in enumerate(gltf['skins'][0]['joints']) if gltf['nodes'][j]['name']=='Weapon_Bone')
+            faces.extend((ix[np.all(joints[ix]!=weapon,axis=1)]+len(vertices)).tolist())
+            vertices.extend(read_field(at['POSITION']).tolist())
+        tree=BVHTree.FromPolygons(vertices,faces,all_triangles=True)
+        cache={}
+        for p in primitives:
+            at=p['attributes']
+            points=read_field(at['POSITION'])
+            normals=read_field(at['NORMAL'])
+            joints=read_field(at['JOINTS_0'])[:,0]
+            ao=np.full((len(points),4),255,dtype=np.uint8)
+            for row,(xyz,nrm) in enumerate(zip(points,normals)):
+                if joints[row]==weapon:continue
+                key=xyz.tobytes()+nrm.tobytes()
+                if key not in cache:
+                    pos=Vector(xyz);n=Vector(nrm).normalized()
+                    if n.length<.99:continue
+                    u=n.orthogonal().normalized()
+                    v=n.cross(u)
+                    occ=0.
+                    for i in range(8):
+                        angle=i*2.399963
+                        h=.125+.119*i
+                        direction=n*h+(u*math.cos(angle)+v*math.sin(angle))*math.sqrt(1-h*h)
+                        dist=tree.ray_cast(pos+n*.0018,direction,.067)[3]
+                        if dist is not None:occ+=1-dist/.067
+                    cache[key]=int(255*(1-.082*occ))
+                ao[row,:3]=cache[key]
+            at['COLOR_0']=len(gltf['accessors'])
+            gltf['accessors'].append(dict(bufferView=len(views),componentType=5121,count=len(ao),type="VEC4",normalized=True))
+            packed[len(views)]=ao.tobytes()
+            views.append(dict(buffer=0,byteLength=ao.nbytes,target=34962))
+    # Signed normalized normals with a pad component for four-byte GPU alignment.
+    for key in ['extensionsUsed','extensionsRequired']:
+        if 'KHR_mesh_quantization' not in gltf.setdefault(key,[]):
+            gltf[key].append('KHR_mesh_quantization')
+    for mesh in gltf['meshes']:
+        for prim in mesh['primitives']:
+            normal=gltf['accessors'][prim['attributes']['NORMAL']]
+            k=normal['bufferView']
+            if k in packed:continue
+            src=read_field(prim['attributes']['NORMAL'])
+            assert views[k]['byteLength']==src.nbytes and normal['componentType']==5126
+            rows=np.zeros((len(src),4),dtype='<i2')
+            rows[:,:3]=np.rint(np.clip(src,-1,1)*32767)
+            packed[k]=rows.tobytes()
+            views[k]['byteStride']=8
+            normal.update(componentType=5122,normalized=True)
+            normal.pop('min',None)
+            normal.pop('max',None)
     for mesh in gltf['meshes']:
         for prim in mesh['primitives']:
             i = prim['attributes'].get('WEIGHTS_0')

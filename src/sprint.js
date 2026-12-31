@@ -22,7 +22,7 @@ function carryClip(source,rig,fallMode=source.name==='Death'?'back':''){
  const names=['Hips','Spine','Chest','Neck','Head',...['L','R'].flatMap(s=>['UpperArm_','LowerArm_','Hand_','UpperLeg_','LowerLeg_','Foot_'].map(k=>k+s))];
  const bones=Object.fromEntries(names.map(n=>[n,rig.getObjectByName(n)]));
  if(names.some(n=>!bones[n]))return source;
- const Q=T.Quaternion,rest={},keys={},count=idle?96:40;
+ const Q=T.Quaternion,rest={},keys={},count=idle?96:running?64:48;
  rig.updateMatrixWorld(true);
  for(const [name,b] of Object.entries(bones)){
   rest[name]={p:b.getWorldPosition(new V()),q:b.getWorldQuaternion(new Q()),parent:b.parent.getWorldQuaternion(new Q())}
@@ -180,9 +180,9 @@ function carryClip(source,rig,fallMode=source.name==='Death'?'back':''){
   const phase=2*Math.PI*k/count,s=Math.sin(phase),bounce=Math.cos(phase*2);
   let hip,pelvis;
   if(running){
-   // Balance the torso over the stance foot. Preserve the spine and head animation.
-   pelvis=new Q().setFromEuler(new T.Euler(-.105,-.085*s,-.031*Math.cos(phase),'YXZ'));
-   hip=new V(-.016*Math.cos(phase),.899-.034*bounce,-.016);
+   // Sink after heel strike, extend through toe-off, transfer to the opposite hip.
+   pelvis=new Q().setFromEuler(new T.Euler(-.127,-.106*Math.sin(phase+.19),-.046*Math.cos(phase),'YXZ'));
+   hip=new V(-.022*Math.cos(phase-.09),.895-.029*Math.cos(phase*2-.27)-.004*Math.cos(phase*4),-.019);
    rotation('Hips',identity,pelvis);
    (keys['Hips.position']??=[]).push(...hip.toArray());
   }
@@ -195,27 +195,37 @@ function carryClip(source,rig,fallMode=source.name==='Death'?'back':''){
   const u=k/count,rem=Math.max(0,u*15-2)/13;
   const kick=aiming?(u<2/15?u*7.5:Math.exp(-3.6*rem)*Math.cos(rem*2.2)*(1-rem)):0;
   const orient=(x,y,z)=>new Q().setFromEuler(new T.Euler(x,y,z,'YXZ'));
-  if(!running){
+  // One stride clock drives the pelvis, spine and head. The chest turns against
+  // the planting leg, and the head absorbs most of the vertical impulse.
+  if(running){
+   const drive=Math.sin(phase+.26),settle=Math.cos(phase*2-.41);
+   const spine=orient(-.207+.023*settle,-.044*drive,-.026*Math.cos(phase-.08));
+   const chest=orient(-.259+.026*Math.cos(phase*2-.57),.088*drive,.037*Math.cos(phase-.27));
+   const neck=orient(-.268+.013*load,.041*lag,.023*Math.cos(phase-.48));
+   const head=orient(-.081+.018*Math.cos(phase*2-.87),.039*Math.sin(phase-.45),.012*lag);
+   rotation('Spine',pelvis,spine);rotation('Chest',spine,chest);
+   rotation('Neck',chest,neck);rotation('Head',neck,head);
+  }else{
    // Move the shoulders independently of the pelvis, keeping sight and head level.
-   const sway=walking?Math.sin(phase-.12):shift*.58;
+   const sway=walking?Math.sin(phase-.12):shift*.79;
    const turn=walking&&!lateral?.072*Math.cos(phase-.095):.022*sway;
    pelvis=orient(-.048-.01*load,turn,-.033*sway);
    hip=new V(-(lateral?.033:.024)*sway,raised?.852-.009*load:.891-.014*load,.005);
    if(!walking)hip.y=aiming?.865-.005*kick:.903+.004*breath+.004*shift;
    rotation('Hips',identity,pelvis);
    (keys['Hips.position']??=[]).push(...hip.toArray());
-   const spine=orient(raised?-.11:-.072+.016*breath,.014*lag,-.014*sway);
-   const chest=orient(raised?-.152+.027*kick+.01*load:-.087+.019*breath-.013*load,
-    raised?-.156-.012*lag:.043-.059*lag+.048*scan,raised?-.064+.013*sway:.011*sway);
-   const neck=orient(raised?-.235:-.176+.019*breath,scan*.077,raised?-.165:-.019*shift);
+   const spine=orient(raised?-.135:-.104+.018*breath,.015*lag,-.017*sway);
+   const chest=orient(raised?-.176+.027*kick+.01*load:-.123+.025*breath-.018*load,
+    raised?-.156-.019*lag:.043-(walking?.083:.036)*Math.cos(phase-.27)+.048*scan,raised?-.064+.013*sway:.011*sway);
+   const neck=orient(raised?-.259:-.22+.026*breath,scan*.077,raised?-.165:-.019*shift);
    rotation('Spine',pelvis,spine);rotation('Chest',spine,chest);rotation('Neck',chest,neck);
    rotation('Head',neck,orient(raised?-.072+.011*kick:-.074+.028*breath,
     raised?0:idle?.249*scan+.02*Math.sin(phase*3):.043*s,raised?-.19:.025*lag))
 
   }
   // Carry just in front of the pouches. Keep the butt by the right shoulder.
-  const carry=new Q().setFromEuler(new T.Euler(-.038+.035*bounce,.68+.04*s,.025*s,'YXZ'));
-  const center=new V(.131+.006*s,1.301+.012*bounce,-.384+.006*Math.sin(phase*2));
+  const carry=new Q().setFromEuler(new T.Euler(-.081+.041*Math.cos(2*phase-.85),.668+.059*lag,.043*Math.sin(phase-.78),'YXZ'));
+  const center=new V(.128-.012*Math.cos(phase-.34),1.299-.019*Math.cos(phase*2-.78),-.39+.008*Math.sin(phase*2-.35));
   if(!running){
    // Match the stock clearance during the blend, even at full aim recoil.
    if(raised){
@@ -229,7 +239,8 @@ function carryClip(source,rig,fallMode=source.name==='Death'?'back':''){
   for(const side of ['L','R']){
    const u='UpperArm_'+side,l='LowerArm_'+side,h='Hand_'+side;
    const goal=rest[h].p.clone().sub(grip).applyQuaternion(carry).add(center);
-   const pole=side==='R'?new V(.47+.058*lag,-1,.12):new V(-.61+.049*lag,-1,.14);
+   const swing=running?.108*lag:walking?.052*lag:.024*breath;
+   const pole=side==='R'?new V(.428+swing,-1,.14+swing):new V(-.56+swing,-1,.17-swing);
    solve(u,l,h,rest[u].p,goal,pole,identity,carry);
 
    const sign=side==='R'?1:-1,thigh='UpperLeg_'+side;
@@ -240,10 +251,10 @@ function carryClip(source,rig,fallMode=source.name==='Death'?'back':''){
     // Hermite swing joins the support phase at the same horizontal speed.
     // Start unloading at toe-off, raise the heel, catch the next step heel first.
     const stance=lateral?.53:advancing?.51:.56,t=Math.max(0,(f-stance)/(1-stance));
-    const lift=Math.sin(Math.PI*t),join=(1-stance)/stance;
+    const lift=Math.sin(Math.PI*t)**1.38,join=(1-stance)/stance;
     const arc=f<stance?.5-f/stance:(1+join)*t*t*(3-2*t)-join*t-.5;
     const reach=walking?arc*stance*duration*(lateral?1:advancing?1.29:.94):0;
-    const roll=walking&&!lateral?-.296*Math.sin(2*Math.PI*t):0;
+    const roll=walking&&!lateral?-.263*Math.sin(2*Math.PI*t)*(.86+.31*Math.cos(Math.PI*t)):0;
     const clearance=lateral?.055:.078+.019*Math.cos(Math.PI*t);
     const ankle=new V(sign*(lateral?.214:raised?.176:.135)+lateral*reach+sign*.014*lift,
      .102+(walking?lift*clearance:0),lateral||aiming?sign*.101:idle?sign*.084:-reach);
@@ -252,7 +263,8 @@ function carryClip(source,rig,fallMode=source.name==='Death'?'back':''){
     continue
    }
    const step=path.getPoint(f);
-   const ankle=new V(sign*.119,Math.max(step.y,.103),-step.x);
+   const recovery=Math.max(0,Math.sin(2*Math.PI*(f-.177)));
+   const ankle=new V(sign*(.103+.033*recovery),Math.max(step.y-.024*recovery,.103),-step.x);
    const shoe=new Q().setFromEuler(new T.Euler(step.z,-sign*.045,0,'YXZ'));
    solve(thigh,'LowerLeg_'+side,'Foot_'+side,socket,ankle,new V(.055*sign,0,-1),pelvis,shoe)
   }

@@ -19,10 +19,12 @@ function attachScenery(){
  for(const [name,matrices] of kitPlacements){
   const src=glbBank.scenery.byName.get(name);
   const foliage=name==='Reeds'||name==='Pine',sack=name==='SackRow';
-  const kind=foliage?'plant':sack?'canvas':'iron';
+  const masonry=['WardBlock','Casemate','RecordHouse','FreightWorks'].includes(name);
+  const kind=foliage?'plant':sack?'canvas':masonry?'masonry':'iron';
   if(!buildingMats.has(kind)){
-   const mat=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,metalness:foliage||sack?.01:.29,
-    roughness:foliage||sack?.93:.63,side:T.DoubleSide,envMapIntensity:foliage?.23:.65});
+   const mat=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,metalness:foliage||sack||masonry?.015:.29,
+    roughness:foliage||sack||masonry?.93:.63,side:T.DoubleSide,envMapIntensity:foliage?.23:.65});
+   mat.extensions={derivatives:true};
    mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,{tCoast:climate.clockSec,wearMap:climate.erosion});
     const wind=foliage?`vec3 wp=(instanceMatrix*vec4(position,1.)).xyz;
@@ -35,6 +37,10 @@ function attachScenery(){
      vec2 plane=vec2(kitWS.x+.69*kitWS.z,kitWS.y-.34*kitWS.z);
      vec4 tarnish=texture2D(wearMap,plane*.62);
      diffuseColor.rgb*=.73+.44*tarnish.r+.15*tarnish.g;
+     vec3 n=abs(normalize(cross(dFdx(kitWS),dFdy(kitWS))));
+     vec2 face=vec2(n.z>n.x?kitWS.x:kitWS.z,kitWS.y);
+     float drip=texture2D(wearMap,face*vec2(.38,.034)).r;
+     diffuseColor.rgb*=mix(vec3(.71,.66,.6),vec3(1.09),smoothstep(.125,.786,drip));
      diffuseColor.rgb*=.68+.32*smoothstep(.025,.5,kitWS.y);
     `)
    };
@@ -85,7 +91,7 @@ function frontage(r,H,gate){
   const a=x+s*(gate+bay);
   if(id!==1)scenery('Sunbreak',a,2.744,z+4.469,0,(bay-.217)/1.28,.78,.79);
   if(deck)scenery('Sunbreak',x+s*3.539,deck+2.337,z+4.454,0,.793,.85,.89);
-  scenery('RainLeader',x+s*5.144,0,z+4.551,0,1,(deck?deck+3.36:H+.12)/3.93,1);
+  if(id!==4)scenery('RainLeader',x+s*(id===2?4.618:5.247),0,z+(id===2?4.947:4.726),0,1,(deck?deck+3.36:H+.12)/3.93,1);
   const units=deck?2:1;
   for(let k=0;k<units;k++)scenery('Condenser',x+5.33*s,H-.86+k*2.61,z-3.233,s*Math.PI/2,1.03);
   for(let j=0;j<4;j++){

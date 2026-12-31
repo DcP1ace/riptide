@@ -9,7 +9,7 @@ await t.goto(pathToFileURL(path.resolve('Riptide.html')).href+'#showroom');
 await t.waitForFunction(()=>glbBank.ready);
 
 await t.waitForFunction(()=>inspection?.actors.length===3);
-const tag=process.argv[2]||'v43';
+const tag=process.argv[2]||'v44';
 await ev(()=>{cancelAnimationFrame(inspection.frame);inspection.panel.style.display='none';cam.clearViewOffset();cam.fov=65;cam.updateProjectionMatrix()});
 for(const map of [0,1,2,3]){
  const info=await ev(idx=>{
@@ -21,7 +21,7 @@ for(const map of [0,1,2,3]){
   return [renderer.info.render.calls,renderer.info.render.triangles,raidRooms.length,start.x,start.z,world.children.filter(o=>o.userData.scenic).length,renderer.shadowMap.enabled]
  },map);
  console.log(map,info);assert.equal(info[2],6);
- assert.equal(info[5],[12,12,12,11][map]);
+ assert.equal(info[5],[18,18,18,17][map]);
  assert(info[1]<400000,'Unexpected geometry count in the spawn view');
  await snap(tag+'-spawn'+map);
  const invariant=await ev(()=>{

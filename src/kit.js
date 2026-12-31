@@ -45,7 +45,7 @@ function dressRig(mesh,tier){
   if(tier===0){
    const lensMat=new T.MeshStandardMaterial({color:0xd87b28,metalness:.88,roughness:.12,envMapIntensity:1.15,transparent:true,opacity:.38,depthWrite:false});
    const lens=new T.Mesh(geom.ball,lensMat);
-   lens.position.set(0,1.672,-.118);lens.scale.set(.152,.042,.048);lens.name='AmberLens';
+   lens.position.set(0,1.637,-.126);lens.scale.set(.152,.042,.048);lens.name='AmberLens';
    head.add(lens)
   }
 

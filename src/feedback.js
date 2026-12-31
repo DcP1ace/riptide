@@ -157,12 +157,18 @@ function applyReaction(e){
  const hit=e.reaction;
  // Lateral steps keep the rifle shouldered. Drive kick from live fire,
  // using a single chest delta so the wrists stay locked to the fore-end.
- if(!hit&&e.hp>0&&/^(Strafe|Advance|Aim)/.test(e.animState)&&elapsed-e.shotTime<.22){
+ if(!hit&&e.hp>0&&/^(Strafe|Advance|Aim)/.test(e.animState)){
+  // Live aim holds the first pose of the recoil clip. Add respiration only
+  // while stationary, and let the weapon settle before resuming the breath.
+  const still=e.animState==='Aim';
+  if(!still&&!(elapsed-e.shotTime<.22))return;
   const t=Math.max(0,elapsed-e.shotTime);
-  const pulse=Math.exp(-16*t)*Math.cos(18*t);
+  const pulse=t<.22?Math.exp(-16*t)*Math.cos(18*t):0;
+  const phase=elapsed*(e.boss?1.81:2.19)+(e.walk||0)*.321;
+  const breath=still?.012*Math.sin(phase-.21*Math.sin(phase))*(Number.isFinite(t)?clamp((t-.11)*3,0,1):1):0;
   const index=rig.userData.hitIndex??=Object.fromEntries(getHitRig(rig).map(it=>[it.name,it]));
-  applyBoneModelDelta(index.Chest,.053*pulse,.006*pulse,0);
-  applyBoneModelDelta(index.Neck,-.032*pulse,0,0)
+  applyBoneModelDelta(index.Chest,.053*pulse+breath,.006*pulse,breath*.27);
+  applyBoneModelDelta(index.Neck,-.032*pulse-.67*breath,0,-.19*breath)
  }
  if(!hit||e.hp<=0)return;
  const t=Math.max(0,elapsed-hit.at);

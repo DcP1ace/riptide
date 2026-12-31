@@ -66,8 +66,8 @@ function buildRooms(map,site=-1){
   sign(0,signY,fascia,6.33,H<3.8?.57:.79,'0'+(id+1)+'   '+type.name+'   /   '+type.code,ink,type.tint);
   if(r.caseSite){
    const clue=['列车调度','医疗转运','道岔底片','应急频段'][map];
-   B(dark,-3.64,.651,4.514,2.72,.62,.087);
-   sign(-3.64,.651,4.566,2.59,.55,'071  /  '+clue,ink,'#ffca73')
+   B(dark,-3.307,.651,4.556,2.276,.57,.158);
+   sign(-3.307,.651,4.643,2.18,.508,'071  /  '+clue,ink,'#ffca73')
   }
   sign(-5.32,2.58,-2.18,3.4,.77,type.name,ink,type.tint,-Math.PI/2);
   sign(0,2.86,-4.46,5.83,1.04,type.code+'   /   0'+(id+1),ink,type.tint,Math.PI);
@@ -218,8 +218,8 @@ function furnishRoom(r,{B,R,wall,sign,H,dark,edge,trim,tint,ink}){
   B(trim,-4.39,2.48,-3.71,.53,.068,.065);
   B(0x89dccc,-4.18,2.2,-3.71,.22,.48,.14);
   for(let s of [-1,1]){
-   B(dark,s*4.22,H+.54,4.24,1.69,1.71,.36);
-   for(let k of [0,1])B(lit,s*4.22,H+.54,4.44,k?1.24:.41,k?.41:1.24,.06)
+   B(dark,s*4.09,H+.761,5.058,1.238,1.237,.236);
+   for(let k of [0,1])B(lit,s*4.09,H+.761,5.199,k?.917:.318,k?.318:.917,.06)
   }
  }else if(id===3){
   for(let j=0;j<3;j++){

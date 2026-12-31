@@ -83,6 +83,22 @@ const result=await ev(()=>{
  const time=e.actions.Advance.time/e.actions.Advance.getClip().duration;
  setEnemyAnim(e,'StrafeLeft',.15,1);
  if(Math.abs(time-e.actions.StrafeLeft.time/e.actions.StrafeLeft.getClip().duration)>.001)throw Error('step phase reset');
+ setEnemyAnim(e,'Walk',.1,1);
+ e.actions.Walk.time=.61*e.actions.Walk.getClip().duration;
+ setEnemyAnim(e,'Run',.14,1);
+ if(Math.abs(e.actions.Run.time/e.actions.Run.getClip().duration-.33)>.001)throw Error('lost support leg');
+ setEnemyAnim(e,'Walk',.14,1);
+ if(Math.abs(e.actions.Walk.time/e.actions.Walk.getClip().duration-.61)>.001)throw Error('round trip drift');
+ setEnemyAnim(e,'Aim',.14,0);e.mixer.update(.31);
+ const held=chest.quaternion.clone();
+ e.shotTime=-5;e.walk=0;
+ for(let i=1;i<80;i++){
+  elapsed=i*.07;applyReaction(e);
+  const angle=held.angleTo(chest.quaternion);
+  if(i===10&&!(angle>.005&&angle<.021))throw Error('aim breath');
+  clearReaction(e);
+  if(held.angleTo(chest.quaternion)>.001)throw Error('breath drift')
+ }
  return [raidRooms.length,loadedSite,foes.every(e=>!!e.actions?.StrafeRight&&!!e.actions?.StrafeLeft),foes.length>0]
 });
 assert.deepEqual(result,[6,-1,true,true]);

@@ -313,6 +313,216 @@ for s in [-1,1]:
     box(cab,s*1.502,1.221,.251,.425,.122,1.556,.042)
     box(iron,s*1.455,.626,-.872,.354,.08,.732,.021)
 finish('HaulerCab')
+
+# Building envelopes. Local origin at finished floor level and +Z toward street.
+# All openings are clear spans, including the two side doors and firing bays.
+slate=0x344550
+limestone=0xb8b19d
+glaze=0x456373
+lead=0x546367
+def polygon(c,verts):
+    emit(list(map(point,verts)),[tuple(range(len(verts)))],c)
+
+def ribbon(c,a,b,smooth=False):
+    n=len(a)
+    emit(list(map(point,a+b)),[(i,i+1,i+1+n,i+n) for i in range(n-1)],c,smooth)
+
+def outline(y,w,d,r):
+    ring=[]
+    for x,z,a in [(w-r,d-r,0),(r-w,d-r,pi/2),(r-w,r-d,pi),(w-r,r-d,1.5*pi)]:
+        for j in range(8):
+            t=a+pi*j/14
+            ring.append((x+r*cos(t),y,z+r*sin(t)))
+    return ring+[ring[0]]
+
+def course(y,w,d,r,profile):
+    last=None
+    for dy,offset,c in profile:
+        ring=outline(y+dy,w+offset,d+offset,r+offset)
+        if last:ribbon(c,last,ring,True)
+        last=ring
+
+def ring_beam(y,w,d,r,h,face,cap):
+    course(y,w,d,r,[(0,-.18,0),(0,.02,deep),(.055,.083,cap),
+           (h-.063,.083,face),(h-.042,.103,deep),(h,.103,cap),(h,-.18,cap)])
+
+def pier(s,x,z,w,depth,profile):
+    last=None
+    for y,dx,dd,c in profile:
+        a,b=x+dx,depth+dd
+        chamfer=.068
+        pts=[(-w,0),(w,0),(w,b-chamfer),(w-chamfer,b),(-w+chamfer,b),(-w,b-chamfer),(-w,0)]
+        row=[(s*(a+u),y,z+v) for u,v in pts]
+        if last:ribbon(c,last,row)
+        last=row
+    polygon(c,row[:-1])
+
+def bridge(c,a,b,width):
+    # Beams in a vertical plane. Six faces, square cut ends.
+    dx,dy=b[0]-a[0],b[1]-a[1]
+    angle=math.atan2(dy,dx)
+    bm=bmesh.new()
+    m=Matrix.Translation((point(a)+point(b))*.5) @ Matrix.Rotation(-angle,4,'Y')
+    bmesh.ops.create_cube(bm,size=1,matrix=m @ Matrix.Diagonal((math.hypot(dx,dy),width,width,1)))
+    part(bm,c)
+
+# Barrel vault in standing seam steel. A recessed fanlight spans each end.
+def vault(width,depth,rise,datum):
+    def arc(z,offset=0):
+        return [(width*sin(i*pi/48),datum+offset+rise*(cos(i*pi/48)-.5)*2,z) for i in range(-16,17)]
+    for j in range(14):
+        a=-depth+2*depth*j/14
+        b=-depth+2*depth*(j+1)/14
+        ribbon([lead,0x57666b,0x556369][j%3],arc(a),arc(b),True)
+        ribbon(iron,arc(a),arc(a,.065))
+        ribbon(zinc,arc(a,.065),arc(a+.039,.065))
+        ribbon(iron,arc(a+.039,.065),arc(a+.039))
+    for s in (-1,1):
+        end=4.493*s
+        curve=arc(end)
+        for i,(a,b) in enumerate(zip(curve,curve[1:])):
+            ribbon(0x32474e if i%3 else 0x415961,[a,b],[(a[0],datum-.01,end),(b[0],datum-.01,end)])
+        for i in range(1,32,2):
+            x,y,_=curve[i]
+            box(ash,x,(datum+y)*.5,end+.054*s,.052,y-datum,.095)
+        for h in [.51,1.064,1.621]:
+            span=max(0,1-(.5+h/(2*rise))**2)**.5*width
+            box(iron,0,datum+h,end+.12*s,span*2,.051,.083)
+        for j in range(-2,3):
+            x=j*1.95
+            bridge(iron,(x,datum,end+.184*s),(x*.72,datum+rise*(1-.029*j*j),end+.184*s),.107)
+        edge=s*depth
+        ribbon(oxide,arc(edge,-.194),arc(edge,.084))
+        ribbon(iron,arc(edge,-.194),arc(edge-.322*s,-.194))
+        cable(0xba7643,arc(edge,.092),.047,5)
+        box(iron,0,datum+.022,end+s*.18,11.33,.18,.265)
+    for s in (-1,1):
+        x=s*width*.866
+        box(ash,x,datum-.063,0,.244,.214,depth*2,.043)
+        pipe(zinc,(x,datum,depth),(x,datum,-depth),.101,n=10)
+
+vault(6.55,4.865,2.205,4.522)
+for s in (-1,1):
+    pier(s,4.927,4.405,.222,.307,[(0,0,.073,iron),(.6,0,.073,iron),(.852,0,-.046,oxide),
+             (3.33,0,-.046,oxide),(4.48,.186,.026,iron)])
+finish('VaultHall')
+
+# Sawtooth roof with sloped clerestories, folded steel mullions and masonry end walls.
+D=3.89;roof=D+3.53
+for x0 in [-5.51,0]:
+    x1=x0+5.51; apex=x0+4.473
+    for a,b,c in [(x0,apex,0x545d5d),(x1,apex,0x658997)]:
+        ribbon(c,[(a,roof,-4.87),(b,roof+1.89,-4.87)],[(a,roof,4.87),(b,roof+1.89,4.87)])
+        for j in range(13):
+            z=-4.84+j*.806
+            bridge(iron,(a,roof,z),(b,roof+1.93,z),.068)
+        for s in [-1,1]:
+            z=s*4.515
+            polygon(0x835441,[(a,roof,z),(b,roof,z),(b,roof+1.89,z)])
+            bridge(iron,(a,roof,s*4.86),(b,roof+1.89,s*4.86),.183)
+            if a==x0:
+                for j in range(5):
+                    x=a+1.43+j*.631
+                    h=(x-a)*.42-.271
+                    box(0x344951,x,roof+.102+h/2,z+s*.054,.569,h,.088)
+                    box(ash,x,roof+.294,z+s*.106,.59,.041,.052)
+        box(iron,a,roof+.017,0,.273,.166,9.81)
+    box(zinc,apex,roof+1.924,0,.208,.124,9.81)
+# Wraparound industrial bond course.
+ring_beam(D+.03,5.435,4.617,.4,.356,0x874936,0xb08a64)
+for s in [-1,1]:
+    pier(s,4.908,4.456,.283,.377,[(0,0,.058,deep),(.683,0,.058,ash),(.928,0,0,limestone),
+        (D+.55,0,0,0x814b36),(D+.69,0,-.055,limestone),(roof-.44,0,-.055,0x884933),(roof,0,.015,limestone)])
+    for j in range(17):
+        box(0x55392c,s*4.91,.98+j*.363,4.833 if j<10 else 4.778,.421,.019,.025)
+finish('FreightWorks')
+
+# Hospital block with continuous curved spandrels, ceramic fascia and a coved roof.
+D=3.94; roof=D+3.53
+jade=0x296a64;ceramic=0xd0d3c7
+ring_beam(D+.028,5.645,4.937,1.041,.897,ceramic,jade)
+ring_beam(roof-.294,5.763,4.89,1.007,.829,jade,ceramic)
+ring_beam(roof+.497,5.796,4.932,1.04,.166,ceramic,ceramic)
+for s in [-1,1]:
+    for e in [-1,1]:
+        p=[(s*(4.68+1.027*cos(j*pi/22)),e*(3.988+1.022*sin(j*pi/22))) for j in range(12)]
+        for y,h,c in [(.06,.43,ash),(.49,3.46,ceramic),(D+.89,2.4,jade)]:
+            ribbon(c,[(x,y,z) for x,z in p],[(x,y+h,z) for x,z in p],True)
+        for y in [.92,1.66,2.4,3.14,D+1.08,D+2.218]:
+            cable(lead,[(x,y,z) for x,z in p],.018,5)
+        box(ash,s*5.551,2,e*3.98,.311,3.88,.083)
+        box(jade,s*4.681,2,e*4.721,.074,3.88,.58)
+finish('WardBlock')
+
+# Signal room with a splayed upper storey and inset side returns.
+D=4.34;roof=D+3.53
+course(D,5.54,4.81,.451,[(0,-.25,0),(.19,.18,iron),(.25,.205,lead),
+    (.85,.304,slate),(.88,.32,deep),(.964,.32,zinc),(.964,-.37,iron)])
+course(roof,5.75,5.01,.771,[(-.37,-.36,0),(-.367,.323,deep),(-.304,.396,zinc),
+    (.201,.156,slate),(.25,.176,iron),(.28,-.42,ash)])
+for s in [-1,1]:
+    for j in range(5):
+        x=s*(.18+1.55*j/2)
+        bridge(lead,(x,D+.21,5.047),(x+.324*s,D+.87,5.134),.044)
+    for end in [-1,1]:
+        z=4.5*end
+        a=(s*4.52,D+.954,z+end*.56);b=(s*5.7,D+.954,end*3.73)
+        u=(s*4.603,roof-.354,end*5.296);v=(s*5.99,roof-.354,end*3.76)
+        ribbon(glaze,[a,b],[u,v])
+        for k in range(5):
+            def along(m,n):return tuple(i+(j-i)*k/4 for i,j in zip(m,n))
+            pipe(iron,along(a,b),along(u,v),.069,n=6)
+        box(iron,s*4.538,D+2.057,end*4.821,.107,2.213,.764)
+        box(iron,s*5.574,D+2.06,end*3.746,.684,2.21,.135)
+finish('SignalGallery')
+
+# Battered blast wall, splayed casemates, sealed turret with bevelled skirt.
+cast=0x766f5e
+for s in [-1,1]:
+    pier(s,4.913,4.436,.425,.35,[(0,.122,.353,iron),(.308,.122,.353,ash),
+        (2.795,0,-.13,cast),(3.637,0,-.13,cast),(4.113,-.084,.271,iron)])
+    for x in [-3.54,3.61]:
+        z=x
+        ribbon(cast,[(s*5.875,.06,z-.53),(s*5.875,.06,z+.53)],
+            [(s*5.323,3.73,z-.44),(s*5.323,3.73,z+.44)])
+        for side in [-1,1]:
+            polygon(0x695f51,[(s*5.242,.06,z+.53*side),(s*5.875,.06,z+.53*side),
+                (s*5.323,3.73,z+.44*side),(s*5.242,3.73,z+.44*side)])
+course(4.09,5.606,4.78,.541,[(-.375,-.242,0),(-.225,.096,deep),(-.075,.18,iron),
+           (.153,.106,cast),(.213,-.31,ash)])
+for y,r,h,end,c in [(0,3.119,.247,3.021,iron),(.247,3.021,.716,2.485,0x646953),
+        (.963,2.485,.117,2.59,ash),(1.08,2.417,.396,2.411,deep),(1.476,2.81,.132,2.81,iron),
+        (1.608,2.81,.51,1.683,0x71735f),(2.118,1.698,.075,1.683,ash)]:
+    pipe(c,(-.81,4.09+y,-.07),(-.81,4.09+y+h,-.07),r,end,32)
+for j in range(16):
+    t=j*pi/8
+    box(lead,-.81+2.436*cos(t),5.363,-.07+2.436*sin(t),.155,.48,.13,rot=-t)
+finish('Casemate')
+
+# Archive: fluted masonry piers, recessed segmental arches and continuous coping.
+D=4.64;roof=D+3.53
+stone=0x9e9484
+ring_beam(roof-.167,5.578,4.806,.454,.464,stone,lead)
+ring_beam(D+.253,5.45,4.688,.378,.322,stone,ash)
+for s in (-1,1):
+    pier(s,4.833,4.426,.266,.517,[(0,0,.081,lead),(.64,0,.081,stone),(.84,0,-.049,limestone),
+       (roof-.79,0,-.049,stone),(roof-.456,0,.146,limestone),(roof-.177,0,.146,ash)])
+    for i in range(-1,2):
+        pipe(0x73695c,(s*4.833+i*.106,.97,4.889),(s*4.833+i*.106,roof-.85,4.889),.023,n=7)
+    # Return arches line the end walls above the open windows.
+    for middle in [-1.48,1.48]:
+        def section(radius,x):
+            return [(s*x,D+2.375+.516*radius*sin(i*pi/16),middle+radius*cos(i*pi/16)) for i in range(17)]
+        ribbon(stone,section(1.16,5.577),section(1.407,5.577))
+        ribbon(lead,section(1.16,5.577),section(1.16,5.278))
+        ribbon(limestone,section(1.407,5.577),section(1.407,5.278))
+    for j in [-2.827,0,2.827]:
+        box(stone,s*5.439,D+1.684,j,.317,1.491,.32,.043)
+        box(limestone,s*5.477,D+2.361,j,.398,.128,.443,.021)
+    for j in range(5):
+        box(stone,4.278*s,roof+.321,2.138-j*1.339,.345,.56,.842,.055)
+finish('RecordHouse')
+
 bpy.ops.export_scene.gltf(filepath=str(out),export_format="GLB",export_yup=True,
     export_animations=False,export_texcoords=False,export_normals=True,
     export_vertex_color='ACTIVE',export_active_vertex_color_when_no_material=True)

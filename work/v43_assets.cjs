@@ -20,6 +20,17 @@ for(const mesh of doc.meshes){
   const w=doc.accessors[attributes.WEIGHTS_0];
   if(!w)continue;
   skinned=true;
+  const normal=doc.accessors[attributes.NORMAL],color=doc.accessors[attributes.COLOR_0];
+  assert.equal(normal.componentType,5122);assert(normal.normalized);
+  assert.equal(color.count,w.count);assert.equal(color.componentType,5121);assert(color.normalized);
+  const baseN=doc.bufferViews[normal.bufferView].byteOffset;
+  const baseC=doc.bufferViews[color.bufferView].byteOffset;
+  for(let i=0;i<w.count;i++){
+   const p=baseN+8*i;
+   const len=Math.hypot(bin.readInt16LE(p),bin.readInt16LE(p+2),bin.readInt16LE(p+4));
+   assert(Math.abs(len-32767)<2,'normal length '+len);
+   assert.equal(bin[baseC+i*4+3],255);
+  }
   assert.equal(w.componentType,5123);
   assert.equal(w.normalized,true);
   assert.equal(w.type,'VEC4');
@@ -38,7 +49,7 @@ for(const mesh of doc.meshes){
 assert.equal(rigs,3);
 const scenery=readGLB('scenery').doc;
 for(const name of ['CastDivider','Condenser','DoorJamb','GateTruss','HaulerCab','Pine','RainHood',
- 'RainLeader','Reeds','RoadPin','SackRow','SignalPost','Sunbreak']){
+ 'RainLeader','Reeds','RoadPin','SackRow','SignalPost','Sunbreak','VaultHall','FreightWorks','WardBlock','SignalGallery','Casemate','RecordHouse']){
  const node=scenery.nodes.find(n=>n.name===name);
  assert(node,name);
  const mesh=scenery.meshes[node.mesh];
@@ -46,4 +57,4 @@ for(const name of ['CastDivider','Condenser','DoorJamb','GateTruss','HaulerCab',
  const a=mesh.primitives[0].attributes;
  for(const key of ['NORMAL','COLOR_0'])assert.equal(scenery.accessors[a[key]].count,scenery.accessors[a.POSITION].count)
 }
-console.log('PASS',rigs,'rigs,',rows,'normalized vertices, 13 scenery meshes with baked colors');
+console.log('PASS',rigs,'rigs,',rows,'normalized vertices, 19 scenery meshes with baked colors');
