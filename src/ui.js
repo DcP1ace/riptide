@@ -77,7 +77,7 @@ if($('mapTag'))$('mapTag').textContent='部署区域  '+m.num+' / 04';
 if($('mapTitle'))$('mapTitle').textContent=m.name;
 if($('mapCode'))$('mapCode').textContent=m.sub;
 if(typeof art==='function')art();
-$('credits').textContent=fmt(save.money);$('weapon').innerHTML=rifle(save.kit);
+chapterHome();$('credits').textContent=fmt(save.money);$('weapon').innerHTML=rifle(save.kit);
 let g=guns[save.kit];$('gunName').textContent=g.name+'  ·  '+fitLabel(save.kit);$('cost').textContent=fee(save.kit)?'ⓒ '+fmt(g.cost)+'/局':save.kit?'永久配发':'免费配发';
 if($('gunMods'))$('gunMods').innerHTML=gradeTag(chosenVest().r,'甲')+'　'+gradeTag(prepared('ammo').r,'弹')+'　'+fitSummary(save.kit);
 if($('taskCount'))$('taskCount').textContent=t.num+' / 06'+(done?' · ✓':'')+' ❯';
@@ -101,7 +101,7 @@ function tasksDialog(){
 if(mode!=='home')return;
 const cards='<div class="taskGrid">'+taskDefs.map((t,i)=>{
 const done=save.doneTasks.includes(t.id),on=i===save.task;
-return '<button type="button" data-task="'+i+'" class="taskCard '+(on?'on':'')+(done?' doneTask':'')+'" onclick="selectTask('+i+')"><div class="taskCardHead"><span class="taskNum">'+t.num+'　/　'+t.tag+'</span>'+(done?'<em class="taskDoneBadge">✓ 已达成</em>':'<em class="taskOpenBadge">可选悬赏</em>')+'</div><div class="taskCardTitle"><b>'+t.name+'</b><span class="taskPay">ⓒ +'+fmt(bounty(i))+(save.difficulty?' <small>×2</small>':'')+'</span></div><p>'+t.desc+'</p><div class="pick">'+(on?'✓　当前出战委托':'接取此项委托')+'</div></button>'
+return '<button type="button" data-task="'+i+'" class="taskCard '+(on?'on':'')+(done?' doneTask':'')+'" onclick="selectTask('+i+')"><div class="taskCardHead"><span class="taskNum">'+t.num+'　/　'+t.tag+'</span>'+(done?'<em class="taskDoneBadge">✓ 已达成</em>':'<em class="taskOpenBadge">可选悬赏</em>')+'</div><div class="taskCardTitle"><b>'+t.name+'</b><span class="taskPay">ⓒ +'+fmt(bounty(i))+(save.difficulty?' <small>×2</small>':'')+'</span></div><p>'+storyJobs[i]+t.desc+'</p><div class="pick">'+(on?'✓　当前出战委托':'接取此项委托')+'</div></button>'
 }).join('')+'</div>';
 dialog('行动委托','CONTRACTS　 /　 06　 ·　 已达成 '+save.doneTasks.length+' / 6',cards,'<span class="skillInfo">'+(save.difficulty?'封锁行动已生效：全部委托赏金 ×2':'开启「封锁行动」可使全部委托赏金翻倍（×2）')+'</span>'+btn('联络人任务链','tradersDialog()')+btn('选择战区','mapsDialog()')+btn('返回大厅','dismiss()','primary'))}
 function selectTask(i){
@@ -168,4 +168,4 @@ function settings(){
 dialog('系统设置','SETTINGS',[['鼠标灵敏度','sens',15,220],['音效音量','vol',0,100],['镜头晃动','motion',0,100]].map(([s,k,min,max])=>`<label class="opt">${s} <input type="range" min="${min}" max="${max}" value="${save[k]}" oninput="save.${k}=+this.value;this.nextElementSibling.textContent=this.value+'%';persist();if(master)master.gain.value=save.vol*.008"><span>${save[k]}%</span></label>`).join('')+'<div class="opt">画质　<span>流畅模式降低分辨率，关闭动态阴影和路面积水反射</span>'+btn(save.quality?'画质优先':'流畅模式','quality()')+'</div>',btn('操作指南','help()')+btn('完成','dismiss()','primary'))}
 function quality(){save.quality=1-save.quality;persist();if(renderer)resize();settings()}
 function help(){
-dialog('行动指南','FIELD MANUAL','<p>在大厅可切换四处部署战区、接取行动委托与三方联络人任务链（免费解锁 SG-12 霰弹枪、MG-24 轻机枪、门禁卡与 9 折特权）。携带对应战区门禁卡可在局内按 F 开启机密钥匙房搜刮金红物资。局内按 B 切换不同等级子弹，按 V 使用护甲维修包，按 Q 触发干员技能动作。八分钟内前往任一绿色撤离区停留 5 秒撤离。阵亡、超时或放弃时仅保险箱物资保留。</p><p>按 M 点击地图上的彩色设施标记入口。室内有两处普通物资，按 F 操作终端还能打开 03 号柜。侧门旁的开关可升降正面防护窗。</p><div class="guide">'+['移动|W A S D','射击 / 瞄准|左键 / 右键','冲刺 / 蹲伏|Shift / C','滑铲|冲刺中按 C','跳跃 / 翻越低掩体|空格','开箱 / 卷帘门 / 刷卡|F','标记 / 再按取消|鼠标中键','战术照明|L','拾取已发现 / 快速搜取|点按 / 长按空格','跳过撤离演出|空格 / Esc','换弹|R','切换子弹等级|B','主武器 / 手枪|1 / 2','医疗包|H','使用护甲维修包|V','投掷手雷|G','干员技能|Q','战术地图|M','背包|Tab','暂停|Esc / P','切换全屏|F11'].map(x=>'<div class="line">'+x.split('|')[0]+'<kbd>'+x.split('|')[1]+'</kbd></div>').join('')+'</div>',btn('明白','dismiss()','primary'))}
+dialog('行动指南','FIELD MANUAL','<p>在大厅可切换四处部署战区、接取行动委托与三方联络人任务链（免费解锁 SG-12 霰弹枪、MG-24 轻机枪、门禁卡与 9 折特权）。携带对应战区门禁卡可在局内按 F 开启机密钥匙房搜刮金红物资。局内按 B 切换不同等级子弹，按 V 使用护甲维修包，按 Q 触发干员技能动作。八分钟内前往任一绿色撤离区停留 5 秒撤离。阵亡、超时或放弃时仅保险箱物资保留。</p><p>点击大厅主线可追踪 071 号列车。按 M 点击彩色设施标记入口，2F 表示有楼梯。抽屉和柜子按 F 搜索，散件按 F 直接装包。室内有两处普通物资，按 F 操作终端还能打开 03 号柜。侧门旁的开关可升降正面防护窗。</p><div class="guide">'+['移动|W A S D','射击 / 瞄准|左键 / 右键','冲刺 / 蹲伏|Shift / C','滑铲|冲刺中按 C','跳跃 / 翻越低掩体|空格','开箱 / 卷帘门 / 刷卡|F','标记 / 再按取消|鼠标中键','战术照明|L','拾取已发现 / 快速搜取|点按 / 长按空格','跳过撤离演出|空格 / Esc','换弹|R','切换子弹等级|B','主武器 / 手枪|1 / 2','医疗包|H','使用护甲维修包|V','投掷手雷|G','干员技能|Q','战术地图|M','背包|Tab','暂停|Esc / P','切换全屏|F11'].map(x=>'<div class="line">'+x.split('|')[0]+'<kbd>'+x.split('|')[1]+'</kbd></div>').join('')+'</div>',btn('明白','dismiss()','primary'))}

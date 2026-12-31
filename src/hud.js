@@ -107,7 +107,7 @@ if(!q)return;c.fillStyle=color;c.save();c.translate(q.x,q.z);if(shape===1)c.rota
 if(shape===2){c.beginPath();c.arc(0,0,sz,0,7);c.fill()}else c.fillRect(-sz,-sz,sz*2,sz*2);c.restore()}
 if(playing){
 if(p.pin)mark(p.pin,'#77cfff',mini?1.48:1.9,1);
-for(let b of bags)if(b.mesh.visible&&!b.locked&&!b.used&&(!b.vaultLoot||raidVault?.open)){
+for(let b of bags)if(!b.fixture&&b.mesh.visible&&!b.locked&&!b.used&&(!b.vaultLoot||raidVault?.open)){
  if(b.bossDrop)mark(b,'#ff6e54',mini?1.2:1.7,1);
  else if(!b.kind){const cm=hudContainerMeta(b);mark(b,cm.color||'#cee3eaaa',mini?.72:1.05,b.ctype==='airdrop'||b.ctype==='safe'?1:0)}
 }
@@ -139,7 +139,7 @@ function brief(){
 let mapIdx=mode==='home'?(save.map||0):(p?.mapId??save.map??0),taskId=mode==='home'?(save.task||0):(p?.taskId||0);
 let m=getMapMeta(mapIdx),ct=getTaskMeta(taskId),pay=typeof bounty==='function'?bounty(taskId):9000;
 let bTitle=(typeof BOSS_TITLES!=='undefined'&&BOSS_TITLES[mapIdx])||'核心首领';
-dialog(m.name,(m.code||m.en||'TACTICAL MAP')+'　 /　 '+(save.difficulty?'封锁行动':'常规行动'),'<canvas id="bigmap" width="540" height="540"></canvas><p class="mint">'+(mode==='home'?'彩框为可探索设施':'点击彩色设施标记入口')+'　 /　F 操作终端，解锁 03 号柜</p><p><span class="mint">◆ 撤离区</span>　<span class="hot">◆ '+ct.name+'</span>　<span style="color:#ffd257">◆ 机密钥匙房</span>　<span style="color:#ff6e54">★ 核心首领（'+bTitle+'）</span>　▲ '+(mode==='home'?'部署点':'当前位置')+'</p><p style="font-size:12.5px;opacity:.92"><span style="color:#68f7c8">✚医疗堆</span>　<span style="color:#ffd257">◈保险箱</span>　<span style="color:#f2be84">⬡快递盒</span>　<span style="color:#a4e098">▰武器箱</span>　<span style="color:#6fd6ff">▣电脑</span>　<span style="color:#ccb8ff">▤储物柜</span>　<span style="color:#ff8e47">✦战略空投</span></p><p>'+(m.summary||'可直接前往任一撤离区，停留 5 秒即可撤离。')+'当前委托「'+ct.name+'」：'+ct.short+'（奖金 ⓒ '+fmt(pay)+'）。</p>',(mode==='home'&&typeof mapsDialog==='function'?btn('切换战区','mapsDialog()'):'')+btn(mode==='home'?'返回大厅':'继续行动','dismiss()','primary'));paintMap($('bigmap').getContext('2d'),270,270,2.68);if(mode==='map')bindRoomMap($('bigmap'))}
+dialog(m.name,(m.code||m.en||'TACTICAL MAP')+'　 /　 '+(save.difficulty?'封锁行动':'常规行动'),'<canvas id="bigmap" width="540" height="540"></canvas><p class="mint">'+(mode==='home'?'彩框为可探索设施':'点击标记入口 · 2F 可上楼')+'　 /　F 操作终端，解锁 03 号柜</p><p><span class="mint">◆ 撤离区</span>　<span class="hot">◆ '+ct.name+'</span>　<span style="color:#ffd257">◆ 机密钥匙房</span>　<span style="color:#ff6e54">★ 核心首领（'+bTitle+'）</span>　▲ '+(mode==='home'?'部署点':'当前位置')+'</p><p style="font-size:12.5px;opacity:.92"><span style="color:#68f7c8">✚医疗堆</span>　<span style="color:#ffd257">◈保险箱</span>　<span style="color:#f2be84">⬡快递盒</span>　<span style="color:#a4e098">▰武器箱</span>　<span style="color:#6fd6ff">▣电脑</span>　<span style="color:#ccb8ff">▤储物柜</span>　<span style="color:#ff8e47">✦战略空投</span></p><p>'+(m.summary||'可直接前往任一撤离区，停留 5 秒即可撤离。')+'当前委托「'+ct.name+'」：'+ct.short+'（奖金 ⓒ '+fmt(pay)+'）。</p>',(mode==='home'&&typeof mapsDialog==='function'?btn('切换战区','mapsDialog()'):'')+btn(mode==='home'?'返回大厅':'继续行动','dismiss()','primary'));paintMap($('bigmap').getContext('2d'),270,270,2.68);if(mode==='map')bindRoomMap($('bigmap'))}
 function drawHUD(){
 let W=innerWidth,H=innerHeight,X=W*.5,Y=H*.5,c=ctx,scale=clamp(Math.min(W/1410,H/840),Math.min(.7,W/870,H/710),1.5);
 c.clearRect(0,0,W,H);c.save();c.scale(scale,scale);W/=scale;H/=scale;X=W/2;Y=H/2;
@@ -156,10 +156,10 @@ let m=getMapMeta(p.mapId);
 paintMap(c,113,112,2.45,true);
 txt('N',113-65*Math.sin(p.yaw),116-65*Math.cos(p.yaw),13,white,'center');
 rect(39,202,148,32);const room=raidRooms.find(r=>Math.abs(r.x-p.x)<5.16&&Math.abs(r.z-p.z)<4.3);
-txt('M　'+(room?room.type.name:m.name),113,224,14,room?room.type.tint:white,'center');
+txt('M　'+(room?room.type.name+(room.deck?(p.floor===room.deck?' 2F':p.floor?' 楼梯':' 1F'):''):m.name),113,224,14,room?room.type.tint:white,'center');
 if(room){
  rect(21,239,184,29);
- txt(room.shut?'防护窗已关闭':room.active?'03 号柜已解锁':'出口旁可关闭防护窗',113,258,13,room.type.tint,'center')
+ txt(room.deck&&p.floor>0?secondFloors[room.id]:room.shut?'防护窗已关闭':room.active?'03 号柜已解锁':'出口旁可关闭防护窗',113,258,13,room.type.tint,'center')
 }
 let deg=(p.yaw/rad%360+360)%360;
 for(let j=W<1020?-7:-12;j<=(W<1020?7:12);j++){
@@ -169,7 +169,7 @@ rect(X-24,51,48,24);txt(Math.round(deg)%360+'°',X,68,15,orange,'center');
 let [tLine,tCol]=taskStatusLine();
 rect(W-252,34,217,88);rect(W-252,34,3,88,tCol);
 txt('撤离倒计时',W-235,63,15);txt(timer(480-elapsed),W-50,65,24,elapsed>420?'#ff6242':white,'right',800);
-txt(tLine,W-235,101,14,tCol);
+txt(tLine,W-235,101,14,tCol);caseHud(W,rect,txt);
 function proj(q,h){let v=new V(q.x,h,q.z).project(cam);return {x:X*(1+v.x),y:Y*(1-v.y),ok:v.z<1&&v.z>0&&Math.abs(v.x)<.89&&Math.abs(v.y)<.82}}
 const labels=[];
 function goal(q,name,col,slot=0){
@@ -197,9 +197,9 @@ if(!practice&&ads<.52&&!task)for(const r of raidRooms){
  const s=r.type.benefit+'  /  解锁 03',w=s.length*12+10;
  rect(a.x-w/2,a.y-18,w,25,'#07131de8');txt(s,a.x,a.y,13,r.type.tint,'center')
 }
-for(let b of bags)if(b.mesh.visible&&!b.locked&&!b.used&&(!b.vaultLoot||raidVault?.open)&&b!==near&&dist(b,p)<16&&visible(p,b,p.eye+p.y,(b.anchor?.y||0)+(b.ctype==='locker'||b.ctype==='airdrop'?1.15:.78))){
- let a=proj(b,(b.anchor?.y||0)+(b.ctype==='locker'?1.9:b.ctype==='airdrop'?1.52:1.06));
- if(a.ok&&!(ads>.62&&Math.abs(a.x-X)<120&&Math.abs(a.y-Y)<100)){
+for(let b of bags)if(b.mesh.visible&&!b.locked&&!b.used&&(!b.vaultLoot||raidVault?.open)&&b!==near&&sameStorey(b)&&dist(b,p)<(b.fixture?4.7:16)&&visible(p,b,p.eye+p.y,b.aimY??(b.anchor?.y||0)+(b.ctype==='locker'||b.ctype==='airdrop'?1.15:.78))){
+ let a=proj(b,b.fixture?b.aimY+.22:(b.anchor?.y||0)+(b.ctype==='locker'?1.9:b.ctype==='airdrop'?1.52:1.06));
+ if(a.ok&&!(a.x<210&&a.y<276)&&!(a.x>W-268&&a.y<209)&&!(ads>.62&&Math.abs(a.x-X)<120&&Math.abs(a.y-Y)<100)){
   const cm=hudContainerMeta(b),tag=cm.icon+' '+(cm.short||cm.name);
   const tw=tag.length*11+18;
   rect(a.x-tw/2,a.y-15,tw,21,'#061218cc');
@@ -225,7 +225,7 @@ if(e.boss){
 let curGun=activeGun(),optic=curGun.fit?.[0]||0,dispK=curGun.disp??1;
 const curModel=typeof models!=='undefined'?models[weapon?3:p.kit]:null;
 let bloom=Math.max(0,1-(elapsed-p.lastShot)*3.4)*p.burst*1.4+p.recoil*6.5*(curGun.vertical??1);
-let rawGap=(8.5+p.bob*9.5+(p.y>0?15:0)+bloom)*dispK*(p.crouch?.68:1)*(1-ads*.68);
+let rawGap=(8.5+p.bob*9.5+(p.y>p.floor?15:0)+bloom)*dispK*(p.crouch?.68:1)*(1-ads*.68);
 p.hudGap=p.hudGap===undefined?rawGap:mix(p.hudGap,rawGap,1-Math.exp(-29*(elapsed-p.gapAt)));p.gapAt=elapsed;
 let spread=p.hudGap,hipFade=clamp(1-ads/.82,0,1)*(1-clamp((p.inspect||0)*3,0,1)),tight=dispK<.92||p.crouch;
 scopeOverlay(c,W,H,optic);

@@ -97,3 +97,28 @@ footer{bottom:0;height:5.4vh;gap:.7rem;font-size:.78rem;letter-spacing:.06em;col
 .dialog:has(#bigmap) p{margin:.38rem 0;line-height:1.44}
 .dialog:has(#bigmap) .actions{margin-top:.65rem}
 .dialog #bigmap{margin-bottom:.63rem;width:min(100%,max(260px,94vh - 20rem),60vh)}
+
+#chapterBtn{display:flex;align-items:center;justify-content:space-between;padding:.89rem 1rem;border-left:3px solid #ffb95a;color:#ffcf86;font-weight:800;font-size:.98rem}
+#chapterBtn small{font-weight:500;color:#d4ddd9}
+#chapterBtn:hover,.caseTabs button:hover:not(:disabled){background:#24404a}
+.dialog:has(.caseFile){width:min(90vw,62rem);background:linear-gradient(123deg,#1b3038,#09161f 68%)}
+.caseFile{position:static;gap:1.35rem}
+.caseTabs{display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem}
+.caseTabs button{display:grid;gap:.28rem;text-align:left;background:#ffffff08;padding:.72rem;border-bottom:2px solid #ffffff26;font-weight:700}
+.caseTabs small,.caseScene small{font-size:.84rem;font-weight:500;letter-spacing:.04em}
+.caseTabs button.on{background:#ffc37414;color:#ffce85;border-color:#ffa345}
+.caseTabs button:disabled{opacity:.43;cursor:default}
+.caseScene{display:grid;grid-template-columns:29% 1fr;gap:1.7rem;align-items:start}
+.caseScene aside{background:#0712199e;padding-bottom:.25rem}
+.caseScene .portrait{width:100%;mask-image:linear-gradient(black 65%,transparent)}
+.caseScene strong{display:block;font-size:1.27rem;margin:-.78rem 1rem 0;color:var(--case);position:relative}
+.caseScene p,.caseProof p{line-height:1.68;font-size:1rem;color:#d1dde1;margin:.61rem 0}
+.caseScene aside p{margin:.61rem 1rem;font-size:.91rem}
+.caseScene article small,.caseScene q{color:var(--case)}
+.caseScene article h3{margin:.48rem 0 .82rem;font-size:1.6rem;color:#f9f6ef}
+.caseScene q{font-size:1.02rem;line-height:1.62}
+.caseProof{border-left:3px solid #f5ae5f;background:#f5ae5f0e;padding:.78rem 1rem;color:#ffd18c;font-weight:700;margin-top:.94rem}
+.caseProof p{font-weight:400;margin:.23rem 0 0}
+@media(max-height:670px){#right{gap:.53rem}#chapterBtn{padding:.54rem .8rem}}
+
+.tideHistory button{display:block;text-align:left;width:100%;background:#ffffff08;padding:.8rem;margin:.34rem 0;line-height:1.53}.tideHistory button:hover{background:#24404a}.tideHistory p{color:#ccdadf;line-height:1.65}.dialog:has(.caseFile) .actions{flex-wrap:wrap;gap:.7rem}.dialog:has(.crew) .actions{flex-wrap:wrap}

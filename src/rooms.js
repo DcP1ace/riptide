@@ -33,7 +33,9 @@ function buildRooms(map){
   const H=[4.3,3.65,3.7,4.1,3.85,4.4][id],gate=id===0||id===1?1.87:1.35;
   B(0x657176,0,.018,0,10.36,.032,8.6);
   wall(0,-4.32,10.62,.24,H);
-  wall(0,0,10.95,9.18,.24,dark,H);
+  r.caseSite=cases[map].site===id;
+  if(secondFloors[id])buildDeck(r,{B,sign,H,dark,edge,base,trim,tint,ink,X});
+  else wall(0,0,10.95,9.18,.24,dark,H);
   wall(-5.18,-2.35,.24,3.98,H);wall(-5.18,3.12,.24,2.38,H);
   wall(-5.18,.78,.24,2.38,H-2.94,dark,2.94);
   for(let s of [-1,1]){
@@ -57,8 +59,14 @@ function buildRooms(map){
   B(tint,0,H+.12,4.615,10.99,.11,.12);
   B(edge,0,2.96,4.82,gate*2+1.1,.135,1.56);
   B(bmat(0xffedbf),0,2.876,5.1,2.52,.05,.09);
-  B(dark,0,H-.29,4.48,6.5,.83,.16);
-  sign(0,H-.29,4.58,6.33,.79,'0'+(id+1)+'   '+type.name+'   /   '+type.code,ink,type.tint);
+  const fascia=H<3.8?5.62:4.58,signY=H<3.8?3.25:H-.29;
+  B(dark,0,signY,fascia-.1,6.5,H<3.8?.64:.83,.16);
+  sign(0,signY,fascia,6.33,H<3.8?.57:.79,'0'+(id+1)+'   '+type.name+'   /   '+type.code,ink,type.tint);
+  if(r.caseSite){
+   const clue=['列车调度','医疗转运','道岔底片','应急频段'][map];
+   B(dark,-3.64,.651,4.514,2.72,.62,.087);
+   sign(-3.64,.651,4.566,2.59,.55,'071  /  '+clue,ink,'#ffca73')
+  }
   sign(-5.32,2.58,-2.18,3.4,.77,type.name,ink,type.tint,-Math.PI/2);
   sign(0,2.86,-4.46,5.83,1.04,type.code+'   /   0'+(id+1),ink,type.tint,Math.PI);
   for(let j=0;j<7;j++)B(tint,(j-3)*.41,.047,4.72,.22,.018,.59,0,.39);
@@ -89,9 +97,10 @@ function buildRooms(map){
    B(trim,3.048,.22+k*.2,.92,.04,.045,.64)
   }
   // Open aisle between the two doors and an offset partition protecting the back room.
-  wall(-3.84,-1.34,2.42,.16,2.2,base);
-  B(tint,-3.84,2.21,-1.34,2.45,.08,.21);
-  wall(-3.47,3.07,2.25,1.57,.117,edge);
+  wall(-4.11,-1.34,1.82,.16,2.2,base);
+  B(tint,-4.11,2.21,-1.34,1.86,.08,.21);
+  const floorX=r.deck?-4.18:-3.47,floorZ=r.deck?3.03:3.07;
+  wall(floorX,floorZ,r.deck?1.48:2.25,r.deck?2.21:1.57,.117,edge);
   wall(3.49,-3.04,2.24,1.46,.039,dark);
   r.gate=gate;r.shut=false;
   B(dark,-3.84,.97,-1.222,.72,.48,.072);
@@ -104,12 +113,13 @@ function buildRooms(map){
    B(dark,s*1.13,1.44,-3.14,.155,.54,.158);
    B(tint,s*1.13,1.485,-3.14,.17,.107,.171)
   }
-  const anchors=[[-3.47,3.07,.118,Math.PI],[4.02,.92,.837,-Math.PI/2*flip],[3.49,-3.04,.04,0]];
+  const anchors=[[floorX,floorZ,.118,r.deck?flip*Math.PI/2:Math.PI],[4.02,.92,.837,-Math.PI/2*flip],[3.49,-3.04,.04,0]];
   r.anchors=anchors.map(([a,b,y,yaw],i)=>({x:X(a),z:z+b,y,yaw,ctype:type.loot[i],room:r,slot:i}));
   r.lock={x:X(3.49),z:z-1.84,w:3.09,d:.14,l:X(3.49)-1.545,r:X(3.49)+1.545,t:z-1.91,b:z-1.77,lo:0,h:2.52,shutter:true};
   solids.push(r.lock);
   r.console.room=r;
-  furnishRoom(r,{B,R,wall,sign,H,dark,edge,trim,tint,ink});
+  furnishRoom(r,{B,R,wall,sign,H:r.deck?r.deck+3.29:H,dark,edge,trim,tint,ink});
+  planFittings(r,{B,wall,X,tint,dark,edge,trim,sign,ink});
  }
 }
 
@@ -118,7 +128,7 @@ function furnishRoom(r,{B,R,wall,sign,H,dark,edge,trim,tint,ink}){
  const lit=bmat(tint),{id,type}=r;
  B(dark,0,2.58,-3.13,3.18,.59,.16);
  sign(0,2.58,-3.04,3.04,.51,type.action+'   /   03',ink,type.tint);
- sign(-3.83,1.54,-1.241,2.16,.53,'EXIT   '+(r.flip===1?'◀':'▶'),ink,'#8bf3c3');
+ sign(-4.11,1.54,-1.241,1.65,.53,'EXIT   '+(r.flip===1?'◀':'▶'),ink,'#8bf3c3');
  B(lit,0,2.07,-4.075,1.74,.058,.11);
  for(let i=0;i<3;i++){
   B(edge,0,.043,-1.57-i*.38,1.42,.012,.22);
@@ -243,7 +253,7 @@ function furnishRoom(r,{B,R,wall,sign,H,dark,edge,trim,tint,ink}){
 function installRooms(){
  if(!roomLight){roomLight=new T.PointLight(0xffecd2,0,7,2);scene.add(roomLight)}
  for(const r of raidRooms){
-  installBlinds(r);
+  installBlinds(r);installFittings(r);
   const {x,z}=r.lock,g=r.leaf=group(world,x,0,z);
   cube(g,0x374954,0,1.26,0,3.08,2.52,.1);
   for(let i=0;i<16;i++)cube(g,0x1c2b32,0,.12+i*.15,.05,3.08,.022,.021);
@@ -272,11 +282,12 @@ function stockRooms(){
    r.lootGroup.add(b.mesh);
    return b
   });
-  setCabinet(r,0)
+  setCabinet(r,0);stockFittings(r)
  }
 }
 function tickRooms(d){
  for(const r of raidRooms){
+  animateFurniture(r,d);
   if(r.shield!==Number(r.shut)){
    setBlinds(r,clamp(r.shield+(r.shut?1:-1)*d*1.9,0,1));
    if(r.shield===Number(r.shut)){mechanical(.43);mirrorLast=lastShade=-1}
@@ -295,10 +306,11 @@ function roomLighting(){
   const x=Math.abs(p.x-r.x),z=Math.abs(p.z-r.z);
   const nearby=x*x+z*z<42*42;
   if(r.lootGroup)r.lootGroup.visible=nearby;
+  r.movingParts.visible=nearby;
   r.screen.visible=r.indicator.visible=r.switchLight.visible=nearby;
   if(x>6||z>5.2||airlift)continue;
   roomLight.color.setHex([0xffe1b6,0xffefce,0xddfff7,0xd5ecff,0xffdfc4,0xffecda][r.id]);
-  roomLight.position.set(r.x,3.1,r.z-.56);
+  roomLight.position.set(r.x,3.1+(p.floor||0),r.z-.56);
   roomLight.intensity=Math.min(1,6-x,5.2-z)*(r.active?3.25:2.4)
  }
 }
@@ -339,7 +351,7 @@ function drawRoomMap(c,map,mini,playing){
   c.strokeRect(x-5.32,z-4.42,10.64,8.84);
   c.fillStyle=c.strokeStyle;c.fillRect(x-1.4,z+4.2,2.8,1.05);
   if(!mini){
-   const label=(active?'✓ ':'')+type.name,w=c.measureText(label).width+3;
+   const label=(active?'✓ ':'')+type.name+(secondFloors[id]?' 2F':''),w=c.measureText(label).width+3;
    c.fillStyle='#09141df2';c.fillRect(x-w/2,z-11.2,w,6.3);
    c.fillStyle=c.strokeStyle;c.fillText(label,x,z-6.46)
   }

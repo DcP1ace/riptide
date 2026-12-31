@@ -219,7 +219,7 @@ function tradersDialog(tIdx=0){
   detail=`<div class="questDetail" style="--accent:${td.accent}">
    <div class="dossierTag">◆ STAGE 0${st+1} OF 03　/　${td.code}</div>
    <h3>《${q.title}》</h3>
-   <p class="traderBio">${td.bio}</p>
+   <p class="traderBio">${td.bio}　「${witnessNotes[tIdx]}」</p>
    <div class="questGoalBox">
     <div class="goalRow"><span>当前目标：<b>${q.goal}</b></span><strong>${q.max>=1000?'ⓒ '+fmt(cur)+' / '+fmt(q.max):cur+' / '+q.max}</strong></div>
     <div class="questMeter"><i style="width:${pct}%"></i></div>

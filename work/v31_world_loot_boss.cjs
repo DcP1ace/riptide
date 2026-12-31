@@ -77,7 +77,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('url'),path=requi
    const mapCheck=await ev(`(()=>{
     const gp=ground.geometry.parameters;
     const typesFound=new Set(spawns.map(s=>s.ctype||'supply'));
-    const bagCollisions=bags.filter(b=>!b.kind&&!b.vaultLoot&&solids.some(s=>s.lo<2.8&&s.h>(b.anchor?.y||0)&&b.x>s.l-0.35&&b.x<s.r+0.35&&b.z>s.t-0.35&&b.z<s.b+0.35)).length;
+    const bagCollisions=bags.filter(b=>!b.kind&&!b.fixture&&!b.vaultLoot&&solids.some(s=>s.lo<2.8&&s.h>(b.anchor?.y||0)&&b.x>s.l-0.35&&b.x<s.r+0.35&&b.z>s.t-0.35&&b.z<s.b+0.35)).length;
     const minBotDist=Math.min(...foes.map(e=>Math.hypot(e.x-start.x,e.z-start.z)));
     const boss=foes.find(e=>e.boss);
     const maxExitDist=Math.max(...exits.map(e=>Math.hypot(e.x,e.z)));

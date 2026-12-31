@@ -84,11 +84,12 @@ function debrief(win,reason,summary,bonus,contract){
  }).join('');
  const info=`<div class="raidReport"><small>${reason}　·　${getMapMeta(p.mapId).name}　/　${timer(elapsed)}　·　击倒 ${p.kills}</small>
  <div class="haulStats"><div>本局搜获估价<b>ⓒ ${fmt(found)}</b></div><div>自带物资回收<b>ⓒ ${fmt(returned)}</b></div><div>${contract.name} · 奖金<b>+ ${fmt(bonus)}</b></div></div>
+ ${p.storyResult||''}
  <div class="contactTrack">${rows}</div>
  <h3>${win?'入库清单':'保险箱保留'}　·　${rounds} 发弹药　/　${p.vaultsOpened} 座金库已开启</h3>
  ${keep.length?items(keep,false,true):'<p>没有带回物资</p>'}</div>`;
  const claim=next<0?'':btn('查看可领奖励','leave();tradersDialog('+next+')');
- dialog(win?'成功撤离':'行动失败',win?'EXTRACTION COMPLETE':'SIGNAL LOST',info,btn('返回大厅','leave()')+claim+btn('整备下一局','leave();armory()')+btn('再次行动','leave();startRaid()','primary'),false)
+ dialog(win?'成功撤离':'行动失败',win?'EXTRACTION COMPLETE':'SIGNAL LOST',info,btn('返回大厅','leave()')+(p.story?btn('主线档案','leave();casebook()'):'')+claim+btn('整备下一局','leave();armory()')+btn('再次行动','leave();startRaid()','primary'),false)
 }
 
 function preflight(){

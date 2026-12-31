@@ -19,8 +19,8 @@ function selectCrew(i){
 function operators(){
  dialog('选择干员','OPERATORS　 /　 04','<div class="crew">'+crew.map((a,i)=>
  '<button style="--accent:'+a.color+'" class="crewCard '+(i===save.operator?'on':'')+'" onclick="selectCrew('+i+')">'+portrait(i)+
- '<div class="callsign"><small>0'+(i+1)+'　/　'+a.role+'</small><b>'+a.name+'</b></div><div class="skillTitle">'+icon(a.glyph)+a.skill+'</div><p>'+a.desc+'</p><div class="cool">持续 '+a.dur+' 秒　 ·　冷却 '+a.cd+' 秒</div><div class="pick">'+(i===save.operator?'✓　已选择':'选择干员')+'</div></button>').join('')+'</div>',
- '<span class="skillInfo">局内按 <kbd>Q</kbd> 释放技能　·　每局可多次使用</span>'+btn('返回大厅','dismiss()','primary'));
+ '<div class="callsign"><small>0'+(i+1)+'　/　'+a.role+'</small><b>'+a.name+'</b></div><div class="skillTitle">'+icon(a.glyph)+a.skill+'</div><p>'+a.desc+'</p><p>'+cases[i].bio+'</p><div class="cool">持续 '+a.dur+' 秒　 ·　冷却 '+a.cd+' 秒</div><div class="pick">'+(i===save.operator?'✓　已选择':'选择干员')+'</div></button>').join('')+'</div>',
+ btn('干员主线','casebook()')+'<span class="skillInfo">局内按 <kbd>Q</kbd> 释放技能　·　每局可多次使用</span>'+btn('返回大厅','dismiss()','primary'));
 }
 const ability=()=>crew[p.operator],remaining=()=>Math.max(0,p.skillAt+ability().dur-elapsed),cooldown=()=>Math.max(0,p.skillAt+p.skillCooldown-elapsed);
 const boosted=i=>p.operator===i&&remaining()>0;

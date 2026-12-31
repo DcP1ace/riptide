@@ -30,7 +30,7 @@ function pressFire(){
 function beginSlide(){
  const v=Math.hypot(p.vx,p.vz);
  p.inspect=0;p.tacSprint=0;p.tacPending=0;
- if(!held.has('KeyW')||!p.run||p.y||p.vy||v<5.6||p.stamina<12||task||p.swap||shoot||aim||p.tap||elapsed<(p.slideReady||0))return;
+ if(!held.has('KeyW')||!p.run||p.y>p.floor||p.vy||v<5.6||p.stamina<12||task||p.swap||shoot||aim||p.tap||elapsed<(p.slideReady||0))return;
  p.slide=.5;p.slideReady=elapsed+1.05;
  p.vx*=8.6/v;p.vz*=8.6/v;
  p.stamina-=12;p.run=false;
@@ -50,18 +50,18 @@ function motionTick(d){
  const low=held.has('KeyC')||held.has('ControlLeft')||held.has('ControlRight');
  const trigger=shoot||p.tap>0,ready=trigger||aim||elapsed-p.lastShot<.16;
  if(ready||task||p.swap||f<0)p.slide=0;
- if(p.jumpBuffer>0&&!p.y&&!p.vy&&(!low||p.slide)){
+ if(p.jumpBuffer>0&&p.y===p.floor&&!p.vy&&(!low||p.slide)){
   p.vy=6.5;p.slide=0;p.jumpBuffer=0;p.land=0
  }
  p.jumpBuffer=Math.max(0,p.jumpBuffer-d);
- if(p.vy||p.y){
+ if(p.vy||p.y>p.floor){
   p.y+=p.vy*d-10*d*d;p.vy-=20*d;
-  if(p.y<=0){
-   p.y=p.vy=0;p.land=.24;
+  if(p.y<=p.floor){
+   p.y=p.floor;p.vy=0;p.land=.24;
    sound(105,.105,.14,'triangle',48);sound(250,.11,.1,'noise',115);foot=.84
   }
  }else p.land=Math.max(0,p.land-d);
- p.crouch=!p.y&&(low||p.slide>0);
+ p.crouch=p.y===p.floor&&(low||p.slide>0);
  p.eye=mix(p.eye,p.slide?.89:p.crouch?1.04:1.62,1-Math.exp(-(p.slide?21:16)*d));
  const boost=boosted(2),shiftKey=held.has('ShiftLeft')||held.has('ShiftRight');
  if((p.tacPending||0)>0){
@@ -90,7 +90,7 @@ function motionTick(d){
   const k=speed/(Math.hypot(f,s)||1),sn=Math.sin(p.yaw),cs=Math.cos(p.yaw);
   const tx=(f*sn+s*cs)*k,tz=(s*sn-f*cs)*k;
   const reverse=tx*p.vx+tz*p.vz<0;
-  const rate=p.y?7:!f&&!s?52:reverse?44:p.run?18:31;
+  const rate=p.y>p.floor?7:!f&&!s?52:reverse?44:p.run?18:31;
   // Integrate velocity over the frame, including the final centimetres of braking.
   const blend=1-Math.exp(-rate*d),ax=(tx-p.vx)*blend,az=(tz-p.vz)*blend;
   move(p,tx*d-ax/rate,tz*d-az/rate);
@@ -110,7 +110,7 @@ function motionTick(d){
  p.carry=mix(p.carry,sprint,1-Math.exp(-(ready?raise:p.run?14:19)*d));
  p.tacPose=mix(p.tacPose||0,isTac?1:0,1-Math.exp(-(ready?34:isTac?18:16)*d));
  p.skid=mix(p.skid,p.slide?1:0,1-Math.exp(-(ready?30:17)*d));
- const stepping=!p.y&&!p.slide&&p.speed>.08;
+ const stepping=p.y===p.floor&&!p.slide&&p.speed>.08;
  if(stepping){
   p.step+=moved*(isTac?1.96:1.79);foot-=moved*(isTac?1.12:1);
   if(foot<=0){

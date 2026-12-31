@@ -17,6 +17,7 @@ const CONTAINER_TYPES={
 };
 function containerMeta(b){
  if(!b)return CONTAINER_TYPES.supply;
+ if(b.meta)return b.meta;
  if(b.dropped)return CONTAINER_TYPES.dropped;
  if(b.vaultLoot)return CONTAINER_TYPES.vault;
  if(b.kind===1)return CONTAINER_TYPES.core;
@@ -58,7 +59,8 @@ function prepareBox(b){
  if(b.contents)return;
  const entry=dist(b,start)<4&&!b.kind;
  const hd=!!save.difficulty;
- if(entry){
+ if(b.fixture)b.contents=furnitureLoot(b);
+ else if(entry){
   const count=4;
   b.contents=Array.from({length:count},(_,i)=>dropItem(b.rich||b.kind===1,i<2?i+1:0));
   b.contents[2]=scaleRaidItem(gearDefs[0]);
@@ -157,6 +159,7 @@ function prepareBox(b){
 }
 function openContainerMesh(b){
  if(!b?.mesh)return;
+ if(b.fixture){b.hasArticulatedOpen=true;mechanical(.71);return}
  let lid=null,door=null;
  b.mesh.traverse(o=>{
   if(o===b.mesh||/_p\d+$/.test(o.name||''))return;
@@ -179,6 +182,7 @@ function openContainerMesh(b){
 function searchBag(){
  if(mode!=='play'||!near||near.locked||near.used||near.vaultLoot&&!raidVault?.open)return;
  if(task)return notice('请先完成当前动作');
+ if(near.loose)return collectLoose(near);
  opened=near;let b=opened;prepareBox(b);layoutCrate(b);
  b.knownIndex=-1;b.meterIndex=-1;b.meterAt=0;
  mode='search';resetKeys();releaseForSearch();
@@ -209,7 +213,8 @@ if(b.found<b.contents.length){
   activeScanEl=grid.lastElementChild;
   grid.tileMap.set(item,{html,node:activeScanEl})
  }
- if(it){reveal(it,idx,tile);b.sweepAt=elapsed+(it.r>=4?.32:.14)}
+ caseScan(b);
+  if(it){reveal(it,idx,tile);b.sweepAt=elapsed+(it.r>=4?.32:.14)}
  positionScan()
  }
 }

@@ -250,7 +250,7 @@ function rotateInPlace(z,it){
 function dropLoot(z,it){
  if(it.core||z==='box'||!activeItem(z,it))return feedback('不能丢弃这件物品');
  removeFrom(z,it);if(z==='body')p.armor=0;
- newBag(p.x+.2,p.z,2);let b=bags.at(-1);
+ newBag(p.x,p.z,2,'drop',0,p.floor?{y:p.floor}:null);let b=bags.at(-1);
  Object.assign(b,{contents:[it],found:1,durations:[0],progress:0,extra:true,dropped:true});
  layoutCrate(b);selected=null;syncReserve();renderLoadout();feedback('已丢在脚边，靠近后按 F 可以找回')
 }
