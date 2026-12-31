@@ -114,7 +114,8 @@ function motionTick(d){
  if(stepping){
   p.step+=moved*(isTac?1.96:1.79);foot-=moved*(isTac?1.12:1);
   if(foot<=0){
-   sound(isTac?215:p.run?240:290,.115,p.crouch?.065:isTac?.24:p.run?.2:.14,'noise');
+   if(typeof tacticalFootstep==='function')tacticalFootstep(p.run,p.crouch);
+   else sound(isTac?215:p.run?240:290,.115,p.crouch?.065:isTac?.24:p.run?.2:.14,'noise');
    foot+=Math.PI/1.79
   }
  }

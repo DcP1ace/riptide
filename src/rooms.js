@@ -326,6 +326,7 @@ function activateRoom(r){
   }
   case 'post':{
    const b=bags.find(b=>b.ctype==='airdrop'&&!b.used);
+   if(typeof triggerAirDropNow==='function')triggerAirDropNow();
    if(b)p.pin={x:b.x,z:b.z,y:1.65,name:'战略空投',target:b};
    msg=b?'已标记空投':'空投已搜空';break
   }
@@ -335,7 +336,7 @@ function activateRoom(r){
    msg=n?'生命 +'+Math.ceil(n):'生命已满';break
   }
   case 'com':scanAt=elapsed;spawnSonarWave(r.x,.3,r.z,scanRange());msg='区域侦察 6 秒';break;
-  case 'arms':p.nades++;msg='手雷 +1';break;
+  case 'arms':p.nades++;if(typeof restockTactical==='function')restockTactical();msg='手雷 +1';break;
   case 'archive':msg='档案保险箱已解密';break
  }
  sound(880,.15,.15,'sine',1370);mechanical(.74);sound(260,.57,.12,'triangle',110);

@@ -187,6 +187,7 @@ function fieldFocus(){
   const has=!!findVaultKeycard(p.mapId);
   consider(raidVault,'vault',(has?'刷卡开启 · ':'需要门禁卡 · ')+raidVault.name,3.1,1.35)
  }
+ if(typeof considerRaidEvents==='function')considerRaidEvents(consider)
 }
 function fieldPrompt(c,W,H,rect,txt,stroke){
  const q=near||nearNode;if(task||ads>.55||practice)return;

@@ -1,0 +1,164 @@
+/* Riptide v4.0 Pillar 1 — Tactical Hideout, Industrial Workshop & 6-Slot GPU Crypto Farm */
+.dialog:has(.hideoutShell){width:min(95vw,78rem);padding:1.35rem 1.75rem;overflow-x:hidden}
+.dialog:has(.hideoutShell)>h2{margin:.3rem 0 .85rem}
+.dialog:has(.hideoutShell) .actions{margin-top:1rem;flex-wrap:wrap;gap:.6rem}
+.hideoutShell{display:grid;gap:.85rem;min-width:0}
+
+/* Gamma 3x2 upgraded Personal Safe polish inside Raid Inventory */
+.lockTray .lockCopy{min-width:0}
+#vault[style*="--cols: 3"],#vault[style*="--cols:3"]{box-shadow:0 0 0 1px #ffd16ebf,0 0 14px #65ffcc29}
+
+.hideoutBanner{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.55rem;background:#071219cf;border:var(--border);border-left:3px solid var(--o);padding:.62rem .8rem}
+.hdStat{min-width:0;display:grid;gap:.14rem;padding-right:.4rem;border-right:1px solid #d5eeff14}
+.hdStat:last-child{border-right:0;padding-right:0}
+.hdStat small{font:700 .71rem Consolas,"Microsoft YaHei";color:#8faab8;letter-spacing:.05em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hdStat b{font:700 .96rem Consolas,"Microsoft YaHei";color:#f0f7fb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hdStat b span{color:#89a4b2;font-weight:500;font-size:.82rem}
+.hdStat b.mint,.consoleSpecs b.mint{color:var(--g)}
+.hdStat b.gold,.consoleSpecs b.gold{color:#ffcb68}
+
+.hideoutTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem}
+.hdTab{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.68rem .92rem;background:#09151d;border:var(--border);text-align:left;min-width:0}
+.hdTab b{font-size:1.02rem;color:#eaf3f8;white-space:nowrap}
+.hdTab small{font-size:.76rem;color:#8faab8;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hdTab em{font-style:normal;font:700 .72rem Consolas,"Microsoft YaHei";padding:.14rem .45rem;background:#ffffff0d;border:1px solid #d5eeff26;color:#bfd2dc;white-space:nowrap;flex-shrink:0}
+.hdTab em.ready{background:#65ffcc1c;border-color:#65ffcc66;color:var(--g)}
+.hdTab:hover,.hdTab.on{border-color:var(--o);background:linear-gradient(135deg,#162934,#0b171f);box-shadow:inset 0 -2px var(--o)}
+.hdTab.on b{color:#fff}
+
+/* Shared Ingredient Requirement Badges (Green have>=need / Red have<need) */
+.hdIngList{display:flex;flex-wrap:wrap;gap:.42rem;min-width:0}
+.hdIng{display:flex;align-items:center;gap:.42rem;padding:.28rem .52rem;border-radius:2px;background:#08131b;border:1px solid #d5eeff24;min-width:0;max-width:100%}
+.hdIng.ingOk{background:#0b211f;border-color:#5ef2c559}
+.hdIng.ingLack{background:#231116;border-color:#ff626a66}
+.hdIngArt{width:2.1rem;height:1.55rem;display:grid;place-items:center;flex-shrink:0;overflow:hidden}
+.hdIngArt>svg,.hdIngArt>img{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;margin:0}
+.hdFeeGlyph{width:1.45rem;height:1.45rem;border-radius:50%;display:grid;place-items:center;background:#ffcb6821;color:#ffcb68;font:700 .86rem Consolas;flex-shrink:0}
+.hdIngCopy{min-width:0;display:grid;line-height:1.22}
+.hdIngCopy b{font-size:.78rem;color:#eaf3f7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hdIngCopy small{font:700 .71rem Consolas,"Microsoft YaHei";white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hdIngCopy small.ok{color:#6af4cb}
+.hdIngCopy small.lack{color:#ff7b82}
+
+/* Tab 1: 5 Upgradable Base Facilities */
+.facilityGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.72rem}
+.facilityCard{border:var(--border);border-top:2px solid var(--fac,var(--o));background:linear-gradient(155deg,#11212a,#081218 82%);padding:.85rem .95rem;display:flex;flex-direction:column;gap:.55rem;min-width:0}
+.facilityCard.canUp{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--fac,var(--o)) 38%,transparent)}
+.facilityCard.isMax{border-top-color:var(--g);background:linear-gradient(155deg,#0f2326,#081218 84%)}
+.facHead{display:flex;align-items:center;gap:.62rem;min-width:0}
+.facEmblem{width:2.35rem;height:2.35rem;flex-shrink:0}
+.facTitle{min-width:0;flex:1}
+.facTitle small{display:block;font:700 .68rem Consolas,"Microsoft YaHei";color:var(--fac,var(--o));letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.facTitle h3{margin:.08rem 0 0;font-size:1.08rem;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.facPips{display:flex;gap:.22rem;flex-shrink:0}
+.facPips i{font:700 .66rem Consolas;font-style:normal;padding:.12rem .32rem;background:#09131a;border:1px solid #d5eeff21;color:#728c99}
+.facPips i.on{background:color-mix(in srgb,var(--fac,var(--o)) 24%,#091820);border-color:var(--fac,var(--o));color:#fff}
+.facPips i.next{border-color:#ffcb7666;color:#ffcb76}
+.facDesc{font-size:.8rem;line-height:1.45;color:#adc1cc}
+.facMiles{display:grid;gap:.26rem;background:#061016ad;border:1px solid #d5eeff14;padding:.45rem .55rem}
+.hdMile{display:flex;align-items:baseline;gap:.42rem;font-size:.76rem;line-height:1.35}
+.hdMile span{font:700 .68rem Consolas;padding:.03rem .28rem;border-radius:2px;background:#ffffff0d;color:#8aa4b2;flex-shrink:0}
+.hdMile p{margin:0;color:#9bb2be;line-height:1.35}
+.hdMile.done span{background:#65ffcc24;color:var(--g)}
+.hdMile.done p{color:#dff7f0}
+.hdMile.cur span{background:#ff803e29;color:#ffb07a}
+.hdMile.cur p{color:#fff}
+.facReqBox{display:grid;gap:.38rem;margin-top:auto}
+.facReqHead{display:flex;justify-content:space-between;align-items:center;gap:.4rem;font-size:.78rem;color:#abc0cb}
+.facReqHead b{color:#fff}
+.facReqHead em{font-style:normal;font:700 .86rem Consolas;color:#ffcb76}
+.facMaxBox{margin-top:auto;padding:.58rem .72rem;background:#65ffcc14;border:1px solid #65ffcc4f;color:var(--g);font:700 .83rem "Microsoft YaHei";text-align:center}
+.facFoot{display:flex;gap:.45rem;flex-wrap:wrap;margin-top:.15rem}
+.facFoot button{flex:1;min-width:0;min-height:2.45rem;font-size:.84rem;padding:.45rem .65rem}
+.hdJumpBtn{color:#d8b4ff;border-color:#c78cff55}
+
+/* Tab 2: Industrial Crafting Workshop */
+.craftGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.72rem}
+.craftCard{border:var(--border);border-bottom:2px solid var(--tint,#8da7b5);background:linear-gradient(155deg,color-mix(in srgb,var(--tint,#65bcff) 11%,#102029),#081117 82%);padding:.82rem .92rem;display:flex;flex-direction:column;gap:.5rem;min-width:0}
+.craftCard.isReady{border-color:color-mix(in srgb,var(--tint,#ff803e) 58%,#223844)}
+.craftCard.isLocked{opacity:.82}
+.craftTop{display:flex;align-items:center;gap:.7rem;min-width:0}
+.craftArt{width:4.4rem;height:3.3rem;flex-shrink:0;display:grid;place-items:center;overflow:hidden;background:radial-gradient(circle,color-mix(in srgb,var(--tint) 22%,#0c1922),#071016 82%);border:1px solid color-mix(in srgb,var(--tint) 38%,#1b2e3a)}
+.craftArt>svg,.craftArt>img{width:88%;height:88%;max-width:88%;max-height:88%;object-fit:contain;margin:0}
+.craftMeta{min-width:0;flex:1;display:grid;gap:.14rem}
+.craftBadges{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap}
+.craftTag{font-style:normal;font:700 .67rem Consolas,"Microsoft YaHei";padding:.06rem .36rem;background:#ffffff12;color:#d9e8f0}
+.craftBadges small{font:700 .71rem Consolas,"Microsoft YaHei";color:var(--tint)}
+.craftMeta h3{margin:0;font-size:1rem;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.craftVal{font:700 .74rem Consolas,"Microsoft YaHei";color:#ffcb76;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.craftDesc{font-size:.78rem;line-height:1.42;color:#b2c5cf}
+.craftGateRow{display:flex;flex-wrap:wrap;gap:.35rem}
+.hdGate{font:700 .7rem Consolas,"Microsoft YaHei";padding:.12rem .42rem;border-radius:2px}
+.hdGate.ok{background:#65ffcc17;border:1px solid #65ffcc4a;color:var(--g)}
+.hdGate.lock{background:#ff803e17;border:1px solid #ff803e4d;color:#ffb27e}
+.craftBtn{margin-top:auto;min-height:2.42rem;font-size:.85rem;padding:.45rem .7rem;width:100%}
+
+/* Tab 3: 6-Slot GPU Crypto Mining Farm */
+.farmBoard{display:grid;grid-template-columns:1.42fr 1fr;gap:1rem;align-items:stretch;min-width:0}
+.gpuRackPanel,.miningConsole{border:var(--border);background:linear-gradient(150deg,#11212b,#071117 85%);padding:1rem 1.1rem;display:flex;flex-direction:column;gap:.75rem;min-width:0}
+.gpuRackPanel{border-top:2px solid #c78cff}
+.miningConsole{border-top:2px solid var(--g)}
+.rackTitleRow{display:flex;align-items:center;justify-content:space-between;gap:.65rem;flex-wrap:wrap}
+.rackTitleRow small,.consoleTag{font:700 .73rem Consolas,"Microsoft YaHei";color:#c78cff;letter-spacing:.08em}
+.consoleTag{color:var(--g)}
+.rackTitleRow h3,.miningConsole h3{margin:.15rem 0 0;font-size:1.18rem;color:#fff}
+.rackTitleRow h3 span{font:700 .82rem Consolas,"Microsoft YaHei";color:#9cb7c5}
+.gpuRackGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem}
+.gpuSlot{border:1px solid #d5eeff22;background:#08131a;padding:.62rem .68rem;display:flex;flex-direction:column;justify-content:space-between;gap:.45rem;min-height:8.2rem;text-align:left;min-width:0;position:relative}
+.gpuSlot.online{border-color:#65ffcc66;background:radial-gradient(circle at 50% 42%,#65ffcc17,#08151c 80%);box-shadow:inset 0 -2px var(--g)}
+.gpuSlot.empty{border-style:dashed;border-color:#c78cff66;background:#0c1720}
+.gpuSlot.empty:hover:not(:disabled){border-color:var(--o);background:#152531}
+.gpuSlot.locked{opacity:.62;background:#060e14}
+.gpuSlotHead{display:flex;justify-content:space-between;align-items:center;gap:.3rem;font:700 .69rem Consolas,"Microsoft YaHei"}
+.gpuSlotHead span{color:#9ab3c0}
+.gpuSlotHead em{font-style:normal;color:#8aa2af;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gpuSlot.online .gpuSlotHead em{color:var(--g)}
+.gpuSlot.empty .gpuSlotHead em{color:#d8b4ff}
+.gpuSlotArt{height:3.5rem;display:grid;place-items:center;overflow:hidden}
+.gpuSlotArt>svg,.gpuSlotArt>img{width:86%;height:92%;max-width:86%;max-height:92%;object-fit:contain;margin:0;filter:drop-shadow(0 4px 6px #000a)}
+.gpuEmptyPlus{height:3.2rem;display:grid;place-items:center;font:300 2rem Consolas;color:#c78cff}
+.gpuLockedText{height:3.2rem;display:grid;place-items:center;font:700 .8rem Consolas,"Microsoft YaHei";color:#7e96a3;text-align:center}
+.gpuSlotFoot{display:grid;gap:.1rem;min-width:0}
+.gpuSlotFoot b{font-size:.82rem;color:#eef6fa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gpuSlotFoot small{font:700 .72rem Consolas,"Microsoft YaHei";color:#ffcb76;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hdInlineLink{font:700 .75rem "Microsoft YaHei";color:var(--o);text-align:left}
+.gpuActionRow{display:flex;gap:.55rem;flex-wrap:wrap;margin-top:auto}
+.gpuActionRow button{flex:1;min-width:7.5rem;min-height:2.65rem;padding:.5rem .8rem;font-size:.88rem}
+
+.yieldDisplay{background:#050e14d9;border:1px solid #65ffcc3d;padding:.78rem .9rem;display:grid;gap:.18rem}
+.yieldDisplay small{font:700 .74rem Consolas,"Microsoft YaHei";color:#94b2bf}
+.yieldDisplay strong{font:700 1.95rem Consolas,"Microsoft YaHei";color:var(--g);letter-spacing:.02em}
+.yieldDisplay span{font:700 .75rem Consolas,"Microsoft YaHei";color:#8eb0be;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bufferMeter{height:7px;background:#1c2e38;overflow:hidden}
+.bufferMeter i{display:block;height:100%;background:linear-gradient(90deg,var(--g),#ffcb68)}
+.consoleSpecs{display:grid;gap:.34rem;background:#0610179e;border:var(--border);padding:.6rem .75rem;font-size:.82rem}
+.consoleSpecs>div{display:flex;justify-content:space-between;gap:.5rem;color:#9bb4c1;flex-wrap:wrap}
+.consoleSpecs b{color:#eef6fa;font-family:Consolas,"Microsoft YaHei"}
+.consoleHint{font-size:.78rem;line-height:1.48;color:#9ab2bf;margin-top:auto}
+#claimMiningBtn{width:100%;min-height:2.85rem;font-size:.95rem}
+
+@media(max-width:1100px){
+ .facilityGrid,.craftGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .farmBoard{grid-template-columns:1fr}
+}
+@media(max-width:760px){
+ .dialog:has(.hideoutShell){width:96vw;padding:.95rem 1rem}
+ .hideoutBanner{grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem;padding:.55rem .65rem}
+ .hdStat{border-right:0;padding-right:0}
+ .hideoutTabs{grid-template-columns:1fr;gap:.4rem}
+ .hdTab{padding:.55rem .75rem}
+ .facilityGrid,.craftGrid{grid-template-columns:1fr}
+ .gpuRackGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:480px){
+ .dialog:has(.hideoutShell){width:96vw;padding:.78rem .78rem}
+ .hideoutBanner{grid-template-columns:1fr 1fr;gap:.36rem;padding:.48rem .55rem}
+ .hdStat b{font-size:.85rem}
+ .hdTab small{display:none}
+ .gpuRackGrid{grid-template-columns:1fr}
+ .gpuSlot{min-height:6.4rem}
+ .gpuActionRow button{min-width:0;width:100%;flex:1 1 100%}
+ .facHead{flex-wrap:wrap}
+ .hdIng{width:100%}
+ .yieldDisplay strong{font-size:1.55rem}
+}

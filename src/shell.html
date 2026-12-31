@@ -4,7 +4,7 @@
 <div id="art" style="background-image:url(data:image/png;base64,@HERO)"></div>
 <div id="shade"></div><div id="embers"></div>
 <header><div id="brand"><svg viewBox="0 0 60 42" fill="currentColor"><path d="M1 37 25 3h11L12 37zm17 0L42 3h14L39 27h-9l-7 10z"/><path fill="#ff793a" d="M34 31h11l11-16v13L49 38H29z"/></svg>RIPTIDE</div>
-<nav><button class="active">作战大厅</button><button onclick="armory()">战备库</button><button onclick="operators()">干员</button><button onclick="market()">交易市场</button><button onclick="bench()">改枪台</button><button onclick="inspectActors()">模型检视</button><button onclick="archive()">行动档案</button><button onclick="tradersDialog()">联络人</button></nav>
+<nav><button class="active">作战大厅</button><button onclick="armory()">战备库</button><button onclick="operators()">干员</button><button onclick="market()">交易市场</button><button onclick="bench()">改枪台</button><button onclick="inspectActors()">模型检视</button><button onclick="archive()">行动档案</button><button onclick="tradersDialog()">联络人</button><button onclick="if(typeof hideoutDialog==='function')hideoutDialog()">特勤基地</button></nav>
 <div class="spacer"></div><div class="money"><i data-icon="coin"></i><b id="credits"></b></div>
 <button title="操作指南" onclick="help()"><i data-icon="help"></i></button><button title="设置" onclick="settings()"><i data-icon="gear"></i></button><button title="切换全屏" onclick="full()"><i data-icon="full"></i></button></header>
 <main>
@@ -19,11 +19,11 @@
 <button class="panel kit" onclick="armory()"><div class="label"><i data-icon="box"></i>出战装备<small>更换 &nbsp; ❯</small></div><div id="weapon"></div><div class="row"><strong id="gunName"></strong><span id="cost"></span></div><div class="muted kitMods" id="gunMods"></div></button>
 </section>
 </main>
-<footer><b class="dot"></b> <span id="status">本地存档已就绪</span><div class="spacer"></div><span>RIPTIDE &nbsp; // &nbsp; BUILD 03.5 · EXTRACTION</span></footer></div>
+<footer><b class="dot"></b> <span id="status">本地存档已就绪</span><div class="spacer"></div><span>RIPTIDE &nbsp; // &nbsp; BUILD 04.0 · BREAKTIDE</span></footer></div>
 <canvas id="view" hidden></canvas><canvas id="hud" hidden></canvas>
 <div id="modal" hidden></div><div id="toast" hidden></div>
 <script>@THREE</script><script>'use strict';
 @CODE
-function openIndex(){if(mode!=="home")return;if(location.hash==="#story")casebook();else if(location.hash==="#evac")evacuationEntry();else if(location.hash==="#range")rangeEntry();else if(location.hash==="#showroom")inspectActors();else if(location.hash==="#armory")armory();else if(location.hash==="#items")showcase(false);else if(location.hash==="#supply")supply();else if(location.hash==="#keys")supply("key",1);else if(location.hash==="#traders")tradersDialog();else if(location.hash==="#market")market();else if(location.hash==="#crew")operators();else if(location.hash==="#bench")bench();else if(location.hash==="#parts")partStore();else if(location.hash==="#maps")mapsDialog();else if(location.hash==="#tasks")tasksDialog()}
+function openIndex(){if(mode!=="home")return;if(location.hash==="#story")casebook();else if(location.hash==="#hideout"){if(typeof hideoutDialog==="function")hideoutDialog()}else if(location.hash==="#trophy"){if(typeof trophyDialog==="function")trophyDialog()}else if(location.hash==="#evac")evacuationEntry();else if(location.hash==="#range")rangeEntry();else if(location.hash==="#showroom")inspectActors();else if(location.hash==="#armory")armory();else if(location.hash==="#items")showcase(false);else if(location.hash==="#supply")supply();else if(location.hash==="#keys")supply("key",1);else if(location.hash==="#traders")tradersDialog();else if(location.hash==="#market")market();else if(location.hash==="#crew")operators();else if(location.hash==="#bench")bench();else if(location.hash==="#parts")partStore();else if(location.hash==="#maps")mapsDialog();else if(location.hash==="#tasks")tasksDialog()}
 homeUI();addEventListener("hashchange",openIndex);openIndex();
 </script></body></html>

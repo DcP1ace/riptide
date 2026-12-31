@@ -135,6 +135,7 @@ g.traverse(o=>{if(o.isMesh)o.castShadow=false})
 }
 let flare=piece(g,'cone',flashMat,flashPos.x,flashPos.y,flashPos.z,.118,.27,.118,-Math.PI/2);flare.visible=false;
 Object.assign(g.userData,{flare,fitted:fit?.join(),gunIdx:idx,sightX,sightY,opticZ,reticle3D,has3DReticle,animBolt,animHandle,animMag,animShell,arms,armL,armR,isGLB:true});
+if(typeof applyGunCamo==='function')applyGunCamo(g,idx);
 return g
 }
 let g=new T.Group(),metal=0x2d363c,black=0x141b20,grey=0x596365,stock=[0x474f50,0x28363d,0x7a7056,0x2f3a3f][idx],len=[.33,.185,.43,.02][idx],end=-.24-len;
@@ -164,7 +165,7 @@ for(let i=0;i<4;i++)box(0x353e3d,X-.048,Y-.02,Z-.054+i*.032,.065,.092,.029,0,0,-
 if(!display){arm(.27,-.53,.36,.026,-.129,.037);arm(-.35,-.5,.19,-.036,-.068,pistol?-.035:-.27-len*.44);
 gunDetails(g,idx)}batch(g);g.userData.fitted=fit?.join();g.traverse(o=>{if(o.isMesh)o.castShadow=false});
 let flare=piece(g,'cone',flashMat,0,.002,pistol?-.34:end-(fit[1]===3?.48:.31),.118,.27,.118,-Math.PI/2);flare.visible=false;
-g.userData.flare=flare;return g}
+g.userData.flare=flare;if(typeof applyGunCamo==='function')applyGunCamo(g,idx);return g}
 function soldier(elite=false){
 let root=new T.Group(),torso=group(root,0,.91,0),suit=elite?0x2f3c42:0x545548,vest=0x1c2024,band=elite?0xff3421:0xff8a27,trim=elite?0x95372a:0x726851;
 ball(torso,suit,0,.29,0,.63,.72,.41);cube(torso,vest,0,.31,0,.5,.49,.36);

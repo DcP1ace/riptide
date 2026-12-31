@@ -1,9 +1,19 @@
 # 断潮行动 · RIPTIDE
 
-> **在线即玩（GitHub Pages）**：[https://dcp1ace.github.io/riptide/](https://dcp1ace.github.io/riptide/)（快捷直达：[联络人 `#traders`](https://dcp1ace.github.io/riptide/#traders) · [门禁钥匙 `#keys`](https://dcp1ace.github.io/riptide/#keys) · [改枪台 `#bench`](https://dcp1ace.github.io/riptide/#bench) · [战区部署 `#maps`](https://dcp1ace.github.io/riptide/#maps) · [行动委托 `#tasks`](https://dcp1ace.github.io/riptide/#tasks) · [弹药补给 `#supply`](https://dcp1ace.github.io/riptide/#supply)）  
+> **在线即玩（GitHub Pages）**：[https://dcp1ace.github.io/riptide/](https://dcp1ace.github.io/riptide/)（快捷直达：[特勤基地 `#hideout`](https://dcp1ace.github.io/riptide/#hideout) · [收藏勋章 `#trophy`](https://dcp1ace.github.io/riptide/#trophy) · [主线档案 `#story`](https://dcp1ace.github.io/riptide/#story) · [联络人 `#traders`](https://dcp1ace.github.io/riptide/#traders) · [门禁钥匙 `#keys`](https://dcp1ace.github.io/riptide/#keys) · [改枪台 `#bench`](https://dcp1ace.github.io/riptide/#bench) · [战区部署 `#maps`](https://dcp1ace.github.io/riptide/#maps) · [行动委托 `#tasks`](https://dcp1ace.github.io/riptide/#tasks) · [弹药补给 `#supply`](https://dcp1ace.github.io/riptide/#supply)）  
 > **单文件离线版下载**：[GitHub Releases（`Riptide.html` & `Riptide-Source.zip`）](https://github.com/DcP1ace/riptide/releases)
 
 适用于 Windows 桌面键鼠的单人 3D 战术撤离游戏。需要支持 WebGL 的浏览器，推荐使用 Chrome 或 Edge。打开 Riptide.html 即可离线游玩。大厅右上角可以调画质、音量、鼠标灵敏度并查看操作指南。
+
+## 4.0 破潮纪元：特勤基地、显卡矿场、战术探头烟闪刀、动态空投悬赏与武器涂装收藏馆
+
+在保留 1.0 至 3.5 全部主线、室内二楼、九类容器与双模 GLB 体系的基础上，新增五大核心战术维度：
+
+- **特勤基地、合成工坊与 6 槽显卡算力矿场（`#hideout`）**：大厅顶栏与战备库可进入「特勤基地」，消耗搜刮物资与港币将「医疗工作站、弹药精密台、情报破译中心、算力服务器矿场、军械保险金库」升至 Lv.3——永久解锁开局额外医疗包、治疗/修甲提速 20%、委托赏金最高 +36%、战术地图自动标出未搜保险箱、改枪配件最高 75 折，以及**将个人保险箱由 `2×2` 永久扩容至 `3×2`（6 格伽马保险箱）**。「合成工坊」支持用胶带、线圈、芯片、身份牌等材料即时合成 `5级赤潮弹 ×60`、战区门禁卡、除颤仪与绝密大红；「算力矿场」可插入仓库搜获的工业显卡（最多 6 张），实时累积离线算力收益并在每次成功撤离时自动发放矿场分红。
+- **战术角落探头、三类投掷物、寂静快刀、屏息稳镜与战术绿激光（`src/tactics.js`）**：按住 `Z / E` 可向左右掩体侧倾探头射击（头部射线自动防穿墙）；按 `4` 循环切换 **破片手雷 / 战术封烟弹（14 秒体积烟幕真实遮断敌军视线） / 震撼闪光弹（范围致盲硬直敌军）** 并按 `G` 投掷；按 `3` 或 `K` 挥出反握钛合金战术快刀（对未警觉、背向或致盲敌人造成高额寂静暗杀，不惊动周边巡逻）；开镜按住 `Shift` 触发屏息稳镜大幅收紧摆动与散布；按 `J` 开关导轨 3D 战术绿激光；脚步声随室外湿沥青、室内混凝土地面与二楼金属楼梯格栅呈现空间材质差异。
+- **动态战局事件：运输机伞降皇家空投、赤潮悬赏电台与条件极速闪撤（`src/events.js`）**：战局推进或激活货运分拨所终端时，双发战术运输机将掠过战区上空并投放带降落伞与红烟信标的 **「皇家赤潮空投」**；在战区中段激活「赤潮悬赏电台」可召唤两名高护甲「赤潮猎手」突袭小队，歼灭即获 `ⓒ 16,000` 悬赏汇款与猎手战利品箱；四座战区均增设「条件极速撤离点」（装甲快艇 / 轨道装甲车），携带特勤身份牌免费 VIP 通行或支付 `ⓒ 3,000` 即可 2.5 秒闪电撤离。
+- **6 款武器精通涂装、大红收藏馆与 12 枚荣誉勋章（`#trophy` & `#bench`）**：改枪台新增「原厂军工黑、荒漠猎鹰、深海数码、极地雪鸮、赤潮黑曜、宗师鎏金」6 款可逆 PBR 武器涂装（实时同步改枪检视台与局内 `I` 键武器检视，不污染手臂与全息镜片）；「行动档案 → 大红收藏馆」收录全部金色传说与红色绝密珍宝首出战区与估值，并设 12 枚可领奖荣誉勋章。
+- **HUD 空间防重叠排布与全量 30 套自动化回归**：屏幕浮动目标点、首领/猎手血条、室内终端与近距 3D 容器标签采用屏幕包围盒自动错位防遮挡。执行 `node build.cjs` 后可运行 `node work/v40_breaktide.cjs` 及既有 29 套回归套件全量验证。
 
 ## 3.5 失踪的 071 次列车
 

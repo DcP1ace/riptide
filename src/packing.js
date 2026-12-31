@@ -105,7 +105,7 @@ function gearText(it){
  if(it.gear==='key')return '门禁 '+(it.uses??it.maxUses??3)+'/'+(it.maxUses||3)+'次';
  return it.guard?it.r+'级 −'+Math.round(it.guard*100)+'%':it.boost?(save.operator===0?'侦察 +'+it.boost+' m':'冷却 −10%'):it.gear==='body'?it.r+'级 '+Math.ceil(it.dur)+'/'+armorCap(it):it.core?'撤离交付':it.issued?'配发':'ⓒ '+fmt(it.v)
 }
-const dims=z=>z==='safe'?[2,2]:z==='pack'?[5,capacity()/5]:[5,opened?.rows||6];
+const dims=z=>z==='safe'?(typeof hideoutSafeDims==='function'?hideoutSafeDims():[2,2]):z==='pack'?[5,capacity()/5]:[5,opened?.rows||6];
 const listOf=z=>z==='pack'?p.bag:z==='safe'?p.secure:z==='box'?opened?.contents||[]:[p.gear[z]];
 const loc=(x,y,rot=false)=>({x,y,rot:!!rot});
 function overlap(a,aa,b,bb){

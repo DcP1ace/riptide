@@ -225,8 +225,9 @@ for(const e of foes)e.mesh.traverse(o=>o.skeleton?.dispose());
 flameLight.intensity=blastLight.intensity=0;mirrorLast=lastShade=-1;
 prepareParts();practice=test;syncFieldGun(kit,g.fit);mobGroup.clear();activeMixers.length=0;effects.forEach(clearFx);effects=[];fxGroup.clear();bags=[];foes=[];grenades=[];alerts=[];raidRelays=[];raidBomb=null;raidVault=null;nearNode=null;
 if(skillGroup)skillGroup.visible=false;
-let startPen=plannedAmmoTier();
-p={...start,floor:0,pen:startPen,issuedPen:startPen,freeReserve:guns[kit].cap*4,safe:true,y:0,eye:1.62,vy:0,hp:100,armor:g.armor,stamina:100,operator:save.operator,skillAt:-100,skillCooldown:0,burst:0,sideKick:0,lastShot:-2,heals:g.heal+save.meds,nades:2,bag:[],kit,yaw:0,pitch:practice?0:-.093,primary:g,ammo:[g.cap,15],reserve:[guns[kit].cap*4,60],kills:0,eliteKills:0,bossKills:0,vaultsOpened:0,medOrRepairUsed:0,run:false,step:0,bob:0,crouch:false,swap:.34,recoil:0,fovKick:0,boltKick:0,shellClinks:0,tacSprint:0,tacPool:2.8,tacPose:0,tacPending:0,tacFromX:false,lastShiftTap:-9,inspect:0,inspectFlip:false,pumpAt:-9,barrelHeat:0,smokeNext:0,vmPos:0,vmVel:0,vmPitch:0,vmPitchVel:0,vmRoll:0,vmRollVel:0,strafeTilt:0,swayX:0,swayY:0,wasAim:false,mapId:mapIdx,taskId,uplinks:0,bossDown:false,sabotaged:false,skillAnim:null,shieldFlash:0};
+let startPen=plannedAmmoTier(),bonusMed=test?0:(typeof hideoutBonusHeals==='function'?hideoutBonusHeals():0);
+p={...start,floor:0,pen:startPen,issuedPen:startPen,freeReserve:guns[kit].cap*4,safe:true,y:0,eye:1.62,vy:0,hp:100,armor:g.armor,stamina:100,operator:save.operator,skillAt:-100,skillCooldown:0,burst:0,sideKick:0,lastShot:-2,heals:g.heal+save.meds+bonusMed,nades:2,bag:[],kit,yaw:0,pitch:practice?0:-.093,primary:g,ammo:[g.cap,15],reserve:[guns[kit].cap*4,60],kills:0,eliteKills:0,bossKills:0,vaultsOpened:0,medOrRepairUsed:0,run:false,step:0,bob:0,crouch:false,swap:.34,recoil:0,fovKick:0,boltKick:0,shellClinks:0,tacSprint:0,tacPool:2.8,tacPose:0,tacPending:0,tacFromX:false,lastShiftTap:-9,inspect:0,inspectFlip:false,pumpAt:-9,barrelHeat:0,smokeNext:0,vmPos:0,vmVel:0,vmPitch:0,vmPitchVel:0,vmRoll:0,vmRollVel:0,strafeTilt:0,swayX:0,swayY:0,wasAim:false,mapId:mapIdx,taskId,uplinks:0,bossDown:false,sabotaged:false,skillAnim:null,shieldFlash:0};
+if(typeof initRaidTactics==='function')initRaidTactics();
 if(practice){p.x=0;p.z=49;practice.grade=3;p.gear={};p.secure=[];setupTargets()}else initGear();weapon=elapsed=extract=firing=ads=damageTime=hitTime=foot=0;near=nearNode=task=null;scanAt=-100;resetDoors();
 if(!practice){
 for(let s of spawns)newBag(s.x,s.z,0,s.ctype||'supply',s.yaw||0);
@@ -250,7 +251,9 @@ mesh.position.set(bx,0,bz);mobGroup.add(mesh);
 raidBomb={x:bx,z:bz,name:sb.name||'敌方军火点',armed:false,blown:false,timer:0,beep:0,mesh}
 }
 buildRaidVault(mapIdx);
-beginChapter();fieldFocus();
+beginChapter();
+if(typeof initRaidEvents==='function')initRaidEvents(mapIdx);
+fieldFocus();
 if(typeof warmSearchUI==='function')warmSearchUI();
 save.meds=0;save.money-=fee(kit);if(save.money<fee(kit))save.kit=0;persist()}
 $('modal').hidden=$('home').hidden=$('toast').hidden=true;view.hidden=hud.hidden=false;
@@ -275,7 +278,9 @@ if(win){save.wins++;save.money+=bonus;save.best=Math.max(save.best,loot+bonus);d
 else sound(155,.86,.3,'triangle',37);
 save.raids++;save.kills+=p.kills;save.history.unshift({win,gun:guns[p.kit].name,map:getMapMeta(p.mapId).name,task:ct.name,time:timer(elapsed),kills:p.kills,loot:loot+bonus});save.history.length=Math.min(7,save.history.length);
 if(!practice&&typeof recordTraderRaid==='function')recordTraderRaid({win,mapId:p.mapId,kit:p.kit,fitted:!!save.fits[p.kit]?.some(Boolean),kills:p.kills,eliteKills:p.eliteKills||0,bossKills:p.bossKills||0,vaultsOpened:p.vaultsOpened||0,vaults:p.vaultsOpened||0,medOrRepairUsed:p.medOrRepairUsed||0,heals:p.medOrRepairUsed||0,loot,rawLoot:loot,taskId:p.taskId,taskDone:done});
-p.storyResult=closeChapter(win);persist();
+const hideoutHtml=!practice&&typeof onHideoutRaidEnd==='function'?(onHideoutRaidEnd(win)||''):'';
+const trophyHtml=!practice&&typeof recordTrophyRaid==='function'?(recordTrophyRaid(win,kept,{bossKills:p.bossKills||0,kills:p.kills,mapName:getMapMeta(p.mapId).name,hp:p.hp})||''):'';
+p.storyResult=(closeChapter(win)||'')+hideoutHtml+trophyHtml;persist();
 p.foundValue=loot;debrief(win,reason,summary,bonus,ct)}
 function pause(which='pause'){
 if(practice)return quitTrial();
@@ -322,7 +327,8 @@ if(p.armor>=cap-.05){const m='护甲耐久已满 ('+Math.ceil(p.armor)+'/'+cap+'
 const kit=kitItem&&kitItem.gear==='repair'&&(kitItem.pts||0)>0?kitItem:[...p.bag,...p.secure].find(o=>o&&o.gear==='repair'&&(o.pts||0)>0);
 if(!kit){const m='背包中没有可用的护甲维修包';fromUI?feedback(m):notice(m,'#ff866b');return false}
 if(fromUI&&typeof packOpen==='function'&&packOpen())resume();
-task={t:'repair',kit,left:2.4,dur:2.4};
+const rDur=+((!practice&&typeof hideoutHealScale==='function'?hideoutHealScale():1)*2.4).toFixed(2);
+task={t:'repair',kit,left:rDur,dur:rDur};
 p.skillAnim={op:3,t:0,dur:.95,fired:false};
 if(skillGroup){skillGroup.visible=true;skillGadgets.forEach((g,i)=>g.visible=i===3)}
 mechanical(.85,0);sound(1350,.18,.18,'noise',1350,.06);mechanical(.7,.22);
@@ -350,11 +356,13 @@ if(!weapon&&!practice&&p.ammo[0]<w.cap){
 const alt=[1,2,3,4,5].map(k=>((p.pen-1+k)%5)+1).find(r=>r!==p.pen&&ammoReserveFor(r)>0);
 if(alt){switchAmmoTier(alt,false);return}
 }}
-if(t==='heal'){if(!p.heals||p.hp>=100)return notice(p.heals?'生命值已满':'医疗包耗尽');task={t,left:2.4,dur:2.4};sound(850,.6,.2,'noise')}
+if(t==='heal'){if(!p.heals||p.hp>=100)return notice(p.heals?'生命值已满':'医疗包耗尽');const hDur=+((!practice&&typeof hideoutHealScale==='function'?hideoutHealScale():1)*2.4).toFixed(2);task={t,left:hDur,dur:hDur};sound(850,.6,.2,'noise')}
 if(t==='repair')startArmorRepair()
 }
 function toss(){
-if(!p.nades)return notice('手雷耗尽');if(task||p.swap>0)return notice('动作完成后再投掷');
+if(task||p.swap>0||(p.melee||0)>0)return notice('动作完成后再投掷');
+if(typeof tossTactical==='function'&&tossTactical())return;
+if(!p.nades)return notice('手雷耗尽');
 p.inspect=0;p.safe=false;p.nades--;let mesh=ball(fxGroup,0x485032,p.x,p.eye+p.y,p.z,.16,.19,.16),vel=cam.getWorldDirection(new V()).multiplyScalar(17);vel.y+=4.6;
 grenades.push({mesh,vel,life:1.75});sound(3200,.12,.2,'noise')}
 function tickBomb(d){
@@ -398,7 +406,7 @@ if(dz)for(const b of obstacles){
 }
 a.x=nx;a.z=nz;if(a===p&&!practice)followFloor();return Math.hypot(nx-x,nz-z)}
 function fire(){
-if(p.vault||task||firing>0||p.swap>0||p.run||p.slide||p.carry>.16||(p.tacPose||0)>.18)return;
+if(p.vault||(p.melee||0)>0||task||firing>0||p.swap>0||p.run||p.slide||p.carry>.16||(p.tacPose||0)>.18)return;
 p.tap=0;p.inspect=0;p.tacSprint=0;
 let w=activeGun(),muzzle=w.fit?.[1]||0;
 if(!p.ammo[weapon]){
@@ -410,6 +418,7 @@ return}
 p.safe=false;spendRound();p.ammo[weapon]--;firing=60/w.rpm+Math.min(0,firing);gunshot(1,0,null,!!w.quiet);p.recoil=1;
 p.burst=elapsed-p.lastShot>.32?1:Math.min(p.burst+1,12);p.lastShot=elapsed;
 let baseDir=cam.getWorldDirection(new V()),o=cam.position.clone(),spread=(1-ads)*(.009+p.bob*.011)+.0007+(p.burst-1)*(.0014-.001*ads)+(p.y>p.floor?.023:0);spread*=w.disp??1;if(p.crouch)spread*=.68;
+if(typeof tacticalSpreadScale==='function')spread*=tacticalSpreadScale();
 const nPellets=weapon?1:(w.pellets||1),muzOrigin=muzzleShot(w);
 let volley=null;
 if(practice)practice.volley=null;
@@ -511,8 +520,12 @@ if(e.dead>4.5)g.visible=false;
 continue
 }
 g.rotation.x=-Math.min(1.53,e.dead*4.5);g.position.y=Math.min(.19,e.dead*.46);if(e.dead>4)g.visible=false;continue}
-let dis=dist(e,p),sight=dis<(save.difficulty?39:32)*(p.crouch&&!e.aware?.62:1)&&visible(e,p);
+const stunned=(e.stunned||0)>0;
+if(stunned)e.stunned=Math.max(0,e.stunned-d);
+const smoked=typeof smokeBlocksSight==='function'&&smokeBlocksSight(e,p,1.56,p.eye+p.y);
+let dis=dist(e,p),sight=!stunned&&!smoked&&dis<(save.difficulty?39:32)*(p.crouch&&!e.aware?.62:1)&&visible(e,p);
 e.aware-=d;e.wait-=d;e.flinch=Math.max(0,e.flinch-d);e.seen=sight;
+if(stunned)e.fire=Math.max(e.fire,.35);
 if(sight){e.aware=4;e.last={x:p.x,z:p.z};e.fire-=d;
 if(e.fire<=0&&elapsed>3.1&&!(elapsed<15&&p.safe&&dist(p,start)<3.25)){
 e.burst++;e.fire=e.burst%3===0?1.35+Math.random()*.75:.23;
@@ -538,10 +551,11 @@ let ang=Math.atan2(goal.x-e.x,e.z-goal.z);
 e.yaw+=Math.atan2(Math.sin(ang-e.yaw),Math.cos(ang-e.yaw))*Math.min(1,d*9);
 let speed=alert?(sight?(dis>17?1.65:1.02):2.35):.89;
 let heading=sight&&dis<=17?ang+1.57*e.stride:ang;
+if(stunned)speed*=.22;
 if(e.flinch>0)speed*=e.reaction?.leg ? .04 : .14;
 const prevX=e.x,prevZ=e.z;
 let moved=move(e,Math.sin(heading)*speed*d,-Math.cos(heading)*speed*d);
-if(!e.flinch&&moved<d*.12){e.wait=0;if(alert)move(e,Math.cos(heading)*1.4*d,Math.sin(heading)*1.4*d)}
+if(!e.flinch&&!stunned&&moved<d*.12){e.wait=0;if(alert)move(e,Math.cos(heading)*1.4*d,Math.sin(heading)*1.4*d)}
 e.strideX=(e.x-prevX)/d;e.strideZ=(e.z-prevZ)/d;
 if(e.pushX||e.pushZ){
  const k=1-Math.exp(-22*d);
@@ -551,11 +565,11 @@ if(e.pushX||e.pushZ){
 e.walk+=moved*5;
 if(e.mixer){
 g.position.set(e.x,0,e.z);g.rotation.y=-e.yaw;
-let targetAnim=e.flinch>.09&&e.actions?.Flinch?'Flinch':sight&&(moved<d*.55||e.fire<.32)&&e.actions?.Aim?'Aim':moved>d*1.7&&e.actions?.Run?'Run':moved>d*.14&&e.actions?.Walk?'Walk':'Idle';
+let targetAnim=(stunned||e.flinch>.09)&&e.actions?.Flinch?'Flinch':sight&&(moved<d*.55||e.fire<.32)&&e.actions?.Aim?'Aim':moved>d*1.7&&e.actions?.Run?'Run':moved>d*.14&&e.actions?.Walk?'Walk':'Idle';
 let animRate=targetAnim==='Walk'?clamp(speed/1.05,.78,1.45):targetAnim==='Run'?clamp(speed/2.2,.85,1.35):1;
 // Visibility only throttles skeleton evaluation, never aim, movement or damage.
 e.poseTime=(e.poseTime||0)+d;
-const cadence=(e.flinch>0||e.reaction) ? 0 : !g.visible ? .12 : dis>30 ? .05 : dis>16 ? .024 : 0;
+const cadence=(stunned||e.flinch>0||e.reaction) ? 0 : !g.visible ? .12 : dis>30 ? .05 : dis>16 ? .024 : 0;
 if(e.poseTime>=cadence){
  if(typeof clearReaction==='function')clearReaction(e);
  setEnemyAnim(e,targetAnim,targetAnim==='Flinch'?.033:.16,animRate);
@@ -670,10 +684,11 @@ let adsZ=weapon?-.29:u.has3DReticle&&w.fit?.[0]===1?clamp(-(u.opticZ??-.08)-.285
 const cycleTime=(elapsed-p.lastShot-(p.returnDelay||0))/.081;
 const counter=cycleTime>0&&cycleTime<1&&!p.swap?
  Math.sin(cycleTime*Math.PI)**2*(p.returnForce||0)*motion*(1-.68*ads):0;
-let bobK=swayStab*mix(1,.08,ads)*motion;
+const breathK=p.holdingBreath?.16:1;
+let bobK=swayStab*mix(1,.08,ads)*motion*breathK;
 weaponGroup.position.set(
 mix(.225,adsX,ads)+skCant*.16+rlX+inX-run*.038+tac*.052+tacSwing*.028+Math.sin(p.step)*p.bob*(.018+run*.014)*bobK+(p.swayX||0)*(1-ads*.86),
-mix(-.23,adsY,ads)-skDrop+rlY+inY+tac*.078-tacBounce*.034+Math.cos(p.step*2)*p.bob*.018*bobK+Math.sin(elapsed*1.9)*.003*swayStab*motion*(1-ads*.88)+(p.swayY||0)*(1-ads*.86)-dip*(isReload?.055:.245)-p.swap*.75-run*.065*(1-tac*.7)-slide*.032-motion*(landing*.052+p.vy*.004)*(1-ads*.86),
+mix(-.23,adsY,ads)-skDrop+rlY+inY+tac*.078-tacBounce*.034+Math.cos(p.step*2)*p.bob*.018*bobK+Math.sin(elapsed*1.9)*.003*swayStab*breathK*motion*(1-ads*.88)+(p.swayY||0)*(1-ads*.86)-dip*(isReload?.055:.245)-p.swap*.75-run*.065*(1-tac*.7)-slide*.032-motion*(landing*.052+p.vy*.004)*(1-ads*.86),
 mix(-.425,adsZ,ads)-counter*.019+rlZ+inZ+tac*.036+(p.recoil*([.055,.04,.078,.05,.088,.062][index]||.06)+(p.vmPos||0)*.38)*(1-.38*ads)
 );
 weaponGroup.scale.setScalar(.31);weaponGroup.position.multiplyScalar(.31);
@@ -684,6 +699,7 @@ weaponGroup.rotation.set(
 .035*(1-ads)+rlRoll+inRoll+dip*.42+skCant*1.02+run*.20*(1-tac*.6)-tac*.26+slide*.25+p.sideKick*p.recoil*(w.fit?.[1]===2?1.8:2.8)-(p.strafeTilt||0)+(p.vmRoll||0)*(1-ads*.65)
 );
 curModel.userData.flare.visible=false;cycleWeapon(curModel);
+if(typeof applyTacticalCamera==='function')applyTacticalCamera();
 }
 function tick(d){
 if(dist(p,start)>3.25)p.safe=false;elapsed+=d;tickAbility(d);if(!practice&&elapsed>=480)return finish(false,'撤离窗口已关闭');
@@ -724,7 +740,7 @@ if(task?.t==='reload'){
   p.vmPos=Math.max(-.03,(p.vmPos||0)-.016);p.vmPitchVel=(p.vmPitchVel||0)-.36
  }
 }
-if(task?.t==='repair'&&!task.mid&&task.left<1.2){task.mid=true;mechanical(.78);sound(980,.12,.14,'triangle',1420);p.skillAnim={op:3,t:.16,dur:.92,fired:false};if(skillGroup){skillGroup.visible=true;skillGadgets.forEach((g,i)=>g.visible=i===3)}}
+if(task?.t==='repair'&&!task.mid&&task.left<task.dur*.5){task.mid=true;mechanical(.78);sound(980,.12,.14,'triangle',1420);p.skillAnim={op:3,t:.16,dur:.92,fired:false};if(skillGroup){skillGroup.visible=true;skillGadgets.forEach((g,i)=>g.visible=i===3)}}
 if(task?.t==='vault'&&(!canSwipe(task.node)||(!p.bag.includes(task.card)&&!p.secure.includes(task.card)))){task=null;notice('开锁中断 · 请携带钥匙靠近门禁')}
 if(task?.t==='terminal'&&(dist(p,task.node)>2.65||!visible(p,task.node,p.eye+p.y,1.51))){
  task=null;notice('已离开终端 · 操作中断','#ffb85e')
@@ -811,11 +827,12 @@ if(raidVault.doorMesh)raidVault.doorMesh.position.x=-1.56*(1-Math.pow(1-raidVaul
 if(task||p.swap>0)p.tap=0;
 motionTick(d);
 turnPlayer((held.has('ArrowRight')-held.has('ArrowLeft'))*d*1.9,(held.has('ArrowUp')-held.has('ArrowDown'))*d);
+if(typeof tickTactics==='function')tickTactics(d);
 cameraTick(d);
 if(shoot||p.tap>0)fire();else firing=Math.max(0,firing);
 p.tap=Math.max(0,p.tap-d);
 tickBomb(d);if(mode==='end')return;ai(d);if(mode==='end')return;tickFX(d);
-if(!practice){tickShutters(d);tickRooms(d);sectorCheck();if(mode==='play'){fieldFocus();p.canVault=!!vaultRoute()}if(p.pin?.target?.used)p.pin=null}
+if(!practice){if(typeof tickRaidEvents==='function')tickRaidEvents(d);if(mode==='end')return;tickShutters(d);tickRooms(d);sectorCheck();if(mode==='play'){fieldFocus();p.canVault=!!vaultRoute()}if(p.pin?.target?.used)p.pin=null}
 checkEvac(d)
 }
 function frame(now){
@@ -843,7 +860,8 @@ if(k==='Space')p.jumpBuffer=.105;
 if(k==='KeyC'||k==='ControlLeft'||k==='ControlRight')beginSlide();
 if(k==='KeyI')startWeaponInspect();
 if(k==='KeyL'){p.lamp=!p.lamp;mechanical(.21);mirrorLast=-1}
-if(practice){if(["KeyT","KeyY","KeyX"].includes(k))resetRangeArmor(k);if(k==="KeyB")swapTrial();if(k==="Tab"||k==="Escape"||k==="KeyP")quitTrial();if(k==="KeyR")action("reload");return}
+if(practice){if(["KeyT","KeyY","KeyX"].includes(k))resetRangeArmor(k);if(k==="KeyB")swapTrial();if(k==="Tab"||k==="Escape"||k==="KeyP")quitTrial();if(k==="KeyR")action("reload");if(["KeyJ","Digit3","KeyK"].includes(k)&&typeof tacticsKeyDown==="function")tacticsKeyDown(k);return}
+if(typeof tacticsKeyDown==='function'&&tacticsKeyDown(k))return;
 if(k==='KeyX')engageTacSprint(true);
 if(k==='KeyP'||k==='Escape')pause();
 if(k==='Tab')pause('bag');if(k==='KeyM')pause('map');
@@ -856,6 +874,7 @@ if(p.vault)return;
 fieldFocus();
 if(nearNode){
 if(task)return notice('请先完成当前动作');
+if(typeof interactRaidEvent==='function'&&interactRaidEvent(nearNode))return;
 if(nearNode.kind==='blinds')return toggleBlinds(nearNode.node.room);
 if(nearNode.kind==='terminal'){
  p.safe=false;

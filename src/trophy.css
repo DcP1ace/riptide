@@ -1,0 +1,124 @@
+.camoBar{display:flex;align-items:center;gap:.45rem;margin:-.25rem 0 .62rem;padding:.32rem .55rem;background:#08141cb8;border:var(--border);flex-wrap:wrap}
+.camoTrack{display:flex;align-items:center;gap:.36rem;flex:1;min-width:0;flex-wrap:wrap}
+.camoChip{display:flex;align-items:center;gap:.38rem;padding:.24rem .5rem;border:1px solid #8eb8cc2e;background:#0d1c25cc;min-width:0;text-align:left}
+.camoChip:hover{border-color:var(--o);background:#ff803e14}
+.camoChip.activeCamo{border-color:#65ffcc99;background:#65ffcc14;box-shadow:inset 0 -2px var(--g)}
+.camoChip.lockedCamo{opacity:.82}
+.camoSwatch{width:1.18rem;height:1.18rem;border-radius:2px;border:1px solid #ffffff45;box-shadow:inset 0 0 0 1px #0006;flex-shrink:0}
+.camoCopy{display:flex;flex-direction:column;line-height:1.12;min-width:0}
+.camoCopy b{font-size:.76rem;color:#eef6fb;white-space:nowrap}
+.camoCopy small{font:600 .66rem Consolas,"Microsoft YaHei";color:#95b0be;white-space:nowrap}
+.camoChip.activeCamo .camoCopy small{color:var(--g)}
+.camoVaultLink{margin-left:auto;padding:.26rem .58rem;font:700 .74rem Consolas,"Microsoft YaHei";color:#ffd275;border:1px solid #ffd27545;background:#ffd27512;white-space:nowrap}
+.camoVaultLink:hover{border-color:#ffd275;background:#ffd27524;color:#fff}
+
+.dialog:has(.trophyTabs){width:min(95vw,76rem);padding:1.35rem 1.75rem;background:linear-gradient(145deg,#172832,#081218 76%)}
+.dialog:has(.trophyTabs)>h2{margin:.3rem 0 .85rem}
+.dialog:has(.trophyTabs) .actions{margin-top:1rem;flex-wrap:wrap;gap:.6rem}
+.trophyTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65rem;margin-bottom:.9rem}
+.trophyTabs button{display:flex;flex-direction:column;gap:.16rem;padding:.62rem .85rem;border:var(--border);background:#09151d;text-align:left;min-width:0}
+.trophyTabs button small{font:700 .69rem Consolas,monospace;letter-spacing:.09em;color:#8aa6b5}
+.trophyTabs button b{font-size:.98rem;color:#eef6fa;display:flex;align-items:center;justify-content:space-between;gap:.4rem;width:100%}
+.trophyTabs button span{font:700 .8rem Consolas,"Microsoft YaHei";color:#9bb6c4}
+.trophyTabs button em{font-style:normal;color:var(--g)}
+.trophyTabs button:hover,.trophyTabs button.on{border-color:var(--o);background:#132631;box-shadow:inset 0 -2px var(--o)}
+.trophyTabs button.on small{color:var(--o)}
+
+.trophyStats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.55rem;margin-bottom:.8rem}
+.trophyStats>div{padding:.55rem .78rem;background:#071219c8;border:var(--border)}
+.trophyStats small{display:block;font-size:.74rem;color:#8faab8}
+.trophyStats b{display:block;margin-top:.16rem;font:700 1.12rem Consolas,"Microsoft YaHei";color:#f3f9fc}
+.trophyStats b.hot{color:#ff6670}
+.trophyStats b.mint{color:#ffd26a}
+
+.vaultSpotlight{display:grid;grid-template-columns:13.5rem 1fr;gap:1.1rem;padding:.85rem 1.05rem;margin-bottom:.85rem;border:1px solid color-mix(in srgb,var(--tint) 52%,#16252e);border-left:3px solid var(--tint);background:radial-gradient(circle at 14% 50%,color-mix(in srgb,var(--tint) 22%,transparent),transparent 52%),linear-gradient(125deg,#112029,#081218 78%);align-items:center}
+.vaultSpotlightArt{height:8.6rem;display:grid;place-items:center;background:radial-gradient(ellipse,color-mix(in srgb,var(--tint) 24%,#0b161d),#060e13 80%);border:var(--border);position:relative;overflow:hidden}
+.vaultSpotlightArt>.itemArt,.vaultSpotlightArt>.renderArt,.vaultSpotlightArt>img{width:82%;height:80%;max-width:84%;max-height:84%;object-fit:contain;margin:0}
+.vaultSpotlight.isLocked .vaultSpotlightArt>.itemArt,.vaultSpotlight.isLocked .vaultSpotlightArt>.renderArt,.vaultSpotlight.isLocked .vaultSpotlightArt>img{filter:brightness(0) invert(.16) drop-shadow(0 0 6px var(--tint));opacity:.75}
+.vaultBadge{font:700 .73rem Consolas,"Microsoft YaHei";color:var(--tint);letter-spacing:.08em}
+.vaultSpotlightInfo h3{margin:.2rem 0 .28rem;font-size:1.32rem;color:#fff}
+.vaultSpotlightInfo p{font-size:.84rem;color:#b8cbd5;margin:0 0 .55rem}
+.vaultSpotlightInfo p b{color:#eef7fb}
+.vaultMetrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.45rem}
+.vaultMetrics>div{padding:.38rem .55rem;background:#061016b8;border:1px solid #a8d4eb1f}
+.vaultMetrics small{display:block;font-size:.7rem;color:#8aa4b2}
+.vaultMetrics b{font:700 .86rem Consolas,"Microsoft YaHei";color:#f4f9fc}
+.vaultSpotBtns{margin-top:.58rem;display:flex;gap:.5rem}
+.vaultSpotBtns .primary{min-height:2.35rem;padding:0 1.1rem;font-size:.84rem}
+
+.vaultGrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.58rem;max-height:34vh;overflow:auto;scrollbar-width:thin}
+.vaultCard{display:flex;flex-direction:column;align-items:center;padding:.52rem .55rem;border:1px solid color-mix(in srgb,var(--tint) 42%,#15222a);border-bottom:2px solid var(--tint);background:linear-gradient(160deg,color-mix(in srgb,var(--tint) 18%,#0f1b22),#091218 80%);text-align:center;min-width:0;position:relative}
+.vaultCard:hover,.vaultCard.chosenCard{border-color:var(--tint);box-shadow:inset 0 0 0 1px var(--tint),inset 0 0 1.4rem color-mix(in srgb,var(--tint) 20%,transparent)}
+.vaultCardTop{width:100%;display:flex;justify-content:space-between;align-items:center;font:700 .69rem Consolas,"Microsoft YaHei";color:var(--tint)}
+.vaultCardTop em{font-style:normal;color:#dcebf2}
+.vaultCard.unlocked .vaultCardTop em{color:var(--g)}
+.vaultArtWrap{width:100%;height:4.5rem;display:grid;place-items:center;margin:.25rem 0;overflow:hidden;position:relative}
+.vaultArtWrap>.itemArt,.vaultArtWrap>.renderArt,.vaultArtWrap>img{width:80%;height:84%;max-width:84%;max-height:84%;object-fit:contain;margin:0}
+.vaultCard.locked{opacity:.76;border-color:#536b7855;border-bottom-color:color-mix(in srgb,var(--tint) 45%,#24343d)}
+.vaultCard.locked .vaultArtWrap>.itemArt,.vaultCard.locked .vaultArtWrap>.renderArt,.vaultCard.locked .vaultArtWrap>img{filter:brightness(0) invert(.17) drop-shadow(0 0 4px color-mix(in srgb,var(--tint) 55%,transparent))}
+.vaultCard strong{font-size:.89rem;color:#f1f7fb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.vaultCard small{font-size:.71rem;color:#9ab2bf;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;margin-top:.14rem}
+
+.trophyBanner{display:flex;align-items:center;justify-content:space-between;gap:.8rem;padding:.62rem .9rem;margin-bottom:.75rem;background:#08141cd4;border:var(--border);border-left:3px solid var(--o);flex-wrap:wrap}
+.trophyBanner b{display:block;font-size:.98rem;color:#fff}
+.trophyBanner span{font-size:.81rem;color:#a8beca}
+.trophyBanner .primary{min-height:2.5rem;padding:0 1.15rem;font-size:.86rem}
+
+.medalGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.6rem;max-height:52vh;overflow:auto;scrollbar-width:thin}
+.medalCard{display:flex;flex-direction:column;gap:.42rem;padding:.68rem .78rem;background:#09151de0;border:var(--border);border-top:2px solid #496270;min-width:0}
+.medalCard.isReady{border-color:#ffcb6088;border-top-color:#ffcb60;background:linear-gradient(160deg,#262015cc,#0a151d 75%)}
+.medalCard.isClaimed{border-top-color:var(--g);background:linear-gradient(160deg,#0f2625cc,#08131a 78%)}
+.medalHead{display:flex;align-items:center;gap:.5rem}
+.medalIcon{width:2rem;height:2rem;display:grid;place-items:center;background:#132632;border:1px solid #8cc8e636;color:#ffd26a;font-size:1.05rem;flex-shrink:0}
+.medalCard.isClaimed .medalIcon{color:var(--g);border-color:#65ffcc55}
+.medalHead small{display:block;font:700 .66rem Consolas,monospace;color:#89a4b3;letter-spacing:.08em}
+.medalHead b{font-size:.92rem;color:#f3f9fc}
+.medalHead em{margin-left:auto;font:700 .84rem Consolas,"Microsoft YaHei";color:#ffcb70;font-style:normal;white-space:nowrap}
+.medalCard p{font-size:.79rem;line-height:1.42;color:#b4c7d2;margin:0;flex:1}
+.medalProg{display:grid;gap:.24rem}
+.medalProg span{font:700 .72rem Consolas,"Microsoft YaHei";color:#9cb5c2}
+.medalCard.isClaimed .medalProg span{color:var(--g)}
+.medalBar{height:5px;background:#1d303a;overflow:hidden}
+.medalBar i{display:block;height:100%;background:linear-gradient(90deg,var(--o),var(--g))}
+.medalClaimBtn{width:100%;min-height:2.2rem;padding:.36rem .5rem;font-size:.81rem;text-align:center}
+
+.arsenalCamoGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.68rem;max-height:52vh;overflow:auto;scrollbar-width:thin}
+.arsenalCamoCard{display:flex;flex-direction:column;gap:.48rem;padding:.72rem .85rem;background:#09151de6;border:var(--border);min-width:0}
+.arsenalCamoHead{display:flex;justify-content:space-between;align-items:baseline;gap:.4rem}
+.arsenalCamoHead b{font:700 1.04rem Consolas,"Microsoft YaHei";color:#fff}
+.arsenalCamoHead small{margin-left:.4rem;font-size:.76rem;color:#8faab8}
+.arsenalCamoHead em{font:700 .78rem "Microsoft YaHei";font-style:normal}
+.arsenalSvg{height:4.3rem;display:grid;place-items:center;background:radial-gradient(ellipse,#1d334080,#060f15 80%);border:1px solid #9ecae01c;padding:.3rem;overflow:hidden}
+.arsenalSvg>svg,.arsenalSvg>.itemArt,.arsenalSvg>.renderArt,.arsenalSvg>img{width:88%;height:88%;max-width:88%;max-height:88%;object-fit:contain;margin:0}
+.miniCamoRow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.28rem}
+.miniCamoBtn{display:flex;flex-direction:column;align-items:center;gap:.16rem;padding:.24rem .12rem;border:1px solid #90b8cc29;background:#0d1c25;min-width:0}
+.miniCamoBtn i{width:1.15rem;height:.78rem;border-radius:2px;border:1px solid #ffffff40}
+.miniCamoBtn span{font-size:.66rem;color:#b8cbd5;white-space:nowrap}
+.miniCamoBtn:hover,.miniCamoBtn.on{border-color:var(--g);background:#65ffcc17}
+.miniCamoBtn.on span{color:var(--g);font-weight:700}
+.miniCamoBtn.locked{opacity:.68}
+.arsenalFoot{display:flex;align-items:center;justify-content:space-between;gap:.45rem;margin-top:auto;padding-top:.32rem;border-top:1px solid #bde6ff14}
+.arsenalFoot span{font-size:.73rem;color:#93aebc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.arsenalFoot button{padding:.3rem .58rem;font-size:.76rem;white-space:nowrap}
+
+@media(max-width:980px){
+ .vaultGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .medalGrid,.arsenalCamoGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .vaultSpotlight{grid-template-columns:10rem 1fr}
+ .vaultMetrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:680px){
+ .dialog:has(.trophyTabs){padding:.95rem}
+ .trophyTabs{grid-template-columns:1fr;gap:.4rem}
+ .trophyStats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .vaultSpotlight{grid-template-columns:1fr;gap:.65rem}
+ .vaultSpotlightArt{height:6.6rem}
+ .vaultGrid{grid-template-columns:repeat(2,minmax(0,1fr));max-height:38vh}
+ .medalGrid,.arsenalCamoGrid{grid-template-columns:1fr;max-height:50vh}
+ .camoBar{padding:.3rem .4rem;gap:.32rem}
+ .camoTrack{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;flex:none}
+ .camoChip{padding:.22rem .32rem}
+ .camoCopy b{font-size:.7rem}
+ .camoCopy small{font-size:.61rem}
+ .camoVaultLink{width:100%;text-align:center;margin-left:0}
+}
