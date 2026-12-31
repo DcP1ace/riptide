@@ -199,7 +199,10 @@ function modelFacility(r,{B,R,H,dark,edge,trim,tint,X,gate}){
    B(edge,s*5.27,roof+.317,0,.36,.653,8.41)
   }
   // Stagger seams and flatten the contact faces between sandbags.
-  for(let row=0;row<2;row++)for(let i=-4;i<=4;i++){
+  if(glbBank.scenery){
+   for(let row=0;row<2;row++)for(let j=-1;j<=1;j++)
+    scenery('SackRow',X(j*3.064+row*.22),roof+.315*row,r.z+4.078,row?.027:0,1.023,1,1)
+  }else for(let row=0;row<2;row++)for(let i=-4;i<=4;i++){
    const a=i*1.032+(row?.207:-.207),y=roof+.152+.311*row;
    const sack=ball(world,i%3?0x918365:0xa99b79,X(a),y,z+4.088,1.23,.385,.879);
    sack.rotation.y=.067*Math.sin(3*i+row);

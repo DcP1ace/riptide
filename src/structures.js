@@ -93,8 +93,23 @@ function truckKit(x,z){
 }
 const shaftGeo=new T.CylinderGeometry(.9,6.6,15.1,24,1,true);sharedGeoms.add(shaftGeo);
 const shaftMaterial=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,
- vertexShader:'varying vec2 st;void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
- fragmentShader:'varying vec2 st;void main(){gl_FragColor=vec4(.49,.77,1.,.012+.097*pow(st.y,3.));}'});
+ uniforms:{dust:climate.erosion,clockSec:climate.clockSec},
+ vertexShader:`varying vec3 spotWS,beamNormal;varying float height;
+ void main(){
+  height=uv.y;spotWS=(modelMatrix*vec4(position,1.)).xyz;
+  beamNormal=mat3(modelMatrix)*normal;
+  gl_Position=projectionMatrix*viewMatrix*vec4(spotWS,1.);
+ }`,
+ fragmentShader:`uniform sampler2D dust;uniform float clockSec;
+ varying vec3 spotWS,beamNormal;varying float height;
+ void main(){
+  vec3 eye=cameraPosition-spotWS;
+  float edge=abs(dot(normalize(eye),normalize(beamNormal)));
+  float mist=texture2D(dust,spotWS.xy*.039+spotWS.z*.021+vec2(.008,-.004)*clockSec).r;
+  float volume=smoothstep(0.,.73,edge)*smoothstep(.0,.15,height)*smoothstep(.35,3.,length(eye));
+  float light=(.019+.125*pow(height,3.))*volume*(.55+.91*mist);
+  gl_FragColor=vec4(.55,.78,1.,light);
+ }`});
 function nightBeam(x,z){
  const o=new T.Mesh(shaftGeo,shaftMaterial);o.position.set(x,7.6,z);world.add(o);
  lampGlow(x,15.15,z,16,0xa3dfff,1.25);

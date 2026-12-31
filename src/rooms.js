@@ -122,6 +122,7 @@ function buildRooms(map,site=-1){
   r.console.room=r;
   furnishRoom(r,{B,R,wall,sign,H:r.deck?r.deck+3.29:H,dark,edge,trim,tint,ink});
   facilityFinish(r,{B,R,H,dark,edge,trim,tint,X,gate});
+  frontage(r,H,gate);
   modelFacility(r,{B,R,H,dark,edge,trim,tint,X,gate});
   planFittings(r,{B,wall,X,tint,dark,edge,trim,sign,ink});
  }

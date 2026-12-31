@@ -1,5 +1,5 @@
 // Zero-dependency glTF 2.0 binary (.glb) loader, PBR texture decoder, SkeletonUtils.clone & custom GLB importer.
-const glbBank={weapons:null,characters:null,customGuns:{},customParts:{},customChars:{},ready:false};
+const glbBank={weapons:null,characters:null,scenery:null,customGuns:{},customParts:{},customChars:{},ready:false};
 let glbRefreshTimer=null;
 function syncCustomCharAction(cc,want){
  if(!cc?.mixer||!cc.actions)return;
@@ -548,6 +548,7 @@ function bootGLBAssets(){
   if(typeof window!=='undefined'&&window.__GLB_EMBED__){
    if(window.__GLB_EMBED__.weapons&&!glbBank.weapons)glbBank.weapons=parseGLB(b64ToArrayBuffer(window.__GLB_EMBED__.weapons));
    if(window.__GLB_EMBED__.characters&&!glbBank.characters)glbBank.characters=parseGLB(b64ToArrayBuffer(window.__GLB_EMBED__.characters));
+   if(window.__GLB_EMBED__.scenery&&!glbBank.scenery)glbBank.scenery=parseGLB(b64ToArrayBuffer(window.__GLB_EMBED__.scenery));
    glbBank.ready=!!(glbBank.weapons||glbBank.characters)
   }
  }catch(e){console.warn('Embedded GLB init skipped:',e)}

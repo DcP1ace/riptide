@@ -36,12 +36,10 @@ if(z<68)for(let j of [-1.5,1.5]){
 let a=new V(x+j,17,z);for(let i=1;i<=9;i++){let b=new V(x+j,17-3.4*Math.sin(Math.PI*i/9),z+46*i/9);beam(world,a,b,.055,0x30383b);a=b}}}
 for(let i=0;i<36;i++){
 let x=k*(98+rand()*32),z=rand()*240-120,h=4+rand()*12;
-rod(world,0x45483e,x,h*.47,z,.4,h,.4);
-for(let j=0;j<3;j++)piece(world,'cone',j===0?0x28483f:0x3d5951,x,h*(.56+j*.24),z,h*(.58-j*.1),h*.73,h*(.58-j*.1),0,rand()*3)}
+plantPine(x,z,h);for(let j=0;j<3;j++)rand()}
 }
 for(let i=0;i<84;i++){let x=rand()*210-105,z=-102-rand()*20,h=4+rand()*11;
-rod(world,0x46534b,x,h*.46,z,.3,h,.3);
-piece(world,'cone',0x28423c,x,h*.78,z,h*.56,h,h*.56)}
+plantPine(x,z,h)}
 for(let j of [-68,-24,24,68]){
 let h=24+rand()*13;
 rod(world,0x77838a,j,h/2,-124,2.55,h,2.55);
@@ -63,8 +61,7 @@ if(idx===1){
 for(let [fx,fz,h] of [[-58,-116,38],[10,-122,43],[64,-114,36],[106,-28,34],[-106,24,32]]){
 rod(world,0x6d5f58,fx,h/2,fz,2.1,h,2.1);
 for(let y=h-3;y>8;y-=6)rod(world,rust,fx,y,fz,2.45,1.2,2.45);
-piece(world,'cone',bmat(0xff9638),fx,h+2.2,fz,2.6,4.6,2.6);
-ball(world,bmat(0xffe08c),fx,h+1.1,fz,1.3,2.1,1.3)}
+stackFlare(fx,h,fz)}
 for(let k of [-1,1])for(let z=-80;z<=80;z+=20){
 rod(world,steel,k*89.5,5.5,z,.24,11,.24);cube(world,0xffcf8b,k*89,10.8,z,2.2,.38,.52)}
 cones([[-10,68],[10,68],[-24,28],[22,26],[-18,-18],[18,-16],[-46,8],[46,-6],[12,-66],[-52,36]]);
@@ -82,7 +79,7 @@ lampGlow(x,6.85,z+.34,3.5,x*z>0?0x4dffb5:0xff4622,.97);cube(world,0x1d2730,x,6.8
 cube(world,bmat(x*z>0?0x4dffb5:0xff5542),x,6.85,z+.22,.24,.24,.08)}}
 for(let k of [-1,1])for(let i=0;i<28;i++){
 let x=k*(98+rand()*32),z=rand()*230-115,h=5+rand()*12;
-rod(world,0x27323d,x,h*.46,z,.36,h,.36);piece(world,'cone',0x1b2d34,x,h*.78,z,h*.54,h*.85,h*.54)}
+plantPine(x,z,h)}
 cones([[-10,68],[10,68],[-20,30],[20,26],[-38,10],[38,10],[-20,-28],[20,-28],[-10,-62],[36,-58]]);
 drums([[-18,54],[18,54],[-38,38],[38,40],[-38,-14],[38,-18],[-10,-46],[10,-48]],0x354d63,0x7d4c38);
 scatter([0x313d4a,0x5a6875,0x232d38,0x7c8894],560);

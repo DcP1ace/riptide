@@ -350,14 +350,28 @@ function tankerTruck(x,z,rot=false){
 let w=rot?8.4:3.2,d=rot?3.2:8.4;
 block(x,z,w,d,2.95,0x464e4c).visible=false;
 let g=group(world,x,0,z);g.rotation.y=rot?Math.PI/2:0;
-cube(g,0x2f373a,0,.72,0,3,8.1,.45);
+cube(g,0x2f373a,0,.72,0,3,.45,8.1);
 rod(g,0xd4cfc2,0,1.95,-1.15,2.75,5.3,2.55,Math.PI/2);
 rod(g,rust,0,1.95,-1.15,2.81,.75,2.61,Math.PI/2);
 cube(g,yellow,0,3.3,-1.15,.9,.14,4.6);
-cube(g,0x8c422c,0,1.85,2.65,2.85,1.9,2.1);cube(g,0x21323d,0,2.15,3.72,2.55,.82,.08);
+const cabin=scenery('HaulerCab',x+(rot?2.65:0),0,z+(rot?0:2.65),g.rotation.y);
+if(!cabin){cube(g,0x8c422c,0,1.85,2.65,2.85,1.9,2.1);cube(g,0x21323d,0,2.15,3.72,2.55,.82,.08)}
+for(let q of [-3.27,.97]){
+ rod(g,steel,0,1.95,q,2.81,.108,2.62,Math.PI/2);
+ for(let s of [-1,1])cube(g,steel,s*1.05,1.27,q,.14,.8,.14)
+}
 for(let s of [-1,1]){
-for(let a of [-3.1,-1.7,1.2,2.9])rod(g,0x1d2326,s*1.52,.58,a,1.14,.42,1.14,0,0,1.57);
-cube(g,0xffcf8b,s*1.08,1.08,3.73,.46,.24,.09)}}
+ cube(g,steel,s*.54,3.68,-1.15,.05,.05,4.39);
+ for(let a of [-3.23,-1.15,.93])rod(g,steel,s*.54,3.46,a,.06,.51,.06)
+}
+for(let s of [-1,1]){
+for(let a of [-3.1,-1.7,1.2,2.9]){
+ rod(g,0x1d2326,s*1.44,.58,a,1.14,.42,1.14,0,0,1.57);
+ rod(g,steel,s*1.659,.58,a,.721,.051,.721,0,0,1.57);
+ rod(g,0x282b2d,s*1.683,.58,a,.514,.06,.514,0,0,1.57);
+ rod(g,0x778182,s*1.716,.58,a,.267,.062,.267,0,0,1.57)
+}
+if(!cabin)cube(g,0xffcf8b,s*1.08,1.08,3.73,.46,.24,.09)}}
 function pipeBridge(x1,z1,x2,z2,y=5.2){
 let dx=x2-x1,dz=z2-z1,len=Math.hypot(dx,dz),ang=Math.atan2(dx,dz),g=group(world,(x1+x2)/2,y,(z1+z2)/2);
 g.rotation.y=ang;
@@ -613,14 +627,14 @@ const u=sky.material.uniforms;
 u.uHorizon.value.set(...sc.hor);u.uZenith.value.set(...sc.zen);u.uCloud.value.set(...sc.cld);
 u.uSunCol.value.set(...sc.sun);u.uSunDir.value.set(...sc.dir).normalize()}
 if(world){
-fieldDoors.length=0;
+fieldDoors.length=0;kitPlacements.clear();
 // The turntable uses the same meshes as a raid. Keep its map cache separate.
 if(site>=0){
- buildRooms(idx,site);inspectionQuay(raidRooms[0]);batch(world,true);installRooms();setWeather(idx);
+ buildRooms(idx,site);inspectionQuay(raidRooms[0]);batch(world,true);attachScenery();installRooms();setWeather(idx);
  scene.fog.density=Math.max(scene.fog.density,.0165);return m
 }
 [buildFoghaven,buildRefinery,buildRailyard,buildAtoll][idx]();
-exitRings();dressing(idx);checkpoint(idx);roadworks(idx);buildRooms(idx);batch(world,true);batchYardProps();installShutters();installRooms();setWeather(idx)}
+exitRings();dressing(idx);checkpoint(idx);roadworks(idx);buildRooms(idx);batch(world,true);attachScenery();batchYardProps();installShutters();installRooms();setWeather(idx)}
 return m}
 
 function initWorld(){
@@ -629,7 +643,7 @@ scene=new T.Scene();scene.fog=new T.FogExp2(0xa3b7c2,.0093);scene.background=new
 cam=new T.PerspectiveCamera(76,1,.035,580);scene.add(cam);mountFieldLight();cam.rotation.order='YXZ';resize();
 hemi=new T.HemisphereLight(0xe4f4ff,0xaca18c,1.08);scene.add(hemi);
 light=new T.DirectionalLight(0xffe4be,1.76);light.position.set(-46,69,25);light.castShadow=true;
-Object.assign(light.shadow.camera,{left:-126,right:126,top:126,bottom:-126,near:.5,far:270});light.shadow.mapSize.set(2048,2048);light.shadow.normalBias=.028;light.shadow.bias=-.00022;scene.add(light);
+Object.assign(light.shadow.camera,{left:-126,right:126,top:126,bottom:-126,near:.5,far:270});light.shadow.mapSize.set(2048,2048);light.shadow.normalBias=.019;light.shadow.bias=-.00012;scene.add(light,light.target);
 world=group(scene);fxGroup=group(scene);mobGroup=group(scene);weaponGroup=group(cam);
 surface=gritty('#efefef',256);
 shadowMat=new T.MeshBasicMaterial({map:tex(128,128,c=>{let a=c.createRadialGradient(64,64,0,64,64,64);a.addColorStop(0,'#000b');a.addColorStop(.48,'#0006');a.addColorStop(1,'#0000');c.fillStyle=a;c.fillRect(0,0,128,128)}),transparent:true,depthWrite:false});
@@ -644,7 +658,41 @@ vertexShader:'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix
 fragmentShader:`varying vec3 p;uniform float cloudTime;uniform vec3 uHorizon,uZenith,uCloud,uSunCol,uSunDir;
 float hash(vec2 a){return fract(sin(dot(a,vec2(32.7,71.3)))*4189.37);}
 float n(vec2 a){vec2 i=floor(a),f=fract(a);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);}
-void main(){vec3 d=normalize(p);float h=max(.01,d.y);vec2 u=d.xz/(h+.07)*2.3+vec2(.015,.006)*cloudTime;float v=n(u)*.53+n(u*2.)*.27+n(u*5.)*.13+n(u*11.)*.07;vec3 c=mix(uHorizon,uZenith,min(1.,h*1.7));c=mix(c,uCloud,smoothstep(.34,.72,v)*smoothstep(0.,.32,h));float s=max(0.,dot(d,uSunDir));gl_FragColor=vec4(c+uSunCol*(pow(s,14.)*.54+pow(s,148.)*.9+pow(s,1600.)*3.),1.);}`}));
+float banks(vec2 a){
+ mat2 r=mat2(1.61,1.23,-1.23,1.61);
+ float v=0.,amp=.505;
+ for(int i=0;i<6;i++){
+  v+=amp*n(a);a=r*a+vec2(5.2,2.1);amp*=.495;
+ }
+ return v;
+}
+void main(){
+ vec3 d=normalize(p);
+ float h=max(0.,d.y),s=clamp(dot(d,uSunDir),0.,1.);
+ vec2 u=d.xz/(h+.11)*2.05+vec2(.011,.003)*cloudTime;
+ vec2 drift=vec2(n(u*.47),n(u*.67+3.71));
+ u+=.89*drift;
+ float mass=banks(u);
+ float scatter=n(u+.18*uSunDir.xz)*.58+n(u*2.03+.35*uSunDir.xz)*.42;
+ float layer=smoothstep(.37,.655,mass)*smoothstep(0.,.27,h);
+ float edge=clamp(.53+(mass-scatter)*1.85,0.,1.);
+ float noon=step(.5,uHorizon.r);
+ vec3 sky=mix(uHorizon,uZenith,1.-exp(-h*3.95));
+ sky+=uSunCol*(.41*pow(s,6.)+.5*pow(s,55.));
+ vec3 cloud=uCloud*(.84+.25*edge-.54*smoothstep(.49,.87,mass));
+ cloud+=uSunCol*(.21+.74*pow(s,11.))*edge;
+ vec3 c=mix(sky,cloud,layer);
+ float dist=length(d-uSunDir);
+ float disk=1.-smoothstep(.008,.011,dist);
+ float veil=1.-.86*layer;
+ c+=uSunCol*veil*(disk*3.+pow(s,240.)*.61+pow(s,1740.)*.77);
+ if(noon<.5){
+  vec2 q=d.xz/(.74+h)*440.;
+  float star=step(.997,hash(floor(q)))*(1.-smoothstep(.015,.33,length(fract(q)-.5)));
+  c+=.58*star*(1.-layer)*smoothstep(.1,.62,h);
+ }
+ gl_FragColor=vec4(c,1.);
+}`}));
 scene.add(sky);
 initWeather();createDust();initImpact();buildModels();buildMap(save?.map||0);
 }

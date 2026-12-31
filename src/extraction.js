@@ -119,6 +119,7 @@ function flyOut(now){
  camera.position.copy(root.localToWorld(a.offset));camera.lookAt(root.localToWorld(a.focus));
  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
  sky.position.copy(camera.position);climate.eyeWS.value.copy(camera.position);climate.clockSec.value=elapsed+t;
+ trimScenery(camera);
  renderer.shadowMap.autoUpdate=!a.drawn;renderer.render(scene,camera);renderer.shadowMap.autoUpdate=true;
  if(!a.drawn){a.drawn=true;a.start=performance.now()}
  if(t>=a.beat){

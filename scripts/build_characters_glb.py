@@ -464,8 +464,8 @@ def build_materials(tex):
         bc_img=tex['poly_bc'], nm_img=tex['poly_nm'], nm_scale=0.65, orm_img=tex['poly_orm']
     )
     m['guard_goggle'] = make_pbr_mat(
-        "MAT_GUARD_GOGGLE", srgb_hex("#e88a22"), 0.94, 0.10,
-        emission=(0.36, 0.11, 0.02), emission_strength=0.26
+        "MAT_GUARD_GOGGLE", srgb_hex("#8e431c"), 0.79, 0.17,
+        emission=(0.36, 0.11, 0.02), emission_strength=0.07
     )
     m['guard_patch'] = make_pbr_mat(
         "MAT_GUARD_PATCH", srgb_hex("#b57f34"), 0.10, 0.58,
@@ -490,7 +490,7 @@ def build_materials(tex):
         bc_img=tex['kevlar_bc'], nm_img=tex['kevlar_nm'], nm_scale=0.85, orm_img=tex['kevlar_orm']
     )
     m['elite_skull'] = make_pbr_mat(
-        "MAT_ELITE_SKULL_PLATE", srgb_hex("#8c897b"), 0.12, 0.52,
+        "MAT_ELITE_SKULL_PLATE", srgb_hex("#464843"), 0.12, 0.52,
         bc_img=tex['poly_bc'], nm_img=tex['poly_nm'], nm_scale=0.72, orm_img=tex['poly_orm']
     )
     m['elite_crimson'] = make_pbr_mat(
@@ -1085,7 +1085,7 @@ def p_fast_helmet(name, radius, loc, mat, high_cut=True, scale=(0.95, 1.08, 1.02
         box_uv(obj, scale=2.8)
     sol = obj.modifiers.new("Solidify", 'SOLIDIFY')
     sol.thickness = 0.015 if high_cut else 0.022
-    sol.offset = 1.0
+    sol.offset = -.22 if high_cut else 1.0
     return obj
 
 
@@ -1699,6 +1699,7 @@ def field_boot(wp, mats, side, x, bulk, leather):
                         (.182,-.014,.057,.069)],leather)
     upper('ReinforcedRand',[(.038,.054,.061,.137),(.057,.055,.061,.138),
                             (.067,.055,.058,.134)],sole)
+    upper('ToeGuard',[(.049,.153,.058,.043),(.068,.15,.057,.045),(.081,.143,.048,.038),(.09,.133,.039,.025)],sole)
     for j in range(4):
         y,z = .061+j*.024, .137-j*.015
         for s in (-1,1):
@@ -1728,13 +1729,87 @@ def field_kit(wp,mats,tier):
     def hood_weight(co):
         h=smoothstep(1.47,1.61,co.z)
         return {'Chest':(1-h)*.78,'Head':h,'Neck':(1-h)*.22}
-    add(section_skin('RipstopSnood',[(z,0,y,w*width,d*width) for z,y,w,d in seal],
-                     suit if tier!=0 else web,20,.97,.008),hood_weight)
+    snood=section_skin('RipstopSnood',[(z,0,y,w*width,d*width) for z,y,w,d in seal],
+                     suit if tier!=0 else web,28,.97,.009)
+    for vertex in snood.data.vertices:
+        co=vertex.co
+        co.z += math.sin(co.z*57)*co.x*.116 + co.x*.085 - max(0,co.y)*.071
+    add(snood,hood_weight)
     add(section_skin('HoodLiner',[(1.536,0,0,.075,.087),(1.61,0,0,.101*width,.119*width),
          (1.695,0,0,.108*width,.118*width),(1.758,0,0,.093*width,.091*width)],
          mats['balaclava'],18,.88))
-    # Contoured load bearing layer, padded shoulder returns and neck seal underlay.
+    # Field refit. The webbing follows the changing cross-section of the dome.
+    # Keep the rails outside the laminate and leave the visor's eye line clear.
     girth=[1,1.028,1.14][tier]
+    heavy = tier==2
+    crown = (1.716 if heavy else 1.708+tier*.002)
+    radius = [.138,.140,.158][tier]
+    def dome_band(z, width, mat, lift):
+        rows=[]
+        for off,roll in [(-.5,0),(-.39,.003),(.39,.003),(.5,0)]:
+            h=z+width*off
+            r=math.sqrt(radius**2-((h-crown)/1.02)**2)
+            rows.append((h,0,.004,r*(.98 if heavy else .95)+lift+roll,r*1.07+lift+roll))
+        add(section_skin('HemBinding',rows,mat,28,1.0))
+    dome_band(1.76 if not heavy else 1.791,.030,rubber,.012 if not heavy else .019)
+    dome_band(1.763 if not heavy else 1.795,.009,web if not heavy else metal,.016 if not heavy else .023)
+    if not heavy:
+        add(soft_gear('Counterweight',(.153,.066,.085),(0,-.139,1.732),web,(-.19,0,0)))
+        add(p_box('HelmetMarker',(.061,.075,.023),(0,-.042,1.849),rubber,(-.24,0,0)))
+        add(p_box('Reflector',(.042,.025,.009),(0,-.046,1.86),trim,(-.24,0,0),bevel=.002))
+        add(section_skin('Gimbal',[(1.719,0,.16,.042,.014),(1.735,0,.162,.048,.013),
+            (1.778,0,.146,.031,.015),(1.799,0,.133,.019,.012)],metal,10,.43))
+        add(p_box('OpticLock',(.046,.025,.039),(0,.164,1.753),rubber,(.30,0,0)))
+        for s in (-1,1):
+            wire([(s*.037,.131,1.771),(s*.061,.083,1.816),(s*.072,.011,1.829),
+                  (s*.066,-.073,1.813),(s*.053,-.137,1.763)],.009,web,'Head')
+            wire([(s*.112,.091,1.722),(s*.145,.038,1.742),(s*.146,-.047,1.737),
+                  (s*.111,-.109,1.704)],.012,rubber,'Head')
+            wire([(s*.137,.064,1.716),(s*.152,.027,1.67),(s*.152,-.014,1.639),
+                  (s*.137,-.061,1.694)],.005,metal,'Head')
+            for j in (-1,1):
+                add(p_cyl('Fastener',.007,.007,.012,(s*.155,j*.035,1.739),metal,
+                          verts=8,rot=(0,math.pi/2,0),bevel=0))
+            # Cowl panels fall away diagonally over the trapezius.
+            add(section_skin('StormFlap',[(1.372,s*.147,.013,.056,.103),
+                (1.416,s*.149,-.008,.081,.116),(1.455,s*.138,-.018,.071,.112),
+                (1.494,s*.125,-.021,.058,.103),(1.544,s*.099,-.015,.043,.083),
+                (1.569,s*.094,-.012,.031,.068)],suit,14,.79,.006),hood_weight)
+            wire([(s*.116,.061,1.537),(s*.149,.076,1.494),(s*.17,.088,1.445),
+                  (s*.167,.096,1.405)],.007,rubber,'Chest')
+        if tier==0:
+            add(section_skin('HalfMask',[(1.552,0,.066,.043,.044),(1.589,0,.082,.079,.069),
+              (1.622,0,.077,.086,.079),(1.645,0,.089,.061,.052),
+              (1.671,0,.116,.017,.025)],rubber,14,.85))
+            for s in (-1,1):
+                for rad,y,m in [(.029,.15,metal),(.021,.161,rubber)]:
+                    add(p_cyl('Valve',rad,rad,.018,(s*.046,y,1.603),m,
+                              verts=12,rot=(math.pi/2,0,-s*.48),bevel=.002))
+    # Belts tension the trousers either side of the folding knee.
+    width = [1.,1.03,1.18][tier]
+    for s in (-1,1):
+        side='R' if s>0 else 'L'
+        for z,leg,w in [(.572,'UpperLeg_',.105),(.428,'LowerLeg_',.094)]:
+            add(section_skin('Cinch',[(z+a,.121*s,.021,w*width+b,(w+.003)*width+b)
+                for a,b in [(-.016,-.004),(-.013,.002),(.013,.002),(.016,-.004)]],
+                rubber,16,.91),leg+side)
+            add(p_box('KneeLock',(.025,.048,.031),(s*(.122+w*width),.025,z),web,
+                      bevel=.004),leg+side)
+        add(soft_gear('BeltPouch',(.081,.115,.143),(s*.208*girth,.075,.991),web,
+                      rot=(.06,s*.12,-s*.47)),'Hips')
+        add(soft_gear('SnapFlap',(.088,.119,.064),(s*.21*girth,.079,1.034),suit,
+                      rot=(.06,s*.12,-s*.47)),'Hips')
+        add(p_box('SnapLock',(.019,.028,.064),(s*.25*girth,.116,1.013),rubber,
+                  rot=(0,0,-s*.82),bevel=.003),'Hips')
+    if not heavy:
+        add(soft_gear('DropPanel',(.203,.085,.108),(-.028,.145,1.011),web,rot=(.05,-.083,.04)),
+            {'Spine':.65,'Hips':.35})
+        wire([(-.109,.18,1.034),(-.065,.193,1.032),(.026,.193,1.024),(.059,.179,1.019)],
+             .005,rubber,{'Spine':.65,'Hips':.35})
+        for s in (-1,1):
+            add(p_box('PullTag',(.016,.009,.04),(-.023+.013*s,.19,1.01),rubber,
+                      rot=(0,-s*.38,0),bevel=.002),{'Spine':.65,'Hips':.35})
+    # Contoured load bearing layer, padded shoulder returns and neck seal underlay.
     wrap = [(1.038,.166,.11),(1.047,.184,.139),(1.093,.201,.148),
             (1.173,.207,.149),(1.224,.203,.15),(1.244,.192,.14)]
     add(section_skin("RigCummerbund",[(z,0,.001,w*girth,d*girth) for z,w,d in wrap],
@@ -2183,7 +2258,7 @@ def build_mesh_guard(arm_obj, mats):
         shirt_mat=mats['guard_bdu'],
         pants_mat=mats['guard_pants'],
         armor_mat=mats['guard_vest'],
-        boot_mat=mats['guard_pants'],
+        boot_mat=mats['guard_helm'],
         patch_mat=mats['guard_patch'],
         bulk=1.0,
         rolled_sleeves=True,
@@ -3760,6 +3835,46 @@ def author_all_animations(arm_obj, ref_mesh_obj=None):
 # =============================================================================
 # 8. MAIN BUILD & GLTF 2.0 EXPORT
 # =============================================================================
+def compact_skin(gltf, rest):
+    """Replace dedicated float weight streams with lossless-sum UNORM16 vectors."""
+    n, chunk = struct.unpack_from("<II", rest)
+    assert chunk == 0x004E4942 and n+8 == len(rest)
+    payload = memoryview(rest)[8:]
+    views = gltf['bufferViews']
+    packed = {}
+    for mesh in gltf['meshes']:
+        for prim in mesh['primitives']:
+            i = prim['attributes'].get('WEIGHTS_0')
+            if i is None:
+                continue
+            a = gltf['accessors'][i]
+            k = a['bufferView']
+            if k in packed:
+                continue
+            v = views[k]
+            assert a['componentType']==5126 and a['type']=='VEC4' and not a.get('byteOffset')
+            assert v['byteLength']==16*a['count'] and not v.get('byteStride')
+            assert sum(t.get('bufferView') == k for t in gltf['accessors']) == 1
+            data = np.frombuffer(payload, '<f4', a['count']*4, v.get('byteOffset',0)).reshape(-1,4)
+            assert np.allclose(data.sum(axis=1), 1, atol=1e-5)
+            q = np.rint(data*65535).astype(np.int32)
+            q[np.arange(len(q)),q.argmax(axis=1)] += 65535-q.sum(axis=1)
+            assert q.min()>=0 and q.max()<=65535
+            packed[k] = q.astype('<u2').tobytes()
+            a.update(componentType=5123,normalized=True)
+            for key in ('min','max'):
+                a.pop(key,None)
+    out = bytearray()
+    for k,v in enumerate(views):
+        start = v.get('byteOffset',0)
+        part = packed.get(k,payload[start:start+v['byteLength']])
+        v.update(byteOffset=len(out),byteLength=len(part))
+        out.extend(part)
+        out.extend(bytes(-len(out)%4))
+    gltf['buffers'][0]['byteLength'] = len(out)
+    return struct.pack('<II',len(out),chunk)+out
+
+
 def normalize_glb_hinge_names(glb_path):
     """Renames Blender-unique 'Lid__*' -> 'Lid' and 'Door__*' -> 'Door' inside the GLB JSON chunk."""
     with open(glb_path, "rb") as fh:
@@ -3780,6 +3895,7 @@ def normalize_glb_hinge_names(glb_path):
         elif nm.startswith("Door__"):
             nd["name"] = "Door"
             renamed += 1
+    rest = compact_skin(gltf, rest)
     new_j = json.dumps(gltf, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     pad = (4 - (len(new_j) % 4)) % 4
     if pad:

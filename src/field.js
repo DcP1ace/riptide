@@ -101,10 +101,18 @@ function checkpoint(idx){
  const gz=z-2.36;
  const pole=4.25;
  block(pole,gz,.46,.64,4.89,ink);
- block(pole,gz,1.04,1.18,.83,0x666965);
+ const footing=block(pole,gz,1.04,1.18,.83,0x666965);
+ const detailed=scenery('SignalPost',pole,0,gz);
+ if(detailed)footing.removeFromParent();
+ scenery('GateTruss',.53,4.966,gz+1.256);
+ scenery('DoorJamb',dx,0,z+.153,0,.817,.888,.771);
+ scenery('Condenser',dx+2.069,2.996,z-1.277,Math.PI/2,.87);
+ scenery('Condenser',dx+2.069,2.161,z-1.277,Math.PI/2,.87);
+ fenceGrass(3.715,gz+.72);fenceGrass(-2.446,z-3.03);
+ fenceGrass(3.461,z+.727);fenceGrass(-6.486,z+.346);
  for(const x of [-2.98,pole]){
   B(ink,x,4.03,-2.36,.38,1.8,.57);
-  if(x>0)for(let i=0;i<4;i++)B(c,x,.96+i*.34,-2.36,.49,.16,.66);
+  if(x>0&&!detailed)for(let i=0;i<4;i++)B(c,x,.96+i*.34,-2.36,.49,.16,.66);
   for(let s of [-1,1])strut(world,ink,x,3.46,gz+s*.18,x+(x<0?1:-1)*1.18,4.7,gz+s*.18,.148)
  }
  B(ink,.53,4.95,-2.36,9.04,.28,2.35);
@@ -114,28 +122,31 @@ function checkpoint(idx){
  for(let x of [-2.75,3.86]){
   B(ink,x,4.31,-2,.92,.27,.46);
   B(bmat(0xffe8ba),x,4.275,-1.75,.76,.115,.048);
-  lampGlow(x,4.26,z-1.69,1.75,0xffd391,.52);
+  lampGlow(x,4.26,z-1.69,1.75,0xffd391,.52,0,true);
   B(ink,x,5.15,-2,.27,.17,.27);
   B(bmat(0xf74d22),x,5.36,-2,.16,.27,.16);
   lampGlow(x,5.39,z-1.83,1.25,0xff5929,.8,3.5)
  }
  B(ink,.61,4.29,-2.04,5.95,.96,.2);
  label(.61,4.29,z-1.927,5.81,.83,'0'+(idx+1)+'   /   '+zoneNames[idx]+'安检站    ↑','#152c36','#eaf2ea');
- B(c,4.25,2.41,-1.97,1.45,.64,.13);
- label(4.25,2.41,z-1.89,1.38,.56,'S / 0'+(idx+1),'#172c35','#ffb554');
+ B(c,4.25,2.41,-1.764,1.45,.64,.13);
+ label(4.25,2.41,z-1.68,1.38,.56,'S / 0'+(idx+1),'#172c35','#ffb554');
  for(let s of [-1,1]){
   for(let i=0;i<8;i++)B(0xd4b163,s*(1.62+i*.35),.038,-.82,.19,.016,.94,0,-s*.52);
-  block(s*2.74,z-1.83,.31,.31,1.06,ink);
+  const pin=block(s*2.74,z-1.83,.31,.31,1.06,ink);
+  if(scenery("RoadPin",s*2.74,0,z-1.83))pin.removeFromParent();else{
   for(let y of [.47,.86])B(c,s*2.74,y,-1.83,.322,.185,.322);
-  B(bmat(0xd4f7ea),s*2.74,1.04,-1.83,.33,.057,.33);
+  B(bmat(0xd4f7ea),s*2.74,1.04,-1.83,.33,.057,.33)}
   for(let j=0;j<3;j++)B(0xdccfa4,s*.33,.033,-4.25-j*.79,.858,.012,.138,0,-s*.61)
  }
  B(0xeee1bf,0,.034,-1.14,3.11,.015,.161);
  // Reflective lane divider with sloped skirts.
- block(4.61,z+.27,2.67,.72,.87,0x8b918e);solids.at(-1).vaultable=true;
+ const divider=block(4.61,z+.27,2.67,.72,.87,0x8b918e);solids.at(-1).vaultable=true;
+ if(scenery("CastDivider",4.61,0,z+.27))divider.removeFromParent();else{
  B(ink,4.61,.61,.651,2.69,.37,.065);
  for(let i=0;i<8;i++)B(c,3.49+i*.32,.61,.695,.159,.321,.045,0,0,-.46);
  for(let s of [-1,1])B(0x606a6b,4.61,.15,.27+s*.38,2.69,.3,.18,s*.28);
+ }
  for(let j=0;j<3;j++){
   let a=[-1.08,-.4,.47][j],px=4.24,py=4.64,pz=gz;
   for(let i=1;i<=14;i++){
@@ -253,11 +264,14 @@ function roadworks(idx){
  for(const [x,z] of sites){
   if(solids.some(s=>s.lo<2&&x>s.l-2.2&&x<s.r+2.2&&z>s.t-1.6&&z<s.b+1.6)||
     spawns.some(b=>Math.abs(x-b.x)<3&&Math.abs(z-b.z)<2))continue;
-  block(x,z,3.46,.57,1.04,0x828988);solids.at(-1).vaultable=true;
+  const plinth=block(x,z,3.46,.57,1.04,0x828988);solids.at(-1).vaultable=true;
+  const cast=scenery("CastDivider",x,0,z,0,1.296,1.193,.925);
+  if(cast)plinth.removeFromParent();
   for(const s of [-1,1]){
+   if(!cast){
    cube(world,0x696f6f,x,.17,z+s*.29,3.46,.34,.25,s*.23);
    cube(world,ink,x,.75,z+s*.294,3.47,.39,.045);
-   for(let i=-4;i<=4;i++)cube(world,accent,x+i*.36,.75,z+s*.322,.155,.338,.032,0,0,s*.47);
+   for(let i=-4;i<=4;i++)cube(world,accent,x+i*.36,.75,z+s*.322,.155,.338,.032,0,0,s*.47)}
    for(let k=0;k<5;k++)cube(world,0xbcaa71,x+1.46*s,.036,z+(k-2)*.54,.69,.019,.103,0,.4*s);
    const end=x+1.45*s;
    cube(world,ink,end,1.1,z,.26,.13,.26);
@@ -282,7 +296,7 @@ function roadworks(idx){
   }
   for(let x of [-4.78,4.78]){
    cube(world,bmat(0xffe3ae),x,4.77,z,.6,.09,.28);
-   lampGlow(x,4.74,z+.24,1.48,0xffbd72,.48)
+   lampGlow(x,4.74,z+.24,1.48,0xffbd72,.48,0,true)
   }
  }
 }

@@ -5,6 +5,23 @@
 
 适用于 Windows 桌面键鼠的单人 3D 战术撤离游戏。需要支持 WebGL 的浏览器，推荐使用 Chrome 或 Edge。打开 Riptide.html 即可离线游玩。大厅右上角可以调画质、音量、鼠标灵敏度并查看操作指南。
 
+## 4.3 Blender 场景构件、人物细节与战区光照
+
+- 六类可进入设施使用独立建模的弧形雨棚、遮阳百叶、卷帘门框、风机和落水管。安检站、路障、沙袋、油罐车驾驶室及植被也换用 Blender 构件。构件的接缝、螺栓和凹槽阴影烘焙在顶点颜色里。战局沿用原有掩体碰撞和通行区域。
+- 三套角色增加护膝束带、腰包和头盔分层。守卫和精锐补上肩颈布料及盔面固定装置，守卫增加双阀面罩。骨骼权重按顶点归一化后以 16 位无符号整数存储。
+- 四张地图的云层、高光和投影按同一方向计算。高画质下，阴影范围随镜头移动，检视建筑时聚焦单栋建筑。增加入口灯光、路面干湿过渡、夜间灯束和炼厂火炬。相同构件共用几何体，按视野和距离筛选实例。
+- 使用 `node build.cjs` 生成内嵌资源的离线版。追加 `#sites` 或 `#showroom` 可直接检视建筑和人物。仓库内已有 GLB，只有修改模型时才需要用 Blender 5.3 重新导出。
+
+```sh
+blender --background --factory-startup --python-exit-code 1 --python scripts/build_scenery_glb.py
+blender --background --factory-startup --python-exit-code 1 --python scripts/build_characters_glb.py
+node build.cjs
+node work/v42_materials.cjs
+node work/v43_assets.cjs
+```
+
+已安装 Playwright 和 Chrome 时，运行 `node work/v43_view.cjs` 检查四张地图、六栋设施、转身后的构件可见性和画质切换。运行 `node work/v41_models.cjs`、`node work/sprint.cjs` 和 `node work/flightcheck.cjs` 检查角色动作与撤离镜头。
+
 ## 4.2 建筑材质、人物装备与移动
 
 - 六类设施和主仓库增加折边构件、窗台、斜撑、线管和检修设备。合批时保留墙面材质类别，根据观察距离显示混凝土拼缝、压型钢板和雨痕。建筑检视场景的远景和地面标线只用于展示。
