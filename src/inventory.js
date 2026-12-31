@@ -226,12 +226,27 @@ function useSupply(n){
  if(p.hp>=100||!p.heals)return feedback(p.heals?'生命已满':'医疗包耗尽');
  resume();action('heal')
 }
+// Lay out the real equipment during deployment. No loot rolls, game state changes or input handlers.
+function stageLoadout(){
+ const m=$('modal');
+ if(practice||!m.hidden||mode!=='play'||opened)return;
+ ensureLoadoutDom();cleanupWarmHost();ensureModalObserver();
+ selected=hovered=null;
+ loadoutDom.classList.add('dialog','staged');
+ configureLoadoutMode(true);
+ if(near)showContainer({ctype:near.ctype,previewed:true});
+ const grid=uiRefs.finds;
+ grid.innerHTML='<div class="lattice"></div>';grid.tileMap=new Map();
+ grid.style.setProperty('--cols',5);grid.style.setProperty('--rows',5);
+ m.replaceChildren(loadoutDom);
+ renderLoadout(true)
+}
 function inventory(){openLoadout()}
 function openLoadout(){
  selected=hovered=null;activeScanEl=null;
  if(typeof warmLootIcons==='function')warmLootIcons();
  ensureModalObserver();ensureLoadoutDom();cleanupWarmHost();
- loadoutDom.classList.add('dialog');
+ loadoutDom.classList.remove('staged');loadoutDom.classList.add('dialog');
  let search=mode==='search',m=$('modal');
  loadoutDom.classList.toggle('pack6',dims('pack')[1]>=6);
  configureLoadoutMode(search);
@@ -256,9 +271,9 @@ function inspectItem(it){
  if(prevEl)prevEl.innerHTML='<div class="grade'+it.r+'">'+itemArt(it)+'</div>';
  factsEl.innerHTML='<div class="grade'+it.r+'"><strong>'+it.name+'</strong><span>'+w+' × '+h+' 格</span></div><div><span>'+(it.core?'任务物品':tiers[it.r][1])+(it.gear?' · '+gearText(it):'')+'</span><b>'+(it.core?'奖金 ⓒ '+fmt(bounty()):it.issued?'配发':'ⓒ '+fmt(it.v))+'</b></div>'
 }
-function renderLoadout(){
+function renderLoadout(staging=false){
  const r=uiRefs;
- if(!packOpen()||!(r?.pockets?.isConnected||$('pockets')))return;
+ if((!packOpen()&&staging!==true)||!(r?.pockets?.isConnected||$('pockets')))return;
  if(selected&&!origin(selected))selected=null;hovered=null;
  if(loadoutDom)loadoutDom.classList.toggle('pack6',dims('pack')[1]>=6);
  const wearEl=r?.wearables||$('wearables');

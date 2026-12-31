@@ -105,6 +105,7 @@ function mark(q,color,sz,shape=0){
 if(!q)return;c.fillStyle=color;c.save();c.translate(q.x,q.z);if(shape===1)c.rotate(.785);
 if(shape===2){c.beginPath();c.arc(0,0,sz,0,7);c.fill()}else c.fillRect(-sz,-sz,sz*2,sz*2);c.restore()}
 if(playing){
+if(p.pin)mark(p.pin,'#77cfff',mini?1.48:1.9,1);
 for(let b of bags)if(b.mesh.visible&&!b.used&&(!b.vaultLoot||raidVault?.open)){
  if(b.bossDrop)mark(b,'#ff6e54',mini?1.2:1.7,1);
  else if(!b.kind){const cm=hudContainerMeta(b);mark(b,cm.color||'#cee3eaaa',mini?.72:1.05,b.ctype==='airdrop'||b.ctype==='safe'?1:0)}
@@ -166,11 +167,12 @@ txt(tLine,W-235,101,14,tCol);
 function proj(q,h){let v=new V(q.x,h,q.z).project(cam);return {x:X*(1+v.x),y:Y*(1-v.y),ok:v.z<1&&v.z>0&&Math.abs(v.x)<.89&&Math.abs(v.y)<.82}}
 function goal(q,name,col,slot=0){
 if(!q)return;
-let d=dist(p,q),a=Math.atan2(q.x-p.x,p.z-q.z)-p.yaw,pt=proj(q,3.5),x=pt.x,y=pt.y;
+let d=dist(p,q),a=Math.atan2(q.x-p.x,p.z-q.z)-p.yaw,pt=proj(q,q===p.pin?q.y:3.5),x=pt.x,y=pt.y;
 if(d<3.4||ads>.6&&Math.abs(x-X)<185&&Math.abs(y-Y)<150)return;if(pt.ok&&Math.abs(x-X)<100&&Math.abs(y-Y)<90)y=Y-190;
 if(!pt.ok){let s=Math.sin(a);x=s>0?W-81:81;y=Y-43-Math.cos(a)*94-slot*58}
 txt((pt.ok?'◇':x<X?'◀':'▶')+' '+Math.round(d)+'m',x,y,16,col,'center');txt(name,x,y+18,13,col,'center')}
 for(let e of exits)goal(e,e.name,green,0);
+if(p.pin)goal(p.pin,p.pin.name,'#81d5ff',3);
 if(p.taskId===0&&!hasCore())goal(core,'加密黑匣',orange,1);
 else if(p.taskId===1){raidRelays.forEach((r,idx)=>{if(!r.done)goal(r,r.name,'#67e8ff',idx+1)})}
 else if(p.taskId===4&&raidBomb&&!raidBomb.blown)goal(raidBomb,raidBomb.armed?'起爆 '+raidBomb.timer.toFixed(1)+'s':raidBomb.name,'#ff823d',1);
@@ -179,7 +181,7 @@ if(!p.bossDown){
  if(b&&(p.taskId===2||dist(p,b)<36))goal(b,'★ '+(b.bossTitle||'重装首领'),'#ff6e54',p.taskId===2?1:3)
 }
 if(typeof raidVault!=='undefined'&&raidVault&&!raidVault.open&&(findVaultKeycard(p.mapId)||dist(p,raidVault)<42))goal(raidVault,'◆ '+raidVault.name,'#ffd257',2);
-for(let b of bags)if(b.mesh.visible&&!b.used&&(!b.vaultLoot||raidVault?.open)&&dist(b,p)<16&&visible(p,b,p.eye+p.y,b.ctype==='locker'||b.ctype==='airdrop'?1.15:.78)){
+for(let b of bags)if(b.mesh.visible&&!b.used&&(!b.vaultLoot||raidVault?.open)&&b!==near&&dist(b,p)<16&&visible(p,b,p.eye+p.y,b.ctype==='locker'||b.ctype==='airdrop'?1.15:.78)){
  let a=proj(b,b.ctype==='locker'?1.9:b.ctype==='airdrop'?1.52:1.06);
  if(a.ok&&!(ads>.62&&Math.abs(a.x-X)<120&&Math.abs(a.y-Y)<100)){
   const cm=hudContainerMeta(b),tag=cm.icon+' '+(cm.short||cm.name);
@@ -257,7 +259,7 @@ txt('B 切弹',W-258,H-129,12.5,avail.length>1?green:'#9bb4bf');
 txt(chips,W-48,H-129,12.5,tiers[round][2],'right')
 }
 txt('1 主武器　2 手枪　R 换弹　击倒 '+p.kills,W-39,weapon?H-131:H-157,14.5,white,'right');
-const codState=(p.tacSprint||0)>0?'⚡ 战术冲刺中':(p.inspect||0)>0?'◆ 武器检视中':'I 检视　·　双击Shift / X 战术冲刺';
+const codState=(p.tacSprint||0)>0?'⚡ 战术冲刺中':(p.inspect||0)>0?'◆ 武器检视中':(p.lamp?'L 关灯':'L 照明')+'　·　I 检视　·　X 战术冲刺';
 txt(codState,W-39,weapon?H-151:H-177,12.5,(p.tacSprint||0)>0||(p.inspect||0)>0?green:'#9cb8c4','right');
 let ready=cooldown(),active=remaining(),skill=ability();let quickY=W<1020?H-185:H-76;
 const quickItems=[
@@ -269,15 +271,7 @@ const quickItems=[
 quickItems.forEach(([s,col],j)=>{let x=X+(j-1.5)*110;rect(x-51,quickY,102,40);txt(s,x,quickY+26,14.5,col,'center')});
 bar(X+1.5*110-51,quickY+38,102,3,active>0?active/skill.dur:1-ready/(p.skillCooldown||1),skill.color);
 if(active>0){rect(X-84,121,168,29);txt(skill.skill+'　'+active.toFixed(1)+' s',X,141,14,skill.color,'center');if(p.operator!==0){let g=c.createRadialGradient(X,Y,H*.38,X,Y,W*.57);g.addColorStop(0,'transparent');g.addColorStop(1,skill.color+'40');rect(0,0,W,H,g)}}
-let promptNode=nearNode&&(!near||dist(p,nearNode.node)<=dist(p,near)+.65);
-if((promptNode||near)&&!task&&ads<.5){
-const cm=near?hudContainerMeta(near):null;
-let label=promptNode?nearNode.label:(near.dropped?'找回 · ':near.contents&&near.found>0?'继续搜索 · ':'搜索 · ')+cm.name;
-let pCol=promptNode?(nearNode.kind==='vault'?'#ffd257':green):(cm?.color||white);
-let wBox=Math.max(236,label.length*16.5+60);
-rect(X-wBox/2,Y+65,wBox,39);rect(X-wBox/2,Y+65,3.5,39,pCol);
-txt('F '+label,X,Y+91,17,pCol,'center')
-}
+fieldPrompt(c,W,H,rect,txt,stroke);
 if(extract>0)evacuationHUD(c,X,Y+117,rect,txt);
 else if(task){
 let isSwitch=task?.t==='reload'&&task.toPen&&task.toPen!==p.pen;

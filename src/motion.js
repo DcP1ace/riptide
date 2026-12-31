@@ -37,6 +37,15 @@ function beginSlide(){
  sound(175,.32,.16,'noise',75);sound(88,.1,.09,'triangle',46)
 }
 function motionTick(d){
+ if(p.vault){vaultStep(d);return}
+ if(p.jumpBuffer>0&&!held.has('KeyS')){
+  const route=vaultRoute();
+  if(route){
+   clearMotion();p.vault=route;p.stamina-=9;
+   sound(500,.15,.14,'noise');sound(174,.11,.14,'triangle',81,.12);
+   vaultStep(d);return
+  }
+ }
  const f=+held.has('KeyW')-held.has('KeyS'),s=+held.has('KeyD')-held.has('KeyA');
  const low=held.has('KeyC')||held.has('ControlLeft')||held.has('ControlRight');
  const trigger=shoot||p.tap>0,ready=trigger||aim||elapsed-p.lastShot<.16;

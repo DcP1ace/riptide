@@ -2,9 +2,8 @@
 #finds .scanning:after{content:'';position:absolute;left:0;right:0;top:-100%;height:100%;width:auto;background:linear-gradient(180deg,transparent 35%,currentColor);opacity:.3;border-bottom:2px solid currentColor;box-shadow:none;animation:none;transform:translateY(calc(var(--k,0)*100%));pointer-events:none}
 #finds .scanning.signal{border-color:var(--tint);color:var(--tint)}
 #finds .scanning.signal:after{opacity:.42}
-#finds .revealed{animation:tilePop .2s ease-out}
-@keyframes tilePop{from{opacity:.5}to{opacity:1}}
-#finds .rareTile,.displayPedestal.rareTile{animation:rarePop .38s ease-out}
+#finds .cargo.revealed,#finds .revealed .drawing{animation:none!important}
+.displayPedestal.rareTile{animation:rarePop .38s ease-out}
 .rareTile:after{content:'';position:absolute;inset:0;background:linear-gradient(115deg,transparent 22%,#fffb 50%,transparent 76%);animation:glint .72s ease-out forwards;pointer-events:none}
 @keyframes rarePop{from{opacity:.72}to{opacity:1}}
 @keyframes glint{from{transform:translateX(-125%)}to{transform:translateX(125%)}}
@@ -37,8 +36,8 @@
 #finds .lens{z-index:1;filter:none}
 .lootPrice{position:absolute;right:3px;top:2px;font:bold clamp(9px,calc(var(--cell)*.155),14px) Consolas;color:var(--tint);text-shadow:0 1px 3px #000;pointer-events:none}
 .pickupGhost{position:fixed;z-index:18;pointer-events:none;width:56px;height:56px;border:1px solid var(--tint);background:#14232be6}
-#finds .revealed .drawing{animation:tagIn .24s cubic-bezier(.17,.84,.31,1.24)}
-@keyframes tagIn{from{transform:scale(.68);opacity:.3}to{transform:scale(1);opacity:1}}
+/* Avoid a separate scaled image layer and a translucent button layer on the first reveal. */
+#modal[hidden]:has(>.loadout.staged){display:flex!important;visibility:hidden;pointer-events:none;backdrop-filter:none}
 @media(max-width:850px){#finds .thin small{display:none}.crateReadout{gap:.4rem}}
 
 #modal.searchModal,#modal.loadoutModal{backdrop-filter:none;background:#030e17d4}

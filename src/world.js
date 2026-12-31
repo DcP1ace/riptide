@@ -185,12 +185,13 @@ if(!rot)label(x-1,k+1.9,z+1.73,4,.92,k?'NORTH':'HARBOR',new T.Color(col).getStyl
 else label(x+1.74,k+1.8,z+1,4,.94,'FRT / 09',new T.Color(col).getStyle(),'#ebe1c4',Math.PI/2)
 }}
 function cover(x,z,w=2.4,d=2,h=1.31){
-crateKit(x,z,w,d,h);block(x,z,w,d,h,0x987c58);
+crateKit(x,z,w,d,h);block(x,z,w,d,h,0x987c58);solids.at(-1).vaultable=true;
 for(let i of [-.4,.4])cube(world,0x474941,x+i*w,h/2,z,.13,h+.05,d+.05);
 for(let y of [.1,h-.11])cube(world,0xbc9d71,x,y,z,w+.06,.13,d+.08);
 for(let i=1;i<5;i++)cube(world,0x77654c,x,h*i/5,z,w,.022,d+.03)}
 function warehouse(x,z,w,d,title,col){
 let h=6.4;rackRoof(x,z,w,d);
+if(x!==0)planDoor(x,z+d/2,5.84,3.75);
 for(let s of [-1,1]){
 for(let j of [-1,1]){
 block(x+s*w/2,z+j*(d+4)/4,.4,(d-4)/2,h,0x8d9a9b);
@@ -464,7 +465,7 @@ for(let j=0;j<4;j++)cube(world,steel,7,11+j*1.5,-11,3-j*.55,.15,.15);
 let palette=[0x376075,0xb45132,0x577468,0xb08b45];
 [[-18,68,0,1,1],[-30,46,1],[-58,34,2],[-72,48,3,1],[22,68,1,1],[32,44,0,0,1],[66,46,3,1],[18,24,0],[34,26,3,1],[58,28,1],[70,26,2,1],[-18,18,1,1],[-56,4,0],[-24,2,1],[-56,-46,2,0,1],[-72,-38,3],[22,-4,2,1],[54,-4,0],[20,-30,1,1,1],[-44,-46,1],[0,-42,3],[56,-38,2],[42,-68,0],[-12,-56,2],[-58,-68,1,1],[72,-46,3,1]].forEach(([x,z,c,r,s])=>container(x,z,palette[c],r,s));
 truck(-10,56);truck(22,52);truck(-22,-14);truck(10,-28);truck(62,48);truck(-58,76);
-[[-8,74,3,2,1.4],[8,74,3,2,1.4],[-8,44,3,2,1.4],[8,34,4,2],[-7,10,3,2],[-15,4],[-28,34],[-64,52],[-70,12],[28,34],[54,38],[68,-6],[34,-8],[-42,-34],[-10,-28],[28,-46],[6,-52],[-4.2,-5,2,2,1],[4.5,-12,2,2,1]].forEach(a=>cover(...a));
+[[-9,74,3,2,1.4],[8,74,3,2,1.4],[-8,44,3,2,1.4],[8,34,4,2],[-7,10,3,2],[-15,4],[-28,34],[-64,52],[-70,12],[28,34],[54,38],[68,-6],[34,-8],[-42,-34],[-10,-28],[28,-46],[6,-52],[-4.2,-5,2,2,1],[4.5,-12,2,2,1]].forEach(a=>cover(...a));
 for(let [x,z] of [[-74,22],[36,74],[-54,-78],[74,-16],[-74,-24],[52,4],[34,-74],[-10,-78]]){
 block(x,z,4,4,4.7,0x858f93).visible=false;solids.at(-1).h=4.7;
 rod(world,lightgrey,x,2.4,z,5,4.8,5);for(let y of [.25,3.8,4.7])rod(world,y===3.8?rust:steel,x,y,z,5.1,.23,5.1)}
@@ -500,7 +501,7 @@ pipeBridge(-24,-30,-24,-44,12.2);pipeBridge(24,18,24,30,12.2);pipeBridge(-10,-32
 pipeBridge(-29,18,24,18,5.4);block(-12,17.4,.7,.7,5.4,steel);block(8,17.4,.7,.7,5.4,steel);
 [[-14,56,0],[14,48,0],[-22,-6,0],[22,-2,0],[0,-48,1],[62,-10,0]].forEach(([x,z,r])=>tankerTruck(x,z,!!r));
 [[-26,62,0x8c462f,0,0],[-66,42,0x455f63,1,1],[32,4,0xb07c3e,0,0],[68,-8,0x7c4631,1,1],[-46,-10,0x455f63,0,0],[24,-42,0x8c462f,0,0]].forEach(([x,z,c,r,s])=>container(x,z,c,!!r,!!s));
-[[-7,70,3,2,1.35],[7,70,3,2,1.35],[-6,42,2.6,2,1.5],[6,36,2.6,2,1.3],[-10,12,3,2,1.4],[10,12,3,2,1.4],[-28,32,2.6,2,1.35],[-48,2,2.6,2,1.35],[-14,-22,3,2,1.4],[14,-22,3,2,1.4],[-8,-58,3,2,1.35],[14,-52,2.6,2,1.35],[36,12,2.8,2,1.35],[52,-36,2.6,2,1.35]].forEach(a=>cover(...a));
+[[-8.8,70,3,2,1.35],[7,70,3,2,1.35],[-6,42,2.6,2,1.5],[6,36,2.6,2,1.3],[-10,12,3,2,1.4],[10,12,3,2,1.4],[-28,32,2.6,2,1.35],[-48,2,2.6,2,1.35],[-14,-22,3,2,1.4],[14,-22,3,2,1.4],[-8,-58,3,2,1.35],[14,-52,2.6,2,1.35],[36,12,2.8,2,1.35],[52,-36,2.6,2,1.35]].forEach(a=>cover(...a));
 [
  [-1.35,77.9,'supply'],[12,68,'supply'],[-22,52,'supply'],[26,42,'supply'],[-38,16,'supply'],[38,-22,'supply'],
  [-48,56,'med'],[-45.2,54.4,'med',.35],[54,-56,'med'],[56.8,-57.6,'med',-.45],[-8,1.2,'med'],
@@ -545,7 +546,7 @@ boxcar(-14,38,0x6e4738);locomotive(-14,-36,1);
 flatcar(14,34);locomotive(14,-38,-1);
 boxcar(30,44,0x3b556b);flatcar(30,-14);boxcar(30,-42,0x7a4434);
 flatcar(54,38);boxcar(54,-22,0x6e4738);
-[[-8,18,3.6,2.2,1.55],[8,18,3.6,2.2,1.55],[-8,4,3.2,2,1.4],[8,4,3.2,2,1.4],[-7,70,3,2,1.35],[7,70,3,2,1.35],[-6,44,3.2,2,1.45],[-22,34,2.6,2,1.35],[22,38,2.6,2,1.35],[-38,48,3,2,1.4],[38,48,3,2,1.4],[-22,-48,2.8,2,1.35],[0,-42,3.2,2,1.45],[42,-14,3,2,1.4],[-48,-56,3,2,1.35],[52,-56,3,2,1.35]].forEach(a=>cover(...a));
+[[-8,18,3.6,2.2,1.55],[8,18,3.6,2.2,1.55],[-8,4,3.2,2,1.4],[8,4,3.2,2,1.4],[-8.8,70,3,2,1.35],[7,70,3,2,1.35],[-6,44,3.2,2,1.45],[-22,34,2.6,2,1.35],[22,38,2.6,2,1.35],[-38,48,3,2,1.4],[38,48,3,2,1.4],[-22,-48,2.8,2,1.35],[0,-42,3.2,2,1.45],[42,-14,3,2,1.4],[-48,-56,3,2,1.35],[52,-56,3,2,1.35]].forEach(a=>cover(...a));
 [
  [1.35,79.9,'supply'],[-10,68,'supply'],[12,56,'supply'],[-22,44,'supply'],[-42,-28,'supply'],[42,22,'supply'],
  [-46,62,'med'],[-43.2,60.4,'med',.4],[44,-68,'med'],[46.8,-69.6,'med',-.45],[-3.3,-6,'med'],
@@ -593,7 +594,7 @@ function buildMap(idx=save?.map||0){
 const m=currentMap(idx);idx=m.id;
 if(renderer&&loadedMap===idx&&solids.length>0){syncMapMeta(idx);return m}
 if(world){
-world.traverse(o=>{if(!o.isMesh)return;if(o.geometry&&!sharedGeoms.has(o.geometry))o.geometry.dispose();if(o.userData.merged&&o.material)o.material.dispose()});
+world.traverse(o=>{if(!o.isMesh)return;if(o.isInstancedMesh)o.dispose();if(o.geometry&&!sharedGeoms.has(o.geometry))o.geometry.dispose();if(o.userData.merged&&o.material)o.material.dispose()});
 for(const a of atmos)a.o.material.dispose();atmos.length=0;world.clear()}
 solids.length=0;spawns.length=0;if(typeof grid!=='undefined')grid.length=0;
 loadedMap=idx;seed=7893+idx*4099;syncMapMeta(idx);
@@ -609,14 +610,15 @@ const u=sky.material.uniforms;
 u.uHorizon.value.set(...sc.hor);u.uZenith.value.set(...sc.zen);u.uCloud.value.set(...sc.cld);
 u.uSunCol.value.set(...sc.sun);u.uSunDir.value.set(...sc.dir).normalize()}
 if(world){
+fieldDoors.length=0;
 [buildFoghaven,buildRefinery,buildRailyard,buildAtoll][idx]();
-exitRings();dressing(idx);batch(world,true);setWeather(idx)}
+exitRings();dressing(idx);checkpoint(idx);roadworks(idx);batch(world,true);batchYardProps();installShutters();setWeather(idx)}
 return m}
 
 function initWorld(){
 renderer=new T.WebGLRenderer({canvas:view,antialias:true,powerPreference:'high-performance'});renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;renderer.shadowMap.type=T.PCFSoftShadowMap;
 scene=new T.Scene();scene.fog=new T.FogExp2(0xa3b7c2,.0093);scene.background=new T.Color(0xb7c8ce);
-cam=new T.PerspectiveCamera(76,1,.035,580);scene.add(cam);cam.rotation.order='YXZ';resize();
+cam=new T.PerspectiveCamera(76,1,.035,580);scene.add(cam);mountFieldLight();cam.rotation.order='YXZ';resize();
 hemi=new T.HemisphereLight(0xe4f4ff,0xaca18c,1.08);scene.add(hemi);
 light=new T.DirectionalLight(0xffe4be,1.76);light.position.set(-46,69,25);light.castShadow=true;
 Object.assign(light.shadow.camera,{left:-126,right:126,top:126,bottom:-126,near:.5,far:270});light.shadow.mapSize.set(2048,2048);light.shadow.normalBias=.028;light.shadow.bias=-.00022;scene.add(light);
