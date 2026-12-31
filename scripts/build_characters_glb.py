@@ -1833,11 +1833,14 @@ def field_kit(wp,mats,tier):
     width = [1.,1.03,1.18][tier]
     for s in (-1,1):
         side='R' if s>0 else 'L'
-        for z,leg,w in [(.572,'UpperLeg_',.105),(.428,'LowerLeg_',.094)]:
-            add(section_skin('Cinch',[(z+a,.121*s,.021,w*width+b,(w+.003)*width+b)
-                for a,b in [(-.016,-.004),(-.013,.002),(.013,.002),(.016,-.004)]],
-                rubber,16,.91),leg+side)
-            add(p_box('KneeLock',(.025,.048,.031),(s*(.122+w*width),.025,z),web,
+        for z,leg,w in [(.558,'UpperLeg_',.096),(.442,'LowerLeg_',.087)]:
+            tape=section_skin('Cinch',[(z+a,.121*s,.017,w*width+b,(w+.003)*width+b)
+                for a,b in [(-.019,-.005),(-.016,.002),(.016,.002),(.019,-.005)]],
+                suit,20,.91,.001)
+            for v in tape.data.vertices:
+                v.co.z+=(.018-v.co.y)*(.148 if z>.5 else -.139)
+            add(tape,leg+side)
+            add(p_box('KneeLock',(.016,.047,.038),(s*(.122+w*width),.025,z),rubber,
                       bevel=.004),leg+side)
         add(soft_gear('BeltPouch',(.081,.115,.143),(s*.208*girth,.075,.991),web,
                       rot=(.06,s*.12,-s*.47)),'Hips')
@@ -1890,6 +1893,51 @@ def field_kit(wp,mats,tier):
             if tier<2:
                 add(p_box("MagWelt",(.069,.008,.009),(s*(.094 if tier==0 else .112),y,1.091+j*.028),
                     web,bevel=.002),'Chest')
+    # The pocket is sewn over the pack. Keep its lip and crossed elastic on the outside.
+    d=[.232,.254,.337][tier]
+    w=[.104,.112,.139][tier]
+    bottom=[1.111,1.091,1.123][tier]
+    def sewn(name,rows,m,n=12,curve=.56,wrinkle=.0018):
+        add(section_skin(name,rows,m,n,curve,wrinkle),'Chest')
+    sewn("ExpandingPocket",[(z,0,-d-off,w*r,b) for z,off,r,b in [
+        (bottom,-.006,.75,.014),(bottom+.012,.005,.96,.025),(bottom+.043,.013,1,.035),
+        (1.191,.011,.98,.033),(1.211,.006,.96,.031),(1.221,.004,.91,.026),
+        (1.248,-.005,.82,.017)]],suit,16,.52,.003)
+    sewn("PocketLid",[(z,0,-d-off,w*r,b) for z,off,r,b in [
+        (1.204,.041,.79,.006),(1.213,.037,.97,.012),(1.228,.023,1,.023),
+        (1.246,.005,.98,.029),(1.255,-.003,.82,.02)]],web)
+    sewn("Velcro",[(z,0,-d-.001,.078,.006) for z in ([1.312,1.368] if tier==2 else [1.282,1.338])],rubber,12,.32,0)
+    for sign in [-1,1]:
+        x=sign*w*.72
+        sewn("CompressionTape",[(z,x,-d-off,.013,.004) for z,off in [
+            (bottom+.008,.006),(bottom+.029,.041),(1.184,.048),(1.219,.05),
+            (1.247,.029),(1.262,.006)]],rubber,8,.44,0)
+        add(p_box("ClipTongue",(.033,.012,.024),(x,-d-.052,1.188),metal,bevel=.003),'Chest')
+        add(p_box("ClipKeeper",(.02,.008,.024),(x,-d-.057,1.182),web,bevel=0),'Chest')
+        if tier!=2:
+            wire([(x,-d-.052,bottom+.038),(-x,-d-.053,1.19)],.0032,rubber,'Chest')
+    # A canteen nestles against the left gusset. The right holds a rolled rain fly.
+    for sign in [-1,1]:
+        x=sign*(w+.038)
+        y=-depth+.032
+        z=1.135 if tier!=2 else 1.162
+        if sign<0:
+            sewn('Flask',[(z+a,x,y,b,c) for a,b,c in [
+                (.034,.026,.029),(.132,.037,.043),(.155,.028,.034),(.165,.017,.019),
+                (.176,.016,.016)]],metal,10,.73,0)
+            add(p_cyl('FlaskCap',.02,.02,.021,(x,y,z+.183),rubber,verts=12,bevel=0),'Chest')
+        else:
+            sewn('FoldedFly',[(z+a,x,y,b,b*1.12) for a,b in [
+                (-.017,.022),(.005,.036),(.077,.032),(.158,.038),(.171,.035),(.176,.024)]],suit,12,.86,.004)
+        sewn('Gusset',[(z+a,x,y,b,b*1.18) for a,b in [
+            (0,.022),(.012,.039),(.048,.042),(.079,.041),(.108,.039),(.115,.041)]],web)
+        for a in [.037,.097]:
+            sewn('GussetWeb',[(z+a+b,x,y,.044,.053) for b in [0,.014]],rubber,10,.54,0)
+    # Counterweight tapes and stitched pull tab.
+    if tier!=2:
+        for x in [-.05,.05]:
+            add(p_box('NVRetention',(.013,.008,.074),(x,-.172,1.731),rubber,rot=(-.19,0,0),bevel=.002))
+    add(p_box('IFFStrip',(.052,.007,.013),(0,-d-.049,1.219),trim,rot=(-.12,0,0),bevel=.001),'Chest')
     # Distinct load-bearing hardware and harness transitions over the clavicle.
     for s in (-1,1):
         for j in range(3):
@@ -1905,7 +1953,7 @@ def field_kit(wp,mats,tier):
         # Segmented knee cups, floating over the articulated fabric, not the shin.
         for j in range(3):
             add(p_box('FlexRib',(.076-abs(j-1)*.014,.014,.011),
-                      (s*.122,.025+.107*width,.5+(j-1)*.024),metal,bevel=.002),
+                      (s*.122,.025+.116*width,.5+(j-1)*.026),metal,bevel=.002),
                 {'UpperLeg_'+('R' if s>0 else 'L'):.36,'LowerLeg_'+('R' if s>0 else 'L'):.64})
         if tier<2:
             # Forehead rail, mount hardware and raised helmet rim.
@@ -2009,6 +2057,18 @@ def add_cod_lower_body_and_arms(
         ]
         wp.append((p_creased_limb(f"G3Pants_{side}", leg_stations, pants_mat, seg=18), leg_w))
 
+        # Side wings tuck behind the impact cup. Split weights follow a bent leg.
+        for sign in [-1,1]:
+            wing=section_skin('KneeWing',[
+                (kn.z+dz,kn.x+sign*dx*bulk,kn.y+dy*bulk,.014*bulk,.023*bulk)
+                for dz,dx,dy in [(-.066,.048,.058),(-.044,.067,.059),(-.018,.071,.066),
+                                 (.015,.073,.065),(.042,.068,.062),(.062,.053,.053)]],
+                 mats['tac_black'],8,.83)
+            wp.append((wing,{f"LowerLeg_{side}":.65,f"UpperLeg_{side}":.35}))
+            wp.append((p_cyl("KneeStud",.007,.007,.009,
+                (kn.x+sign*.067*bulk,kn.y+.089*bulk,kn.z+.008),mats['gunmetal'],
+                rot=(math.pi/2,0,0),verts=8,bevel=0),{f"LowerLeg_{side}":.65,f"UpperLeg_{side}":.35}))
+
         # Thigh Bellows Cargo Pocket + Flap
         thigh_mid = hip.lerp(kn, 0.46)
         wp.append((soft_gear(
@@ -2047,13 +2107,13 @@ def add_cod_lower_body_and_arms(
 
         # Articulated Two-Tone Crye AirFlex Molded Knee Pad (foam surround + ribbed polymer impact cap)
         wp.append((soft_gear(
-            f"KneeSurround_{side}", (0.118 * bulk, 0.048, 0.148),
+            f"KneeSurround_{side}", (0.159 * bulk, 0.068, 0.179),
             (kn.x, kn.y + 0.068 * bulk, kn.z),
-            armor_mat if heavy_armor else pants_mat, bevel=0.016
+            armor_mat, bevel=0.016
         ), {f"LowerLeg_{side}": 0.65, f"UpperLeg_{side}": 0.35}))
         wp.append((soft_gear(
-            f"KneeCapShell_{side}", (0.096 * bulk, 0.038, 0.112),
-            (kn.x, kn.y + 0.094 * bulk, kn.z),
+            f"KneeCapShell_{side}", (0.121 * bulk, 0.043, 0.134),
+            (kn.x, kn.y + 0.098 * bulk, kn.z),
             patch_mat if heavy_armor else mats['tac_black'], bevel=0.014
         ), {f"LowerLeg_{side}": 0.65, f"UpperLeg_{side}": 0.35}))
         if heavy_armor:
@@ -3966,11 +4026,11 @@ def compact_skin(gltf, rest):
             if k in packed:continue
             src=read_field(prim['attributes']['NORMAL'])
             assert views[k]['byteLength']==src.nbytes and normal['componentType']==5126
-            rows=np.zeros((len(src),4),dtype='<i2')
-            rows[:,:3]=np.rint(np.clip(src,-1,1)*32767)
+            rows=np.zeros((len(src),4),dtype=np.int8)
+            rows[:,:3]=np.rint(np.clip(src,-1,1)*127)
             packed[k]=rows.tobytes()
-            views[k]['byteStride']=8
-            normal.update(componentType=5122,normalized=True)
+            views[k]['byteStride']=4
+            normal.update(componentType=5120,normalized=True)
             normal.pop('min',None)
             normal.pop('max',None)
     for mesh in gltf['meshes']:

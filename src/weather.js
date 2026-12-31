@@ -25,6 +25,13 @@ function initWeather(){
  mistTex=tex(256,256,c=>{const a=c.createImageData(256,256);for(let i=0;i<65536;i++){let x=i%256,y=i>>8,k=(x+512*y)*4,v=patina.image.data[k]/255;let r=Math.hypot(x-128,y-128)/128;a.data.set([255,255,255,255*Math.max(0,1-r*r)*(v*v*1.5)],i*4)}c.putImageData(a,0,0)})
 }
 function weatherShader(sh,body){
+ body+=`
+ // Broad wind-driven patches of shade over the quay.
+ float cover=texture2D(erosion,(yardPos.xz-yardPos.y*sunVec.xz/max(sunVec.y,.1))*.0055+clockSec*vec2(-.0017,.0004)).r;
+ float haze=1.-exp(-.003*max(0.,distance(yardPos,eyeWS)-12.));
+ outgoingLight*=mix(vec3(.77,.81,.86),vec3(1.07,1.046,1.023),smoothstep(.31,.66,cover));
+ outgoingLight+=sunTint*haze*(.04+.23*pow(max(dot(normalize(yardPos-eyeWS),sunVec),0.),6.))*exp(-.145*max(0.,yardPos.y));
+`;
  Object.assign(sh.uniforms,climate);
  sh.vertexShader='varying vec3 yardPos;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nyardPos=(modelMatrix*vec4(position,1.)).xyz;');
  sh.fragmentShader='varying vec3 yardPos; uniform sampler2D erosion,poolView,contact; uniform mat4 project; uniform float wet,clockSec;uniform vec3 eyeWS,sunVec,sunTint;\n'+sh.fragmentShader.replace('#include <output_fragment>',body+'\n#include <output_fragment>')
@@ -53,11 +60,103 @@ function roadShader(sh){weatherShader(sh,`
  outgoingLight*=mix(.22,.95,grit.r)*(.68+coarse.r*.64)*(.76+grit.g*.48);
  outgoingLight*=1.-.43*scar;
  outgoingLight*=.83+.34*stone.g;
+ // Paired curved haulage wheel paths, aggregate exposed in the worn channels.
+ float lane=abs(abs(xz.x+.19*sin(.29*xz.y)+.52*sin(.097*xz.y)) - 2.88);
+ float path=abs(lane-.96);
+ float tyre=(1.-smoothstep(.09,.19,path+(grit.r-.5)*.146))*smoothstep(.34,.63,coarse.r+.23*grit.r);
+ float tread=1.-smoothstep(.1,.4,abs(fract(6.3*xz.y+path*3.)-.5));
+ tyre*=.63+.37*tread*(1.-smoothstep(3.,12.,length(eyeWS-yardPos)));
+ float silt=smoothstep(.06,.46,1.-cavity)*smoothstep(.31,.7,grit.r+.12*stone.g);
+ outgoingLight=mix(outgoingLight,outgoingLight*vec3(.61,.52,.39)+vec3(.043,.029,.012),silt);
+ outgoingLight*=1.-tyre*.42;
+ float edge=smoothstep(.494,.55,depth)*(1.-pool)*wet;
+ outgoingLight*=1.-.18*edge;
+ vec3 H=normalize(E+sunVec);
+ float sheen=pow(max(0.,dot(normalize(vec3((stone.b-.5)*.53,1.,(stone.a-.5)*.53)),H)),24.);
+ outgoingLight+=sunTint*sheen*(.034+.086*edge+.092*tyre)*wet;
  outgoingLight+=sunTint*pow(highlight,68.)*.18*wet*(.16+pool);
  outgoingLight=mix(outgoingLight,glint*.75+vec3(.008,.015,.018),pool*fresnel+.028*wet);
  outgoingLight*=cavity;
  outgoingLight+=vec3(.46,.279,.119)*lamps*(.68+.39*grit.r+.41*pool);
 `)}
+// One small footprint atlas per deployment. Rooms occupy columns, floors occupy rows.
+// Keep shadows in world coordinates when swapping the player and reflection cameras.
+const roomField={planAO:{value:null},nearPlan:{value:new T.Vector4(999,999,0,0)},
+ planParams:{value:new T.Vector4()},planSun:climate.sunVec,planTint:climate.sunTint};
+function bakePlans(){
+ const size=160;
+ roomField.planAO.value?.dispose();
+ const map=roomField.planAO.value=tex(size*6,size*2,c=>{
+  c.fillStyle='#fff';c.fillRect(0,0,c.canvas.width,c.canvas.height);
+  for(const r of raidRooms)for(const floor of [0,1]){
+   if(floor&&!r.deck)continue;
+   c.save();c.translate((r.id+.5)*size,(floor+.5)*size);c.scale(size/11,size/9);
+   c.beginPath();c.rect(-5.5,-4.5,11,9);c.clip();
+   for(const s of floor?r.deckWalls:solids){
+    if(s.lo>(floor?r.deck:0)+.17||s.flight||s.stairStop||s.rail||s.h-(floor?r.deck:0)<.18)continue;
+    if(Math.abs(s.x-r.x)>5.36||Math.abs(s.z-r.z)>4.49)continue;
+    for(let j=0;j<9;j++){
+     const pad=.007*j*j-.051;
+     c.fillStyle='rgba(0,0,0,'+(.194-j*.017)+')';
+     c.fillRect(s.l-r.x-pad,s.t-r.z-pad,s.w+2*pad,s.d+2*pad)
+    }
+   }
+   c.restore()
+  }
+ });
+ map.flipY=false;map.encoding=T.LinearEncoding;map.anisotropy=1;
+ map.generateMipmaps=false;map.minFilter=T.LinearFilter
+}
+function selectPlan(){
+ const p=roomField.nearPlan.value;let closest=17,r;
+ for(const a of raidRooms){
+  const d=Math.hypot(a.x-cam.position.x,a.z-cam.position.z);
+  if(d<closest){closest=d;r=a}
+ }
+ if(!r){p.w=0;return}
+ p.set(r.x,r.z,r.deck||10,clamp((17-closest)/8,0,1));
+ roomField.planParams.value.set(r.id,r.flip,r.blinds?.position.y??2.47,r.gate)
+}
+function injectPlan(sh,pos){
+ Object.assign(sh.uniforms,roomField);
+ sh.fragmentShader=`
+ uniform vec4 nearPlan,planParams;
+ uniform sampler2D planAO;
+ uniform vec3 planSun,planTint;
+ float softSpan(float v,float extent){return 1.-smoothstep(extent-.07,extent+.07,abs(v));}
+ vec3 bouncePlan(vec3 p,vec3 lit,vec3 albedo){
+  vec2 q=p.xz-nearPlan.xy;
+  if(nearPlan.w<=0.||abs(q.x)>5.12||abs(q.y)>4.24||p.y>8.)return lit;
+  float deck=step(nearPlan.z-.07,p.y);
+  float h=p.y-deck*nearPlan.z;
+  if(h>mix(min(4.3,nearPlan.z-.22),3.29,deck))return lit;
+  vec2 uv=(q/vec2(11.,9.)+.5+vec2(planParams.x,deck))/vec2(6.,2.);
+  float shadow=texture2D(planAO,uv).r;
+  float ground=1.-smoothstep(.04,.47,h);
+  float ao=mix(1.,shadow,ground);
+  float endWall=1.-smoothstep(.0,.82,4.24-abs(q.y));
+  float side=1.-smoothstep(.0,.82,5.12-abs(q.x));
+  // Nearest row of overhead strip fixtures. Downward spill, cooler in wards.
+  vec2 lamp=vec2(abs(q.x)-step(1.65,abs(q.x))*mix(3.22,3.48,deck),abs(q.y)-mix(2.2,2.,deck));
+  float pool=1./(1.+dot(lamp*vec2(1.17,.82),lamp));
+  vec3 strip=abs(planParams.x-2.5)<1.?vec3(.63,.91,1.):vec3(1.,.81,.58);
+  vec3 bounced=albedo*strip*(.079+.34*pool);
+  float sky=exp(-.76*(5.12-abs(q.x)))*softSpan(q.y,2.58);
+  sky+=exp(-.86*(4.24-q.y))*mix(clamp((planParams.z-1.13)*.75,0.,1.),1.,max(deck,softSpan(q.x,planParams.w)));
+  bounced+=albedo*vec3(.23,.34,.47)*sky;
+  // Project the real side opening, jambs and sill along the map's sunlight direction.
+  float t=(5.18-sign(planSun.x)*q.x)/max(.01,abs(planSun.x));
+  float z=q.y+t*planSun.z,y=h+t*planSun.y;
+  float aperture=planSun.x*planParams.y>0.?softSpan(z,2.28)*softSpan(y-1.875,.565):
+     softSpan(z-.78,1.17)*softSpan(y-1.47,1.47);
+  if(deck>.5)aperture=softSpan(y-1.735,.652)*softSpan(z,2.58)*(1.-softSpan(z,.175));
+  bounced+=albedo*planTint*aperture*(.92-.48*smoothstep(.2,2.4,h));
+  vec3 result=(lit*(.83+.17*pool)+bounced)*ao*(1.-.105*(endWall+side)-.22*endWall*side);
+  return mix(lit,result,nearPlan.w);
+ }
+ `+sh.fragmentShader.replace('#include <output_fragment>',
+  'outgoingLight=bouncePlan('+pos+',outgoingLight,diffuseColor.rgb);\n#include <output_fragment>')
+}
 function wallShader(sh){weatherShader(sh,`
  if(eyeWS.y<0. && yardPos.y<.07)discard;\n vec2 uvY=vec2(yardPos.x+yardPos.z,yardPos.y);
  float dust=texture2D(erosion,uvY*vec2(.41,.08)).r;
@@ -70,7 +169,7 @@ function wallShader(sh){weatherShader(sh,`
  // Diffuse bounce on the lower part of walls near warm pools of light.
  vec2 bounced=texture2D(contact,yardPos.xz/vec2(184.,-196.)+.5).rg;
  outgoingLight+=vec3(.143,.082,.036)*max(0.,bounced.r-bounced.g)*(1.-smoothstep(1.1,3.8,yardPos.y));
-`)}
+`);injectPlan(sh,'yardPos')}
 function contactBake(){
  if(contactMap)contactMap.dispose();
  contactMap=climate.contact.value=tex(1024,1024,c=>{
@@ -134,7 +233,7 @@ function vapour(x,y,z,sz,color=0x52616b,alpha=.35,n=12){
  }
 }
 function setWeather(idx){
- lastShade=mirrorLast=-1;contactBake();airborne.material.uniforms.dustTint.value.setHex([0xffda9f,0xffaf62,0x91cfff,0xcefff8][idx]);
+ lastShade=mirrorLast=-1;contactBake();bakePlans();airborne.material.uniforms.dustTint.value.setHex([0xffda9f,0xffaf62,0x91cfff,0xcefff8][idx]);
  light.target.position.set(0,0,0);
  light.intensity*=[.94,1,.57,1][idx];hemi.intensity*=[.72,.69,.54,.7][idx];
  renderer.toneMappingExposure=[.99,1,.91,.99][idx];
@@ -183,7 +282,7 @@ function focusSun(){
 }
 function renderRaid(target=null){
  flushParts();
- roomLighting();
+ selectPlan();roomLighting();
  if(fieldLight)fieldLight.intensity=(mode==='play'||mode==='search')&&p?.lamp&&!airlift?3.15:0;
  const t=elapsed;
  airborne.visible=!!save.quality;climate.clockSec.value=t;climate.wet.value=save.quality?[1,.65,1,.72][loadedMap]:0;

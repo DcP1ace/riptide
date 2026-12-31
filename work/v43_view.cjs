@@ -21,7 +21,7 @@ for(const map of [0,1,2,3]){
   return [renderer.info.render.calls,renderer.info.render.triangles,raidRooms.length,start.x,start.z,world.children.filter(o=>o.userData.scenic).length,renderer.shadowMap.enabled]
  },map);
  console.log(map,info);assert.equal(info[2],6);
- assert.equal(info[5],[18,18,18,17][map]);
+ assert.equal(info[5],[28,28,28,27][map]);
  assert(info[1]<400000,'Unexpected geometry count in the spawn view');
  await snap(tag+'-spawn'+map);
  const invariant=await ev(()=>{

@@ -69,14 +69,14 @@ function inspectActors(){
  for(let [x,y,z,col,k] of [[-2.1,3.1,3.1,0xfff0d6,2.35],[2.2,2.2,-2.1,0x9adfff,2.55],[-2.1,1.1,-1.2,0xff944d,1.85]]){
   const l=new T.DirectionalLight(col,k);l.position.set(x,y,z);stage.add(l)
  }
- const a=inspection={panel,stage,camera,hero,deck,bg,site:-1,orbit:.44,tilt:.23,tier:1,action:0,fall:0,idx:0,angle:-.57,zoom:1,grab:null,last:performance.now(),frame:0,actors:[],charge:0};
+ const a=inspection={panel,stage,camera,hero,deck,bg,roomView:0,site:-1,orbit:.44,tilt:.23,tier:1,action:0,fall:0,idx:0,angle:-.57,zoom:1,grab:null,last:performance.now(),frame:0,actors:[],charge:0};
  for(const e of foes)e.mesh.traverse(o=>o.skeleton?.dispose());
  foes=[];mobGroup.clear();activeMixers.length=0;effects.forEach(clearFx);effects=[];fxGroup.clear();
  buildInspectionActors(a);
  flameLight.intensity=blastLight.intensity=elapsed=0;weaponGroup.visible=false;skillGroup.visible=false;
  const btns=(names,key)=>names.map((n,i)=>'<button data-'+key+'="'+i+'" onclick="inspectPick(\''+key+'\','+i+')">'+n+'</button>').join('');
- panel.innerHTML='<div class="exHead"><span class="bars"></span> RIPTIDE　 /　FIELD INTEL　 <b>04.4</b><button class="exSwitch" onclick="inspectPick(\'site\',inspection.site<0?0:-1)">建筑检视　↗</button><button onclick="endInspection()">返回大厅　×</button></div>'+
- '<div class="exBody"><div class="exCode"></div><h1></h1><div class="exOptions exSites" hidden>'+btns(roomTypes.map(r=>r.name),'site')+'</div><div class="exPeople"><div class="exOptions">'+btns(['港区守卫','中控精锐','重装首领'],'tier')+'</div>'+
+ panel.innerHTML='<div class="exHead"><span class="bars"></span> RIPTIDE　 /　FIELD INTEL　 <b>04.5</b><button class="exSwitch" onclick="inspectPick(\'site\',inspection.site<0?0:-1)">建筑检视　↗</button><button onclick="endInspection()">返回大厅　×</button></div>'+
+ '<div class="exBody"><div class="exCode"></div><h1></h1><div class="exOptions exSites" hidden>'+btns(roomTypes.map(r=>r.name),'site')+'</div><div class="exRoomView" hidden><h4>检视视角</h4><div class="exOptions exSites">'+btns(['外立面','进入室内','拉开抽屉','打开柜门'],'room-view')+'</div></div><div class="exPeople"><div class="exOptions">'+btns(['港区守卫','中控精锐','重装首领'],'tier')+'</div>'+
  '<h4>骨骼动作</h4><div class="exOptions">'+btns(['待机','巡逻','冲刺','瞄准','受击','倒地','左移','右移','推进'],'action')+'</div>'+
  '<div class="exOptions fallOptions" hidden>'+btns(['后仰','前扑','左倒','右倒','跪倒'],'fall')+'</div>'+
  '</div><h4>战区光照</h4><div class="exOptions">'+btns(mapDefs.map(m=>m.name),'idx')+'</div>'+
@@ -87,7 +87,10 @@ function inspectActors(){
  panel.onpointerdown=e=>{if(e.target.closest('button'))return;panel.setPointerCapture(e.pointerId);a.grab=e.clientX;a.grabY=e.clientY};
  panel.onpointermove=e=>{
   if(a.grab==null)return;
-  if(a.site>=0){
+  if(a.site>=0&&a.roomView){
+   a.orbit+=(e.clientX-a.grab)*.004/a.zoom;
+   a.tilt=clamp(a.tilt+(e.clientY-a.grabY)*.004/a.zoom,-1.32,1.69)
+  }else if(a.site>=0){
    a.orbit-=(e.clientX-a.grab)*.009;
    a.tilt=clamp(a.tilt+(e.clientY-a.grabY)*.007,-.09,1.34)
   }else a.angle+=(e.clientX-a.grab)*.013;
@@ -107,10 +110,13 @@ function inspectActors(){
   if(!f||typeof window.importCustomGLB!=='function')return;
   window.importCustomGLB(f,{type:'character',tier:a.tier,name:f.name})
  };
- inspectPick('idx',save.map);inspectPick('tier',1);if(location.hash==='#sites')inspectPick('site',0);resize();inspectionLoop(performance.now())
+ inspectPick('idx',save.map);inspectPick('tier',1);if(location.hash==='#sites')inspectPick('site',0);
+ if(location.hash==='#inside'){inspectPick('site',2);inspectPick('room-view',1)}
+ resize();inspectionLoop(performance.now())
 }
 function inspectPick(key,v){
  const a=inspection;if(!a)return;
+ if(key==='room-view'){a.roomView=v;resetRoomView(a);return}
  a[key]=v;
  if(key==='site'||key==='idx'){
   buildMap(a.idx,a.site);mirrorLast=-1;a.stage.environment=scene.environment;
@@ -128,7 +134,7 @@ function inspectPick(key,v){
     a.panel.querySelector('.exCode').textContent='0'+(v+1)+'  /  '+roomTypes[v].code+'   ·   '+(raidRooms[0].deck?'双层':'单层')
    }else inspectPick('action',a.action)
   }
-  a.dirty=true
+  resetRoomView(a);a.dirty=true
  }else{
   if(key==='tier')a.action=0;
   a.actors.forEach((r,i)=>r.mesh.visible=i===a.tier);
@@ -151,14 +157,54 @@ function inspectBlast(){
  audioOn();sound(210,.55,.66,'triangle',28);sound(1600,.68,.52,'noise');
  detonate(new V(-.7,.32,cam.position.z-8),1.1);a.charge=3.2
 }
+// Preview the actual level and hinge transforms without stocking loot or charging a raid.
+function inspectRoom(a,r,dt){
+ const views=[[.1,3.57,-1.34,-2.2,1.43],[2.05,-.86,2.57,-3.66,1.03],
+  [.83,2.94,3.65,1.18,1.21],[1.15,2.59,3.66,.68,1.11],
+  [1.71,2.41,4.02,2.06,1.04],[.62,-1.17,3.52,.44,1.26]];
+ const [x,z,gx,gz,h]=views[r.id];
+ let level=r.deck||0;
+ if(a.roomView===1){
+  cam.position.set(r.x+x*r.flip,level+1.63,r.z+z);
+  cam.lookAt(r.x+gx*r.flip,level+h,r.z+gz)
+ }else{
+  const f=r.fittings.find(q=>a.roomView===3?q.key==='cupboard':r.deck?['071','desk'].includes(q.key):q.key==='lower');
+  level=f.level;
+  const locker=f.kind==='cabinet';
+  const length=locker?2.25:1.54,side=(locker?.73:.49)*r.flip;
+  cam.position.set(f.x+Math.sin(f.yaw)*length+Math.cos(f.yaw)*side,
+   level+1.57,f.z+Math.cos(f.yaw)*length-Math.sin(f.yaw)*side);
+  cam.lookAt(f.x,f.h+.06,f.z);
+  a.previewTime+=dt;
+  if(a.previewTime>.32&&f.k!==1)slideFixture(f,dt)
+ }
+ cam.rotation.order='YXZ';cam.rotation.y+=a.orbit-.44;cam.rotation.x=clamp(cam.rotation.x+a.tilt-.23,-1.45,1.45);
+ cam.fov=72/a.zoom;sky.position.copy(cam.position);
+ a.previewFloor=level
+}
+function resetRoomView(a){
+ a.previewTime=0;a.zoom=1;a.orbit=.44;a.tilt=.23;
+ const r=raidRooms[0];
+ if(a.site>=0){
+  if(!r.deck&&a.roomView===3)a.roomView=2;
+  a.panel.querySelector('[data-room-view="3"]').hidden=!r.deck;
+  a.panel.querySelector('.exHelp').textContent=a.roomView?'拖动环视　 /　滚轮缩放　 /　双击复位　 /　再次点选可重播':'拖动环绕　 /　上下拖动俯瞰　 /　滚轮缩放　 /　双击复位';
+  for(const f of r.fittings)if(f.kind!=='loose'){f.k=0;slideFixture(f,0)}
+ }
+ a.panel.querySelector('.exRoomView').hidden=a.site<0;
+ a.panel.querySelectorAll('[data-room-view]').forEach(b=>b.classList.toggle('lit',+b.dataset.roomView===a.roomView))
+}
 function inspectionLoop(now){
  const a=inspection;if(!a)return;
  const dt=Math.min(.065,(now-a.last)*.001);a.last=now;elapsed+=dt;
  if(a.site>=0){
   const r=raidRooms[0],h=[3.45,4.56,4.46,6.45,3.18,6.13][a.site];
+  if(a.roomView)inspectRoom(a,r,dt);
+  else{
   const dist=(r.id===3||r.id===5?25:r.deck?22.5:20.5)*Math.max(1,1.56/cam.aspect)/a.zoom,flat=dist*Math.cos(a.tilt);
   cam.position.set(r.x+flat*Math.sin(a.orbit),Math.max(.45,h+dist*Math.sin(a.tilt)),r.z+flat*Math.cos(a.orbit));
   cam.lookAt(r.x,h-.4,r.z);sky.position.copy(cam.position);cam.fov=46;
+  }
   cam.setViewOffset(innerWidth,innerHeight,-innerWidth*.157,0,innerWidth,innerHeight);
   renderRaid();cam.clearViewOffset();a.frame=requestAnimationFrame(inspectionLoop);return
  }

@@ -523,6 +523,243 @@ for s in (-1,1):
         box(stone,4.278*s,roof+.321,2.138-j*1.339,.345,.56,.842,.055)
 finish('RecordHouse')
 
+
+# Interior fittings. Origin is the floor of a fixture, the tray centre or
+# the hinge axis. +Z faces the person using the furniture.
+paper=0xebe2c8
+paint=0x57676b
+navy=0x26363e
+wood=0x936b48
+rubber=0x1b2327
+aqua=0x3e817b
+def pull(x,y,z,w=.33):
+    cable(zinc,[(x-w,y,z),(x-w,y,z+.052),(x-w+.021,y,z+.074),
+          (x+w-.021,y,z+.074),(x+w,y,z+.052),(x+w,y,z)],.014,7)
+    for s in (-1,1):washer(x+s*w,y,z,iron,.031)
+
+def ticket(x,y,z,w):
+    box(iron,x,y,z,w+.02,.081,.014,.004)
+    box(paper,x,y,z+.01,w,.062,.009)
+    for i in range(2):
+        box(0x60584a,x-.012+i*.01,y+.012-i*.019,z+.016,w*(.74-i*.22),.006,.003)
+
+def pedestal(y,h,w,d,face):
+    box(rubber,0,y+.054,-d/2,w-.092,.107,d-.08,.016)
+    box(iron,0,y+h/2,-d+.023,w,h,.046)
+    for s in (-1,1):
+        box(face,s*(w/2-.04),y+h/2,-d/2,.079,h,d,.012)
+        box(zinc,s*(w/2-.088),y+h-.249,-d/2,.031,.045,d-.043)
+    for i in range(2):
+        u=(h-.409)/2
+        cy=y+.097+u*(i+.5)
+        box(face,0,cy,-.042,w-.177,u-.014,.092,.012)
+        box(ash,0,cy+.026,.009,.54,.085,.015,.005)
+        pull(0,cy+.025,.015,.202)
+        ticket(.48,cy,.014,.164)
+    box(iron,0,y+h-.311,-d/2,w-.137,.024,d)
+    box(zinc,0,y+h,-d/2,w+.048,.054,d+.049,.015)
+
+for mission in (False,True):
+    # Pressed steel return, lip, lock cylinder and recessed label.
+    face=0xc37635 if mission else paint
+    box(iron,0,0,-.006,1.296,.281,.086,.014)
+    box(face,0,0,.032,1.276,.259,.039,.012)
+    box(deep,0,-.007,.053,.638,.117,.012,.005)
+    pull(0,.005,.057,.241)
+    ticket(.472,.018,.053,.203)
+    for rad,depth,col in [(.043,.073,iron),(.029,.082,bolt)]:
+        pipe(col,(-.494,.024,.046),(-.494,.024,depth),rad,n=12)
+    box(rubber,-.494,.024,.084,.011,.039,.006)
+    box(ash,0,-.123,-.302,1.206,.024,.528,.009)
+    box(deep,0,-.108,-.299,1.182,.008,.486)
+    box(ash,0,-.015,-.551,1.205,.208,.027)
+    for s in [-1,1]:
+        box(paint,.591*s,-.021,-.282,.024,.215,.509)
+        box(zinc,.604*s,-.007,-.313,.022,.049,.455)
+    for j in range(3):
+        box([0xb99865,paper,0x78634a][j],-.296,-.097+.013*j,-.236,.394,.013,.278,rot=.052*j)
+    box(0xdfca9d,-.342,-.074,-.235,.186,.006,.123,rot=.1)
+    for j in range(4):
+        box(ash,-.341,-.069,-.27+.019*j,.122,.002,.005,rot=.1)
+    for i in range(3):
+        pipe([iron,oxide,zinc][i],(.054,-.086,-.287+i*.04),(.334,-.086,-.255+i*.04),.013,n=6)
+    box(ash,.397,-.034,-.302,.023,.156,.464)
+    finish('EvidenceTray' if mission else 'UtilityTray')
+
+# A common bank of two drawers supporting the office top, and a higher rolling chest.
+pedestal(0,.817,1.548,.994,0x46565a)
+finish('Pedestal')
+pedestal(0,1.,1.49,.708,0x46595f)
+box(0x897659,0,1.05,-.353,1.541,.086,.799,.021)
+finish('RollCab')
+
+# Rounded metal door, inset air louvres, continuous piano hinge.
+box(navy,.664,0,0,1.328,2.241,.094,.031)
+box(paint,.664,0,.041,1.243,2.155,.041,.015)
+for y in [-.799,.792]:
+    box(deep,.645,y,.062,.934,.31,.023,.008)
+    for j in range(5):box(ash,.645,y-.112+j*.056,.088,.884,.032,.069,.007,tilt=.434)
+for y in [-.883,0,.883]:
+    pipe(zinc,(.003,y-.104,0),(.003,y+.104,0),.043,n=8)
+box(iron,1.128,.003,.076,.137,.455,.042,.016)
+cable(ochre,[(1.124,-.166,.091),(1.124,-.158,.171),(1.124,-.116,.196),
+             (1.124,.116,.196),(1.124,.158,.171),(1.124,.166,.091)],.023,8)
+ticket(.641,.378,.071,.346)
+for j in range(2):
+    box(iron,.66,.56-j*1.212,-.06,1.192,.045,.037)
+finish('LockerLeaf')
+
+# Actual folded steel table and cable basket, leaving two drawer apertures open.
+box(ash,0,.813,0,3.724,.071,1.113,.018)
+box(0xa2957a,0,.866,0,3.756,.055,1.139,.018)
+box(navy,0,.532,-.482,3.568,.497,.037)
+for j in range(9):box(iron,-.731+j*.181,.6,-.462,.114,.028,.015)
+for s in [-1,1]:
+    box(ash,s*1.78,.422,0,.081,.789,1.02,.013)
+    box(rubber,s*1.78,.047,0,.142,.093,1.051,.016)
+finish('OfficeTop')
+# Small details stay within the monitor footprint, clear of loose pickups.
+box(deep,0,.018,0,.893,.036,.276,.011,tilt=-.076)
+for j in range(5):
+    for i in range(14):
+        box(0x727875 if j==0 else 0x424c50,(i-6.5)*.06,.052-.004*j,(j-2)*.049,.053,.022,.041)
+box(iron,.536,.032,.012,.136,.062,.188,.03)
+cable(rubber,[(.535,.03,-.074),(.55,.012,-.22),(.435,.007,-.295),(.24,.007,-.33)],.006,5)
+finish('Keyset')
+
+# Slotted steel shelves lined with folded cartons or cloth-backed ring files.
+for file in (False,True):
+    for s in (-1,1):
+        for d in (-1,1):
+            box(ash,s*1.273,1.273,d*.415,.068,2.546,.069,.009)
+            if d>0:
+                for j in range(12):box(deep,s*1.273,.17+.198*j,.452,.022,.064,.006)
+    for s in [-1,1]:bridge(zinc,(-1.26*s,.158,-.399),(1.26*s,2.478,-.399),.041)
+    for j in range(5):
+        y=.119+.597*j
+        box(iron,0,y,0,2.637,.052,.892,.012)
+        box(lead,0,y,.452,2.633,.081,.017)
+        if j==4:break
+        if file:
+            for i in range(11):
+                h=.41+.052*math.sin(j*12+i*3.23)
+                a=-1.11+.218*i
+                if (i+j*3)%17==5:continue
+                c=[0x824c40,0x716553,0x385656,0x3f4856][(i+j*2)%4]
+                box(c,a,y+.033+h/2,.102,.189,h,.598,.014)
+                box(paper,a,y+.036+h/2,.411,.111,.204,.015)
+                box(ash,a,y+.092+h/2,.422,.088,.014,.004)
+                pipe(rubber,(a,y+.095,.409),(a,y+.095,.421),.026,n=7)
+        else:
+            for i in range(3):
+                a=.799*(i-1);h=.367+.053*((i+j)%3)
+                c=[0x92623d,0xa5825b,0x736953][(i+2*j)%3]
+                box(c,a,y+.03+h*.5,.014,.746,h,.754,.013)
+                box(0xae916b,a,y+.03+h*.5,.398,.102,h,.018)
+                box(0xb59a70,a,y+.034+h,.013,.103,.015,.771)
+                ticket(a+.175,y+.203,.397,.176)
+                for k in [-1,1]:box(0x412e21,a+k*.263,y+h-.041,.397,.024,.087,.018)
+    finish('Binders' if file else 'StockRack')
+
+# Mobile treatment bed, handrails, a quilted cotton cover and a soft pillow.
+def cushion(cx,y,w,d,h,c):
+    layers=[]
+    for t in [-1,-.75,-.42,.13,.64,.91,1]:
+        scale=.765+.235*(max(0,1-t*t)**.41)
+        path=outline(y+h*t,w*scale,d*scale,.145*scale)
+        path=[(x+cx,yy+.014*sin(9*z+7*x)*cos(3*x)-.035*t*(x*x+z*z),z) for x,yy,z in path]
+        if layers:ribbon(c,layers[-1],path,True)
+        layers.append(path)
+    polygon(c,layers[-1][:-1])
+    polygon(c,layers[0][:-1])
+    cable(0x959b89,layers[3],.007,5)
+box(iron,0,.494,0,2.48,.086,1.047,.024)
+box(paper,0,.626,0,2.467,.188,1.067,.061)
+cushion(.867,.802,.324,.459,.108,0xe9e7d7)
+for s in (-1,1):
+    for k in (-1,1):
+        x=s*.963;z=k*.397
+        pipe(iron,(x,.126,z),(x,.298,z),.047,n=7)
+        for col,rt,d in [(rubber,.116,.103),(zinc,.069,.114),(iron,.026,.124)]:
+            pipe(col,(x,.118,z-d/2),(x,.118,z+d/2),rt,n=12)
+    cable(0xadb6ab,[(s*1.251,.462,-.487),(s*1.251,.949,-.487),(s*1.251,1.016,-.433),
+        (s*1.251,1.016,.433),(s*1.251,.949,.487),(s*1.251,.462,.487)],.037,8)
+    box(aqua,s*1.24,.731,0,.054,.382,.946,.024)
+    box(ash,0,.286,s*.406,2.099,.074,.097,.009)
+    bridge(zinc,(-.89,.276,s*.403),(.827,.465,s*.403),.067)
+    bridge(zinc,(.89,.276,s*.403),(-.827,.465,s*.403),.067)
+    cable(zinc,[(-.45,.506,.56*s),(-.45,.851,.56*s),(-.392,.903,.56*s),(.73,.903,.56*s),
+        (.811,.837,.56*s),(.811,.506,.56*s)],.019)
+    for k in range(4):pipe(zinc,(-.282+k*.272,.5,.56*s),(-.282+k*.272,.89,.56*s),.013,n=6)
+prev=None
+for i in range(29):
+    u=i/28;x=-1.212+1.724*u
+    row=[]
+    for j in range(17):
+        v=(j-8)/8
+        z=.578*math.sin(v*1.516)
+        drop=.231*abs(v)**8
+        gather=.016*math.sin(x*21+v*5)+.012*math.sin(v*12+x*9)+.006*math.cos(46*x-v*6)
+        row.append((x+.012*sin(11*v),.778+gather-drop+.04*math.exp(-((u-.915)/.046)**2),z))
+    if prev:ribbon(0x92b6a6 if i in (24,26) else 0x3d817d,prev,row,True)
+    prev=row
+finish('TreatmentBed')
+
+# Suspended screen. The cloth follows the rail at its top and relaxes below.
+pipe(zinc,(-1.34,2.418,0),(1.34,2.418,0),.029)
+for s in (-1,1):
+    pipe(ash,(1.233*s,2.42,0),(1.233*s,3.295,0),.016)
+for i in range(13):
+    x=-1.259+i*.209
+    pipe(iron,(x,2.243,0),(x,2.422,0),.013,n=6)
+prev=None
+for j in range(13):
+    t=j/12
+    row=[]
+    for k in range(99):
+        x=2.544*(k/98-.5)
+        wave=sin(x*30+.28*cos(3*t+x*4))
+        z=(.06+.013*t)*wave+.021*t*cos(4*x)
+        row.append((x,2.31-2.163*t-.027*sin(x*14.97+.14),z))
+    if prev:ribbon(0x437977 if j in [1,11] else 0x59958c,prev,row,True)
+    prev=row
+finish('ScreenCloth')
+
+# Reinforced workbench with rounded drawers and an open shelf below.
+box(0x84785f,0,.79,0,1.837,.084,2.592,.024)
+for s in [-1,1]:
+    for end in [-1,1]:
+        x=.816*s;z=1.178*end
+        box(iron,x,.395,z,.099,.707,.094,.013)
+        box(rubber,x,.05,z,.148,.091,.146,.017)
+    box(ash,0,.59,s*1.177,1.651,.307,.091)
+box(paint,0,.157,0,1.713,.075,2.361,.016)
+for j in range(3):
+    z=.73*(j-1)
+    box(iron,0,.592,z,1.655,.302,.72,.011)
+    for s in [-1,1]:
+        box(0x465860,.842*s,.583,z,.054,.269,.70,.011)
+        cable(zinc,[(s*.861,.596,z-.18),(s*.908,.596,z-.173),(s*.908,.596,z+.173),
+                    (s*.861,.596,z+.18)],.013,6)
+    box([wood,0x697167,0x89643f][j],.033,.307,z,1.446,.217,.555,.016)
+finish('ServiceBench')
+
+# Ventilated rack with aluminium ears, patch leads and status diodes.
+box(rubber,0,1.31,0,.821,2.607,.848,.034)
+for s in [-1,1]:
+    box(ash,s*.39,1.339,.43,.07,2.639,.063,.012)
+    box(iron,0,1.348+s*1.313,0,.872,.093,.894,.016)
+for j in range(10):
+    y=.273+j*.238
+    box(iron if j%3 else ash,0,y,.431,.675,.202,.058,.01)
+    for k in range(6):box(rubber,-.151,y-.064+.025*k,.467,.298,.012,.014)
+    for k in range(4):
+        box(0x70bea7 if k<3 else ochre,.067+k*.069,y+.035,.472,.039,.023,.015)
+    if j%2:
+        cable(oxide if j%3 else aqua,[(.166,y-.031,.47),(.2,y-.082,.587),
+           (.282,y-.208,.602),(.24,y-.251,.49)],.013,5)
+finish('PatchRack')
+
 bpy.ops.export_scene.gltf(filepath=str(out),export_format="GLB",export_yup=True,
     export_animations=False,export_texcoords=False,export_normals=True,
     export_vertex_color='ACTIVE',export_active_vertex_color_when_no_material=True)

@@ -1,5 +1,6 @@
 // Player motion uses seconds and world-space metres. Input edges are consumed once.
 function clearMotion(){
+ p.lagSide=p.lagFore=p.lastVX=p.lastVZ=0;
  p.vx=p.vz=p.speed=p.carry=p.rush=p.slide=p.skid=p.land=p.jumpBuffer=p.tap=p.fovKick=p.boltKick=0;
  p.tacSprint=p.tacPose=p.tacPending=p.inspect=0;p.tacPool=2.8;p.tacFromX=p.inspectFlip=false;
  p.run=false;p.bob=p.strafeTilt=p.swayX=p.swayY=0
@@ -101,6 +102,12 @@ function motionTick(d){
  if(practice){p.x=clamp(p.x,-4,4);p.z=clamp(p.z,44,53)}
  const dx=p.x-ox,dz=p.z-oz,moved=Math.hypot(dx,dz);
  p.speed=moved/d;
+ // Apply an impulse from the actual change in horizontal velocity, including wall stops.
+ // Decay in hand space so a mouse turn cannot pull the sights off target.
+ const deltaX=dx/d-(p.lastVX||0),deltaZ=dz/d-(p.lastVZ||0),sink=Math.exp(-d*15);
+ p.lastVX=dx/d;p.lastVZ=dz/d;
+ p.lagSide=clamp(((p.lagSide||0)+deltaX*Math.cos(p.yaw)+deltaZ*Math.sin(p.yaw))*sink,-3.4,3.4);
+ p.lagFore=clamp(((p.lagFore||0)+deltaX*Math.sin(p.yaw)-deltaZ*Math.cos(p.yaw))*sink,-3.8,3.8);
  if(!dx)p.vx=0;if(!dz)p.vz=0;
  if(p.speed<.05){p.run=false;p.slide=0}
  p.stamina=clamp(p.stamina+(p.slide?0:p.run&&!boost?(isTac?-21:-15):10)*d,0,100);

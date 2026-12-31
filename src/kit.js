@@ -37,7 +37,7 @@ function dressRig(mesh,tier){
   mark.encoding=T.sRGBEncoding;
   const patchMat=new T.MeshStandardMaterial({map:mark,roughness:.72,metalness:.08,envMapIntensity:.65});
   const backTag=new T.Mesh(flat,patchMat);
-  backTag.position.set(0,tier===2?1.34:1.31,tier===2?.355:.262);
+  backTag.position.set(0,tier===2?1.34:1.31,[.241,.263,.346][tier]);
   backTag.scale.set(.138,.038,1);
   vest.add(backTag);
 

@@ -173,13 +173,13 @@ return cube(world,color,x,bottom+h/2,z,w,h,d)}
 const steel=0x3a4a4e,yellow=0xe3a04a,lightgrey=0xabb6af,rust=0xb15332;
 function container(x,z,col,rot=false,stack=false){
 let w=rot?3.3:10,d=rot?10:3.3,h=stack?6.2:3.1;
-block(x,z,w,d,h,col);
+clad(block(x,z,w,d,h,col),5);
 let g=group(world,x,0,z);g.rotation.y=rot?Math.PI/2:0;
 for(let k=0;k<h-.1;k+=3.1){
 for(let s of [-1,1]){
 for(let q of [-1,1]){cube(g,steel,q*4.91,k+1.55,s*1.72,.156,3.05,.135);for(let y of [.17,2.93])cube(g,0xbbb8a4,q*4.91,k+y,s*1.75,.17,.185,.125)}
 for(let j of [-1.35,-.42,.42,1.35])for(let y of [.36,1.24,2.72])cube(g,steel,5.064*s,k+y,j,.065,.126,.153);
-for(let i=-4.82;i<5;i+=.37)cube(g,col,i,k+1.55,s*1.67,.18,2.93,.095);
+for(let i=-4.82;i<5;i+=.37)clad(cube(g,col,i,k+1.55,s*1.67,.18,2.93,.095),5);
 for(let j of [.09,3.01])cube(g,steel,0,k+j,s*1.68,10,.13,.12);
 for(let j of [-1.35,-.42,.42,1.35])cube(g,lightgrey,5*s,k+1.56,j,.115,2.84,.066);
 cube(g,steel,5*s,k+1.56,0,.1,3,.06)}

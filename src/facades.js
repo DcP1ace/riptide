@@ -223,6 +223,18 @@ function facadeShader(sh){
    float strip=smoothstep(.105,.12,ray.y+streak.g*.019);
    vec3 skyGlass=mix(vec3(.018,.033,.04),vec3(.157,.223,.25),strip);
    outgoingLight=mix(outgoingLight*.38,skyGlass,.57+.39*f)+vec3(.041)*rain;
+  }else if(wallData.w>4.5){
+   // Exposed enamel, oxide and rain streaks under the top rail of each freight box.
+   float drop=mod(coord.y,3.1);
+   float runoff=texture2D(erosion,coord*vec2(1.35,.043)).r;
+   float seam=smoothstep(2.1,3.04,drop)+1.-smoothstep(.02,.7,drop);
+   float pit=smoothstep(.69,.85,.45*grain.g+.56*runoff+.27*seam);
+   float oxide=smoothstep(.64,.86,.63*runoff+.22*streak.r+.14*grain.r+.24*seam);
+   outgoingLight*=.78+.32*rain+.15*grain.r;
+   outgoingLight=mix(outgoingLight,vec3(.163,.069,.031)*(.42+grain.r),.82*oxide);
+   outgoingLight=mix(outgoingLight,vec3(.23,.216,.187),pit*detail*.65);
+   float gleam=pow(max(dot(N,normalize(E+sunVec)),0.),22.);
+   outgoingLight+=sunTint*gleam*(.07+.09*grain.g)*(1.-oxide);
   }else{
    vec2 tile=abs(fract(coord*vec2(.83,1.66))-.5);
    outgoingLight*=1.-detail*.273*smoothstep(.466,.497,max(tile.x,tile.y));

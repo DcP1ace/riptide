@@ -91,10 +91,12 @@ function buildRooms(map,site=-1){
   for(let j=-3;j<=3;j++)B(edge,0,.55+j*.064,-3.39,1.07,.027,.036);
   for(let k of [-1,1])B(tint,k*.692,1.39,-3.299,.068,1.15,.115);
   // A real worktop supports the second, elevated search target.
-  wall(4.02,.92,1.86,2.53,.78,edge);
+  const bench=wall(4.02,.92,1.86,2.53,.78,edge);
+  const detailedBench=scenery('ServiceBench',X(4.02),0,z+.92);
+  if(detailedBench)bench.visible=false;
   r.counter=solids.at(-1);
-  B(0xb6bcad,4.02,.79,.92,1.95,.092,2.68);
-  for(let k=0;k<3;k++){
+  if(!detailedBench)B(0xb6bcad,4.02,.79,.92,1.95,.092,2.68);
+  if(!detailedBench)for(let k=0;k<3;k++){
    B(dark,3.077,.22+k*.2,.92,.04,.174,2.32);
    B(trim,3.048,.22+k*.2,.92,.04,.045,.64)
   }
@@ -194,8 +196,9 @@ function furnishRoom(r,{B,R,wall,sign,H,dark,edge,trim,tint,ink}){
   }
  }else if(id===1||id===5){
   // Cargo shelving / numbered document binders.
-  wall(-3.68,-3.71,2.63,.86,2.61,dark);
-  for(let j=0;j<4;j++){
+  const rack=wall(-3.68,-3.71,2.63,.86,2.61,dark);
+  if(scenery(id===1?'StockRack':'Binders',r.x-3.68*r.flip,0,r.z-3.71))rack.visible=false;
+  else for(let j=0;j<4;j++){
    let y=.16+.62*j;
    B(trim,-3.68,y,-3.15,2.68,.06,.62);
    const count=id===1?3:11;
@@ -210,10 +213,13 @@ function furnishRoom(r,{B,R,wall,sign,H,dark,edge,trim,tint,ink}){
    B(trim,0,H+1.13,4.29,9.45,.16,.64)
   }
  }else if(id===2){
-  wall(-3.67,-2.94,2.44,1.08,.59,edge);
+  const cot=wall(-3.67,-2.94,2.44,1.08,.59,edge);
+  if(scenery('TreatmentBed',r.x-3.67*r.flip,0,r.z-2.94,r.flip>0?Math.PI:0,.965))cot.visible=false;
+  else{
   B(0xdceddf,-3.67,.68,-2.94,2.48,.19,1.14);
   B(0x419889,-3.21,.83,-2.94,1.48,.09,1.16);
   B(0xf0f0da,-4.52,.86,-2.94,.54,.17,.87,0,0,-.16);
+  }
   R(trim,-4.64,1.27,-3.71,.057,2.53,.057);
   B(trim,-4.39,2.48,-3.71,.53,.068,.065);
   B(0x89dccc,-4.18,2.2,-3.71,.22,.48,.14);
@@ -224,8 +230,9 @@ function furnishRoom(r,{B,R,wall,sign,H,dark,edge,trim,tint,ink}){
  }else if(id===3){
   for(let j=0;j<3;j++){
    const a=-4.59+j*.89;
-   wall(a,-3.57,.84,1.18,2.74,dark);
-   for(let i=0;i<12;i++){
+   const rack=wall(a,-3.57,.84,1.18,2.74,dark);
+   if(scenery('PatchRack',r.x+a*r.flip,0,r.z-3.57,0,.976,1,1.21))rack.visible=false;
+   else for(let i=0;i<12;i++){
     B(edge,a,.21+i*.214,-2.96,.76,.18,.082);
     B(i%3?lit:bmat(0xffae53),a+.24,.21+i*.214,-2.91,.09,.053,.02)
    }
@@ -296,16 +303,18 @@ function tickRooms(d){
 function roomLighting(){
  if(!roomLight)return;
  roomLight.intensity=0;
- if(practice||!p)return;
+ const tour=mode==='inspect'&&inspection?.site>=0&&inspection.roomView;
+ if(!tour&&(practice||!p||mode==='inspect'))return;
+ const eye=tour?cam.position:p;
  for(const r of raidRooms){
-  const x=Math.abs(p.x-r.x),z=Math.abs(p.z-r.z);
+  const x=Math.abs(eye.x-r.x),z=Math.abs(eye.z-r.z);
   const nearby=x*x+z*z<42*42;
   if(r.lootGroup)r.lootGroup.visible=nearby;
   r.movingParts.visible=nearby;
   r.screen.visible=r.indicator.visible=r.switchLight.visible=nearby;
   if(x>6||z>5.2||airlift)continue;
   roomLight.color.setHex([0xffe1b6,0xffefce,0xddfff7,0xd5ecff,0xffdfc4,0xffecda][r.id]);
-  roomLight.position.set(r.x,3.1+(p.floor||0),r.z-.56);
+  roomLight.position.set(r.x,3.1+(tour?inspection.previewFloor:p.floor||0),r.z-.56);
   roomLight.intensity=Math.min(1,6-x,5.2-z)*(r.active?3.25:2.4)
  }
 }

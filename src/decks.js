@@ -25,9 +25,9 @@ function buildDeck(r,{B,sign,H,dark,edge,base,trim,tint,ink,X}){
  r.sx=X(a);r.deckWalls=[];r.deckTrace=[];r.steps=[];
  const solid=(u,v,w,d,low,h)=>floorBounds(X(u),z+v,w,d,low,low+h);
  const top=(u,v,w,d,h,c=base,low=0)=>{
-  clad(B(c,u,D+low+h/2,v,w,h,d),id===2?4:id===1||id===3?2:1);
+  const skin=clad(B(c,u,D+low+h/2,v,w,h,d),id===2?4:id===1||id===3?2:1);
   const q=solid(u,v,w,d,D+low,h);
-  r.deckTrace.push(q);if(low<1.9)r.deckWalls.push(q)
+  r.deckTrace.push(q);if(low<1.9)r.deckWalls.push(q);return skin
  };
  // Four slabs leave a full head-height opening over the risers.
  const slab=(l,right,t,b)=>{
@@ -87,14 +87,21 @@ function buildDeck(r,{B,sign,H,dark,edge,base,trim,tint,ink,X}){
  for(let j=0;j<12;j++)B(edge,2.15,D+.007,-3.9+j*.69,5.64,.012,.022);
  // Upper rooms share a safe landing and clear line to the search desk.
  const pale=0xd0d5c7;
- top(2.98,-3.64,3.61,1.02,.82,edge);
- B(pale,2.98,D+.85,-3.64,3.74,.087,1.13);
+ const desk=top(2.98,-3.64,3.61,1.02,.82,edge);
+ r.office=scenery('OfficeTop',X(2.98),D,z-3.64);
+ if(r.office){
+  desk.visible=false;
+  scenery('Keyset',X(1.96),D+.895,z-3.32)
+ }else B(pale,2.98,D+.85,-3.64,3.74,.087,1.13);
  for(const u of [1.46,2.61,3.76])B(edge,u,D+1.95,-4.126,.06,1.87,.12);
  sign(2.91,D+2.49,-4.12,3.28,.57,secondFloors[id]+(r.caseSite?' /  071':' /  02'),ink,r.type.tint);
  // Left-hand supply wall.
  for(let i=0;i<2;i++){
   const v=-1.55+i*2.88;
-  top(-4.74,v,.58,2.24,2.34,dark);
+  const shelf=top(-4.74,v,.58,2.24,2.34,dark);
+  if(scenery(id===5?'Binders':'StockRack',X(-4.637),D,z+v,r.flip*Math.PI/2,.856,.92,.946)){
+   shelf.visible=false;continue
+  }
   for(let j=0;j<4;j++){
    B(trim,-4.4,D+.14+.53*j,v,.48,.042,2.27);
    for(let k=0;k<4;k++){
@@ -107,14 +114,18 @@ function buildDeck(r,{B,sign,H,dark,edge,base,trim,tint,ink,X}){
  if(id===2){
   for(let j=0;j<2;j++){
    const v=-.26+j*2.44;
-   top(3.54,v,2.54,1.14,.52,edge);
+   const bed=top(3.54,v,2.54,1.14,.52,edge);
+   if(scenery('TreatmentBed',X(3.54),D,z+v,r.flip===1?0:Math.PI)){
+    bed.visible=false;continue
+   }
    B(pale,3.54,D+.62,v,2.51,.19,1.12);
    B(0x37867d,3.1,D+.751,v,1.59,.098,1.12);
    B(0xe8ecdd,4.41,D+.805,v,.59,.186,.88,0,0,.15);
    for(let s of [-1,1])B(trim,3.5+s*1.27,D+.56,v,.071,1.05,1.21)
   }
-  top(3.74,.96,2.6,.093,2.32,0x539c97);
-  for(let j=0;j<15;j++)B(0x71aaa8,2.5+j*.17,D+1.22,.96,.065,2.23,.12);
+  const screen=top(3.74,.96,2.6,.093,2.32,0x539c97);
+  if(scenery('ScreenCloth',X(3.74),D,z+.96))screen.visible=false;
+  else for(let j=0;j<15;j++)B(0x71aaa8,2.5+j*.17,D+1.22,.96,.065,2.23,.12);
  }else if(id===3){
   top(3.46,.41,2.97,1.26,.86,edge);
   for(let j=0;j<3;j++){
@@ -124,8 +135,9 @@ function buildDeck(r,{B,sign,H,dark,edge,base,trim,tint,ink,X}){
    for(let k=0;k<8;k++)B(0x73dfcb,u-.31+k*.089,D+1.17,.903,.046,.19+.129*Math.sin(k+j),.036)
   }
   for(let j=0;j<2;j++){
-   top(4.53,2.51+j*.96,.84,.91,2.74,dark);
-   for(let k=0;k<10;k++)B(trim,4.07,D+.27+k*.245,2.51+j*.96,.098,.063,.77)
+   const rack=top(4.53,2.51+j*.96,.84,.91,2.74,dark);
+   if(scenery('PatchRack',X(4.53),D,z+2.51+j*.96,-r.flip*Math.PI/2))rack.visible=false;
+   else for(let k=0;k<10;k++)B(trim,4.07,D+.27+k*.245,2.51+j*.96,.098,.063,.77)
   }
  }else if(id===1){
   for(let j=0;j<3;j++){
@@ -137,8 +149,9 @@ function buildDeck(r,{B,sign,H,dark,edge,base,trim,tint,ink,X}){
   for(let k=0;k<4;k++)B(pale,1.35+.18*k,D+.83+k*.008,1.48,.54,.014,.36,0,k*.23)
  }else{
   for(let v of [-.28,2.15]){
-   top(3.59,v,2.85,.74,2.31,0x574e4a);
-   for(let i=0;i<4;i++)for(let j=0;j<13;j++){
+   const books=top(3.59,v,2.85,.74,2.31,0x574e4a);
+   if(scenery('Binders',X(3.59),D,z+v,v<0?0:Math.PI,1.083,.906,.854))books.visible=false;
+   else for(let i=0;i<4;i++)for(let j=0;j<13;j++){
     B([0x905542,0x466568,0x80745e,0x646578][(i+j)%4],2.32+j*.21,D+.34+i*.54,v,.185,.436,.83)
    }
   }
@@ -177,19 +190,24 @@ function planFittings(r,{B,wall,X,tint,dark,edge,trim,sign,ink}){
  function loose(a,h,b,level,item){
   add('loose',a,h,b,.12*flip,level,'',item)
  }
- wall(4.67,3.19,.73,1.47,1.02,edge);
+ const bank=wall(4.67,3.19,.73,1.47,1.02,edge);
+ if(scenery('RollCab',X(4.292),0,z+3.19,-flip*Math.PI/2))bank.visible=false;
+ else{
  B(trim,4.67,1.055,3.19,.78,.085,1.52);
  for(let j=0;j<2;j++){
   B(dark,4.29,.22+j*.283,3.19,.043,.256,1.31);
   B(trim,4.25,.22+j*.283,3.19,.058,.04,.51)
+ }
  }
  add('drawer',4.24,.824,3.19,-flip*Math.PI/2,0,deskTitles[id],'lower');
  loose(2.61,.048,3.84,0,looseIds[id]);
  if(!D)return;
  for(let j=0;j<2;j++){
   const u=1.99+j*1.92;
+  if(!scenery('Pedestal',X(u),D,z-3.105)){
   B(dark,u,D+.29,-3.105,1.38,.434,.052);
   B(trim,u,D+.3,-3.064,.43,.046,.071);
+  }
   add('drawer',u,D+.666,-3.049,0,D,j?'值班员抽屉':r.caseSite?'071 号抽屉':'办公抽屉',j?'staff':r.caseSite?'071':'desk')
  }
  B(dark,1.96,D+.914,-3.86,1.32,.067,.27);
@@ -217,6 +235,7 @@ function installFittings(r){
   const m=f.mesh=group(g,f.x,f.h,f.z);m.rotation.y=f.yaw;
   const B=(...args)=>cube(m,...args),ink=0x17242e,metal=0x728388,gold=0xf6ad47,white=0xe2e7d9;
   if(f.kind==='drawer'){
+   if(attachFixture(m,f.key==='071'?'EvidenceTray':'UtilityTray')){f.origin=m.position.clone();continue}
    B(ink,0,0,0,1.288,.289,.087);
    B(f.key==='071'?0xc57732:metal,0,0,.048,1.25,.245,.035);
    B(ink,0,0,.098,.477,.058,.082);
@@ -227,6 +246,7 @@ function installFittings(r){
   }else if(f.kind==='cabinet'){
    // hinge on the left instead of rotating around the center
    m.position.x+=.664;
+   if(attachFixture(m,'LockerLeaf')){f.origin=m.position.clone();continue}
    B(0x384e5c,.664,0,0,1.326,2.24,.086);
    B(metal,.664,.09,.041,1.209,1.91,.033);
    B(gold,1.14,-.04,.109,.053,.37,.099);
@@ -261,14 +281,19 @@ function stockFittings(r){
 function animateFurniture(r,d){
  for(const f of r.fittings){
   if(!f.bag?.hasArticulatedOpen||f.k===1)continue;
-  f.k=Math.min(1,f.k+3.6*d);
-  const u=1-(1-f.k)**3;
+  slideFixture(f,d)
+ }
+}
+function slideFixture(f,d){
+  f.k=Math.min(1,f.k+(f.kind==='cabinet'?2.65:3.18)*d);
+  // Smooth pull followed by a short, damped contact with the stop.
+  const t=f.k,a=Math.min(1,t/.81);
+  const u=a*a*(3-2*a)+(t>.81?.018*Math.sin(Math.PI*(t-.81)/.19)**2:0);
   if(f.kind==='cabinet')f.mesh.rotation.y=f.yaw-u*1.49;
   else{
    f.mesh.position.x=f.origin.x+Math.sin(f.yaw)*u*.375;
    f.mesh.position.z=f.origin.z+Math.cos(f.yaw)*u*.375
   }
- }
 }
 function collectLoose(b){
  if(b.used)return;

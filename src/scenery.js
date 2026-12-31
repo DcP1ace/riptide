@@ -13,17 +13,36 @@ function plantPine(x,z,h){
   piece(world,'cone',0x28483c,x,h*.78,z,h*.54,h*.85,h*.54)
  }
 }
+const interiorParts=new Set(['Pedestal','RollCab','OfficeTop','Keyset','Binders','StockRack','TreatmentBed','ScreenCloth','ServiceBench','PatchRack']);
 const scenicBatches=[];
+let fixtureMat;
+function attachFixture(parent,name){
+ const source=glbBank.scenery?.byName.get(name);
+ if(!source?.isMesh)return false;
+ if(!fixtureMat){fixtureMat=new T.MeshStandardMaterial({vertexColors:true,metalness:.32,roughness:.56,envMapIntensity:.57,side:T.DoubleSide});
+  fixtureMat.onBeforeCompile=sh=>{
+   sh.vertexShader='varying vec3 trayWS;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntrayWS=(modelMatrix*vec4(transformed,1.)).xyz;');
+   sh.fragmentShader='varying vec3 trayWS;\n'+sh.fragmentShader;
+   injectPlan(sh,'trayWS')
+  }
+ }
+ const panel=new T.Mesh(source.geometry,fixtureMat);
+ sharedGeoms.add(source.geometry);
+ panel.name=name;panel.castShadow=panel.receiveShadow=true;
+ parent.add(panel);
+ return true
+}
 function attachScenery(){
  scenicBatches.length=0;
  for(const [name,matrices] of kitPlacements){
   const src=glbBank.scenery.byName.get(name);
   const foliage=name==='Reeds'||name==='Pine',sack=name==='SackRow';
   const masonry=['WardBlock','Casemate','RecordHouse','FreightWorks'].includes(name);
-  const kind=foliage?'plant':sack?'canvas':masonry?'masonry':'iron';
+  const inside=interiorParts.has(name);
+  const kind=inside?'furnishing':foliage?'plant':sack?'canvas':masonry?'masonry':'iron';
   if(!buildingMats.has(kind)){
-   const mat=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,metalness:foliage||sack||masonry?.015:.29,
-    roughness:foliage||sack||masonry?.93:.63,side:T.DoubleSide,envMapIntensity:foliage?.23:.65});
+   const mat=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,metalness:inside?.091:foliage||sack||masonry?.015:.29,
+    roughness:inside?.79:foliage||sack||masonry?.93:.63,side:T.DoubleSide,envMapIntensity:foliage?.23:.65});
    mat.extensions={derivatives:true};
    mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,{tCoast:climate.clockSec,wearMap:climate.erosion});
@@ -43,6 +62,7 @@ function attachScenery(){
      diffuseColor.rgb*=mix(vec3(.71,.66,.6),vec3(1.09),smoothstep(.125,.786,drip));
      diffuseColor.rgb*=.68+.32*smoothstep(.025,.5,kitWS.y);
     `)
+    if(inside)injectPlan(shader,'kitWS');
    };
    mat.customProgramCacheKey=()=>kind;
    buildingMats.set(kind,mat)
@@ -57,7 +77,7 @@ function attachScenery(){
    return b
   });
   object.instanceMatrix.setUsage(T.DynamicDrawUsage);
-  const range=name==='Reeds'?42**2:name==='Condenser'?68**2:Infinity;
+  const range=inside?26**2:name==='Reeds'?42**2:name==='Condenser'?68**2:Infinity;
   scenicBatches.push({object,matrices,bounds,range,indices:matrices.map((_,i)=>i)});
   object.frustumCulled=false;object.castShadow=!foliage;object.receiveShadow=true;world.add(object)
  }

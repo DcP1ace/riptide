@@ -556,14 +556,34 @@ while(e.route.length&&dist(e,e.route[0])<.45)e.route.shift();
 goal=e.route[0]||goal
 }else e.route=null;
 let ang=Math.atan2(goal.x-e.x,e.z-goal.z);
-e.yaw+=Math.atan2(Math.sin(ang-e.yaw),Math.cos(ang-e.yaw))*Math.min(1,d*9);
+// Drive the lower body toward the shortest heading. Shoulders and gaze
+// anticipate the turn. Shortest-arc damping avoids a wrap at ±pi.
+const error=Math.atan2(Math.sin(ang-e.yaw),Math.cos(ang-e.yaw));
+const response=e.boss?10:14,cap=e.boss?4.1:6.4;
+const turn=clamp(error*(1-Math.exp(-response*d)),-cap*d,cap*d);
+e.yaw+=turn;
+const weight=1-Math.exp(-d*(e.boss?9:14));
+e.lookLead=mix(e.lookLead||0,clamp(error-turn,-.74,.74),weight);
 let speed=alert?(sight?(dis>17?1.65:1.02):2.35):.89;
 let heading=sight&&dis<=17?ang+1.57*e.stride:ang;
 if(stunned)speed*=.22;
 if(e.flinch>0)speed*=e.reaction?.leg ? .04 : .14;
 const prevX=e.x,prevZ=e.z;
-let moved=move(e,Math.sin(heading)*speed*d,-Math.cos(heading)*speed*d);
-if(!e.flinch&&!stunned&&moved<d*.12){e.wait=0;if(alert)move(e,Math.cos(heading)*1.4*d,Math.sin(heading)*1.4*d)}
+const vx=e.driveX||0,vz=e.driveZ||0;
+const pickup=1-Math.exp(-d*(stunned||e.flinch>0?36:e.boss?9:14));
+e.driveX=mix(vx,Math.sin(heading)*speed,pickup);
+e.driveZ=mix(vz,-Math.cos(heading)*speed,pickup);
+let moved=move(e,e.driveX*d,e.driveZ*d);
+const blockedX=Math.abs(e.x-prevX-e.driveX*d)>.00001;
+const blockedZ=Math.abs(e.z-prevZ-e.driveZ*d)>.00001;
+if(blockedX)e.driveX=0;
+if(blockedZ)e.driveZ=0;
+if(!e.flinch&&!stunned&&(blockedX||blockedZ)&&moved<d*.12){
+ e.wait=0;if(alert)move(e,Math.cos(heading)*1.4*d,Math.sin(heading)*1.4*d)
+}
+const ax=(e.driveX-vx)/Math.max(.001,d),az=(e.driveZ-vz)/Math.max(.001,d);
+e.balance=mix(e.balance||0,clamp(.007*(ax*Math.cos(e.yaw)+az*Math.sin(e.yaw)),-.105,.105),weight);
+e.pitchLoad=mix(e.pitchLoad||0,clamp(.005*(ax*Math.sin(e.yaw)-az*Math.cos(e.yaw)),-.075,.075),weight);
 e.strideX=(e.x-prevX)/d;e.strideZ=(e.z-prevZ)/d;
 if(e.pushX||e.pushZ){
  const k=1-Math.exp(-22*d);
@@ -643,7 +663,9 @@ if((p.inspect||0)>0){
  inX=-.085*p1-.045*p2;inY=.072*p1+.054*p2;inZ=.055*p1+.042*p2;
  inPitch=.22*p1+.14*p2;inYaw=.32*p1-.28*p2;inRoll=.66*p1-.56*p2
 }
-const tacSwing=Math.sin(p.step*1.15)*tac,tacBounce=Math.abs(Math.cos(p.step*1.15))*tac;
+const tacSwing=Math.sin(p.step-.22)*tac,tacBounce=(.5+.5*Math.cos(2*p.step-.35))*tac;
+const inertia=motion*(1-ads)**2*(1-dip)*(1-slide);
+const driftSide=(p.lagSide||0)*inertia,driftFore=(p.lagFore||0)*inertia;
 let sk=p.skillAnim,skPose=0,skCant=0,skDrop=0;
 if(sk&&skillGroup){
 let u=clamp(sk.t/sk.dur,0,1),env=u<.22?u/.22:u>.74?(1-u)/.26:1;
@@ -702,16 +724,16 @@ const counter=cycleTime>0&&cycleTime<1&&!p.swap?
 const breathK=p.holdingBreath?.16:1;
 let bobK=swayStab*mix(1,.08,ads)*motion*breathK;
 weaponGroup.position.set(
-mix(.225,adsX,ads)+skCant*.16+rlX+inX-run*.038+tac*.052+tacSwing*.028+Math.sin(p.step)*p.bob*(.018+run*.014)*bobK+(p.swayX||0)*(1-ads*.86),
-mix(-.23,adsY,ads)-skDrop+rlY+inY+tac*.078-tacBounce*.034+Math.cos(p.step*2)*p.bob*.018*bobK+Math.sin(elapsed*1.9)*.003*swayStab*breathK*motion*(1-ads*.88)+(p.swayY||0)*(1-ads*.86)-dip*(isReload?.055:.245)-p.swap*.75-run*.065*(1-tac*.7)-slide*.032-motion*(landing*.052+p.vy*.004)*(1-ads*.86),
-mix(-.425,adsZ,ads)-counter*.019+rlZ+inZ+tac*.036+(p.recoil*([.055,.04,.078,.05,.088,.062][index]||.06)+(p.vmPos||0)*.38)*(1-.38*ads)
+mix(.225,adsX,ads)-.004*driftSide+skCant*.16+rlX+inX-run*.038+tac*.052+tacSwing*.028+Math.sin(p.step)*p.bob*(.018+run*.014)*bobK+(p.swayX||0)*(1-ads*.86),
+mix(-.23,adsY,ads)-.002*driftFore-skDrop+rlY+inY+tac*.078-tacBounce*.034+Math.cos(p.step*2)*p.bob*.018*bobK+Math.sin(elapsed*1.9)*.003*swayStab*breathK*motion*(1-ads*.88)+(p.swayY||0)*(1-ads*.86)-dip*(isReload?.055:.245)-p.swap*.75-run*.065*(1-tac*.7)-slide*.032-motion*(landing*.052+p.vy*.004)*(1-ads*.86),
+mix(-.425,adsZ,ads)+.006*driftFore-counter*.019+rlZ+inZ+tac*.036+(p.recoil*([.055,.04,.078,.05,.088,.062][index]||.06)+(p.vmPos||0)*.38)*(1-.38*ads)
 );
 weaponGroup.scale.setScalar(.31);weaponGroup.position.multiplyScalar(.31);
 let adsSteady=1-ads*(w.fit?.[0]===1?.78:.58);
 weaponGroup.rotation.set(
 ((.01+.012*(w.vertical??1)+w.kick*2.1)*p.recoil+(p.vmPitch||0)*.28)*adsSteady-counter*.012+rlPitch+inPitch+tac*1.16-tacBounce*.12-dip*(isReload?.14:.56)-skDrop*1.4-run*.24*(1-tac)-p.swap-motion*(landing*.083+p.vy*.006)*(1-ads*.9),
 .03*(1-ads)+rlYaw+inYaw+run*.36*(1-tac*.55)+tac*.16+tacSwing*.12-skCant*.38-(p.swayX||0)*1.1*(1-ads*.85),
-.035*(1-ads)+rlRoll+inRoll+dip*.42+skCant*1.02+run*.20*(1-tac*.6)-tac*.26+slide*.25+p.sideKick*p.recoil*(w.fit?.[1]===2?1.8:2.8)-(p.strafeTilt||0)+(p.vmRoll||0)*(1-ads*.65)
+.035*(1-ads)+.009*driftSide+rlRoll+inRoll+dip*.42+skCant*1.02+run*.20*(1-tac*.6)-tac*.26+slide*.25+p.sideKick*p.recoil*(w.fit?.[1]===2?1.8:2.8)-(p.strafeTilt||0)+(p.vmRoll||0)*(1-ads*.65)
 );
 curModel.userData.flare.visible=false;cycleWeapon(curModel);
 if(typeof applyTacticalCamera==='function')applyTacticalCamera();
